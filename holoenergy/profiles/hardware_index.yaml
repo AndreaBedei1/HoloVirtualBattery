@@ -22,13 +22,13 @@ components:
   vectornav-vn100-rugged: {manufacturer: VectorNav, model: VN-100 Rugged, type: IMU / AHRS}
   waterlinked-dvl-a50: {manufacturer: Water Linked, model: DVL A50, type: DVL}
 actuators:
-  bluerobotics-t200: {manufacturer: Blue Robotics, model: T200, type: Thruster}
+  bluerobotics-t200: {manufacturer: Blue Robotics, model: T200, type: Thruster, evidence: bluerobotics_t200.static_force_power_curve}
   demo-auv-propulsor: {manufacturer: demonstration, model: AUV propulsor (user numbers), type: Propulsor}
   demo-compact-thruster: {manufacturer: demonstration, model: Compact thruster (user numbers), type: Thruster}
-  proxy-alr6000-propulsor: {manufacturer: literature proxy, model: Autosub Long Range 6000 propulsor, type: Propulsor}
-  proxy-mares-thruster: {manufacturer: literature proxy, model: MARES thruster, type: Thruster}
-  proxy-remus-propulsor: {manufacturer: literature proxy, model: REMUS propulsor, type: Propulsor}
-  proxy-tethys-propulsor: {manufacturer: literature proxy, model: Tethys propulsor, type: Propulsor}
+  proxy-alr6000-propulsor: {manufacturer: literature proxy, model: Autosub Long Range 6000 propulsor, type: Propulsor, evidence: alr6000.propulsion_force_power_cruise}
+  proxy-mares-thruster: {manufacturer: literature proxy, model: MARES thruster, type: Thruster, evidence: mares.thruster_force_power_linear}
+  proxy-remus-propulsor: {manufacturer: literature proxy, model: REMUS propulsor, type: Propulsor, evidence: remus.propulsion_steady_cruise_force_power}
+  proxy-tethys-propulsor: {manufacturer: literature proxy, model: Tethys propulsor, type: Propulsor, evidence: tethys.propulsion_force_power_cruise}
 batteries:
   bluerobotics-4s-18ah: {manufacturer: Blue Robotics, model: Lithium-ion 14.8 V 18 Ah, type: Battery}
   bluerobotics-4s-18ah-30q-proxy: {manufacturer: Blue Robotics, model: Lithium-ion 14.8 V 18 Ah (30Q cell OCV proxy), type: Battery}

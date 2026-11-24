@@ -255,6 +255,8 @@ class EnergyComparison:
 
     @property
     def verdict(self):
+        if not self.differing:
+            return "NO_DIFFERENCE"  # identical contributions: nothing to rank
         if self.a_lower_supported:
             return "A_LOWER_SUPPORTED"
         if self.b_lower_supported:

@@ -522,7 +522,7 @@ views.compare = async () => {
   <div class="row" style="margin-top:10px"><button class="primary" id="cmp-go">Compare</button></div></section><div id="cmp-out"></div>`;
 };
 function verdictText(v) {
-  return { A_LOWER_SUPPORTED: ["ok", "✓ A lower — supported"], B_LOWER_SUPPORTED: ["ok", "✓ B lower — supported"], RANKING_NOT_SUPPORTED: ["warn", "! Ranking not supported"] }[v] || ["info", v];
+  return { A_LOWER_SUPPORTED: ["ok", "✓ A lower — supported"], B_LOWER_SUPPORTED: ["ok", "✓ B lower — supported"], RANKING_NOT_SUPPORTED: ["warn", "! Ranking not supported"], NO_DIFFERENCE: ["info", "= No difference between the runs"] }[v] || ["info", v];
 }
 function bindCompare() {
   $("#cmp-a")?.addEventListener("change", (e) => { S.cmpA = e.target.value; });
@@ -561,10 +561,28 @@ views.library = async () => {
     <div class="field"><label for="f-volt">Runs from supply (V)</label><input id="f-volt" inputmode="decimal" data-f="volt" value="${esc(f.volt || "")}" placeholder="e.g. 16"></div></div></details></section>
   <div class="items cards" style="margin-top:12px">${shown.map(hwCard).join("") || `<div class="empty">No hardware matches.</div>`}</div>`;
 };
+/* Generic hardware glyphs (own drawings; no manufacturer imagery, no external requests). */
+const GLYPHS = {
+  thruster: '<circle cx="12" cy="12" r="3"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l3 3M15 15l3 3M18 6l-3 3M9 15l-3 3"/>',
+  battery: '<rect x="3" y="7" width="16" height="10" rx="1.5"/><path d="M21 10v4M7 10v4M11 10v4"/>',
+  sonar: '<path d="M4 18a10 10 0 0 1 16 0z"/><path d="M12 18V8M12 18l-5-8M12 18l5-8"/>',
+  camera: '<rect x="3" y="7" width="18" height="12" rx="2"/><circle cx="12" cy="13" r="3.5"/><path d="M8 7l1.5-2h5L16 7"/>',
+  computer: '<rect x="6" y="6" width="12" height="12" rx="1.5"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/>',
+  modem: '<path d="M12 12v8M8 20h8"/><path d="M7 9a7 7 0 0 1 10 0M4.5 6.5a10.5 10.5 0 0 1 15 0"/><circle cx="12" cy="12" r="1"/>',
+  light: '<circle cx="12" cy="10" r="4"/><path d="M12 2v2M4.5 5l1.5 1.5M19.5 5L18 6.5M9 17h6M10 20h4"/>',
+  sensor: '<circle cx="12" cy="12" r="8"/><path d="M12 4v4M12 16v4M4 12h4M16 12h4"/>',
+};
+function glyph(c) {
+  const t = `${c.type} ${c.kind}`.toLowerCase();
+  const key = /thruster|propulsor|actuator/.test(t) ? "thruster" : /battery/.test(t) ? "battery"
+    : /sonar|dvl|echosounder|multibeam/.test(t) ? "sonar" : /camera/.test(t) ? "camera"
+    : /computer|flight/.test(t) ? "computer" : /modem/.test(t) ? "modem" : /light/.test(t) ? "light" : "sensor";
+  return `<svg class="glyph" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${GLYPHS[key]}</svg>`;
+}
 function hwCard(c) {
-  const power = c.power_range_W ? range(c.power_range_W) : (c.kind === "battery" ? "" : "no published power");
+  const power = c.power_range_W ? range(c.power_range_W) : (c.kind === "battery" ? "" : c.kind === "actuator" ? "force–power table" : "no published power");
   const src = c.sources?.[0]?.kind || (c.kind === "actuator" ? "Manufacturer dataset / literature" : "");
-  return `<article class="item"><div class="item-head"><div><h3 class="item-title">${esc(c.model)}</h3><p class="small muted">${esc(c.manufacturer || "")} · ${esc(c.type)}</p></div>${gradeBadge(c.grade)}</div>
+  return `<article class="item"><div class="item-head"><div class="hw-title">${glyph(c)}<div><h3 class="item-title">${esc(c.model)}</h3><p class="small muted">${esc(c.manufacturer || "")} · ${esc(c.type)}</p></div></div>${gradeBadge(c.grade)}</div>
     <div class="item-meta">${power ? `<span>Power <b>${esc(power)}</b>${c.upper_bound ? " <span class=\"badge warn\">max used</span>" : ""}</span>` : ""}
       ${c.supply_V ? `<span>Supply <b>${fmt(c.supply_V[0])}–${fmt(c.supply_V[1])} V</b></span>` : c.kind === "component" ? `<span>Supply <b>not recorded</b></span>` : ""}
       <span>Energy model <b>${c.energy_model === "available" ? "available" : "unknown power"}</b></span>

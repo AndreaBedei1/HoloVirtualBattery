@@ -138,7 +138,7 @@ def ping360():
 def test_paired_comparison_cancels_identical_contributions():
     a, b = run(components=[oculus()]), run(components=[oculus()])
     result = compare_energy(a, b)
-    assert result.verdict == "RANKING_NOT_SUPPORTED"
+    assert result.verdict == "NO_DIFFERENCE"  # identical contributions: nothing to rank
     assert result.differing == ()
 
 

@@ -27,7 +27,8 @@ SOURCE_LABELS = {
     "thesis": "Thesis",
     "manufacturer_datasheet": "Manufacturer datasheet",
     "manufacturer_dataset": "Manufacturer dataset",
-    "manufacturer_web": "Manufacturer web page",
+    "manufacturer_webpage": "Manufacturer web page",
+    "official_documentation": "Official documentation",
     "dataset": "Experimental dataset",
     "user": "User value",
     "simulator_source": "Simulator source",
@@ -67,7 +68,7 @@ def _source_summary(registry, record):
         out.append(
             {
                 "id": src.id,
-                "kind": SOURCE_LABELS.get(src.type, src.type),
+                "kind": SOURCE_LABELS.get(src.type, src.type.replace("_", " ").capitalize()),
                 "title": src.title,
                 "doi": src.doi,
                 "url": src.url,
@@ -169,12 +170,12 @@ def _actuator_card(key, path, registry):
     data = _read(_profiles().joinpath(*path.split("/")))
     meta = _index().get("actuators", {}).get(key, {})
     md = data.get("metadata") or {}
-    record_id = (
-        (md.get("evidence") or {}).get("tables") if isinstance(md.get("evidence"), dict) else None
-    )
-    grade = None
+    record_id = meta.get("evidence")
+    record, grade, sources = None, None, []
     if record_id and record_id in registry.records:
-        grade = registry.get(record_id).grade
+        record = registry.get(record_id)
+        grade = record.grade
+        sources = _source_summary(registry, record)
     return {
         "id": key,
         "kind": "actuator",
@@ -186,10 +187,11 @@ def _actuator_card(key, path, registry):
         "operational_domain": md.get("operational_domain"),
         "status": md.get("status"),
         "grade": grade,
-        "relation": data.get("relation", md.get("relation")),
+        "relation": record.relation if record else None,
+        "evidence_record": record_id if record else None,
         "energy_model": "available",
         "simulation": "HoloOcean thruster command (force, N)",
-        "sources": [],
+        "sources": sources,
         "notes": _comment(path) or md.get("assumptions"),
     }
 
@@ -287,6 +289,10 @@ def hardware_detail(kind, key, registry=None):
             rec = registry.get(rid).to_dict()
             rec["source_details"] = _source_summary(registry, registry.get(rid))
             records.append(rec)
+    if card.get("evidence_record") and card["evidence_record"] in registry.records:
+        rec = registry.get(card["evidence_record"]).to_dict()
+        rec["source_details"] = _source_summary(registry, registry.get(card["evidence_record"]))
+        records.append(rec)
     return {**card, "records": records}
 
 
