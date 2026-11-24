@@ -23,3 +23,24 @@ also confirmed in the local DESERT source (review G-04).
 ## Safe / unsafe
 Safe: S1 (Gazebo linear battery + BatteryPowerLoad), S6 (DESERT tx/rx energy accumulation), S7 (ns-3 modem states and defaults), S8 (AUV energy+acoustic sim, 2021), S13 (credibility scale, as the 2008 paper), S4/S16 (controllers only), S3 only as "mentions energy-aware battery modeling".
 Do not cite as described: S12 (title mismatch), S14 (no content), S2 .hh URL (blocked; cite repo class docs), S11 until pages verified.
+
+
+## Update 2026-11-24: sources read since the previous check
+
+Read status is the one recorded in the per-source notes (`docs/literature/`). A source marked
+"abstract page" or "not printed" must be re-read or its record completed before it is cited for
+more than its existence.
+
+| Source | Status | Safe to cite for | Do not cite for |
+| --- | --- | --- | --- |
+| De Carolis, Lane, Brown 2014, OCEANS Taipei (doi 10.1109/OCEANS-TAIPEI.2014.6964490; DOI taken from the PDF metadata, not printed on the pages) | Read in full | A bus-current coulomb-counting method and a waypoint-linear energy model; results are UWSim simulation | Any measured result: the "measured" 35.56 Wh of Table III is a simulated reference |
+| De Carolis, Brown, Lane 2018, IEEE JOE 43(3):608-619 (doi 10.1109/JOE.2017.2707261) | Accepted manuscript read in full | Field data on IVER3 and Nessie VII shown as plots (J/m); statistical route optimisation with completion probability | Tabulated Wh (none); component or parameter provenance |
+| HoloOcean, JOE 2024 (doi 10.1109/JOE.2024.3410290) and HoloOcean 2.0 preview (arXiv:2510.06160, abstract page) | Read, see `simulator_sources.md` | The vehicles and the thrust-force interface; "no electrical-energy model described in the sources reviewed" | "HoloOcean has no energy model" |
+| Potokar et al., HoloOcean (ICRA 2022) | Read; venue and DOI are not printed in the PDF | Existence and content | A DOI or venue until verified |
+| ICAR 2025 survey of underwater simulators (doi 10.1109/ICAR65334.2025.11338622) | Read, see `simulator_sources.md` | A taxonomy of sim-to-real gaps | Any statement about energy coverage beyond "not found by keyword search" |
+| Lv et al. 2020, Electronics 9(9):1425 (doi 10.3390/electronics9091425) | Read; Table 2 checked on the rendered page | Measured 30Q cell OCV-SOC (25 degC, 1 C pulses, 10-parallel block) | A per-cell resistance (10-parallel value not reconciled with Song and Lee) |
+| Song and Lee 2023, Electronics 12(12):2587 (doi 10.3390/electronics12122587) | Read; Table A1 checked | 30Q cell OCV, Ri, Rdiff, Cdiff at 25 degC and 0.5 C | How the table was obtained (not stated in the paper) |
+| Leonardi et al. 2026, J. Energy Storage 154:121144 (doi 10.1016/j.est.2026.121144) | Read | EIS of aged INR18650-30Q cells at 23 and 45 degC (plots) | OCV or resistance values |
+| Sharma et al. 2025, Commun. Eng. 4:93 (doi 10.1038/s44172-025-00422-5) | Read | Measured subsystem power of a robotic fish (Raspberry Pi 4B 2960 mW, camera 760 mW; instrument not stated) | Propulsion or battery evidence |
+| Edwards 2022 (Virginia Tech MS thesis, 690 AUV), Lidtke et al. 2021 (Ocean Eng. 234:109223), Sherlock et al. 2022 (Electronics 11:1446), Galvao et al. 2026 (IEEE DataPort 10.21227/f7ax-s197) | Per `docs/literature/measured_data_and_positioning_2026_11.md`: Edwards full text; Galvao landing page only (data behind a login) | Existence of measured pack V/I logs, thruster V × I at advance speed, modem current per mode, 4S 30Q discharge data | Vehicle-level validation of the BlueROV2 case |
+| Oberkampf and Trucano 2002 (SAND2002-0529), NASA-STD-7009B (2024), Blattnig et al. 2008 | Read in part, see `VV_SOURCES_READ.md` | Definitions of verification, validation, calibration and credibility | Any page of Sargent 2013 (not accessed); ASME V&V 20, Oberkampf and Roy 2010, Roy and Oberkampf 2011 (not read) |
