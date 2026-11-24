@@ -54,7 +54,10 @@ Unreal's ground-referenced damping, not drag isotropy (review B-06).
 | Profiles | `bluerov2-heavy` (simulator-exact geometry), `bluerov2-standard` (6T, proxy verticals), literature proxies `hovering-mares-like`, `torpedo-remus-like`, `torpedo-tethys-like`, `torpedo-autosub-like` (grade C, not validated vehicles), 19 components, 13 modems | `holoenergy profiles` |
 | Communications | observe-only energy of DESERT activity (TX/RX/listen intervals from `holo_desert` PHY events), attached to the battery bus; verified not to change network behaviour | `holoenergy.integrations.desert`, [native runs](docs/native_runs.md) |
 | Reports and CLI | `EnergyReport`, interval propagation (open sides stay open), `compare_runs`; `holoenergy profiles|evidence|validate|run|compare|audit-sensors|check-backend` | `holoenergy/report.py`, `cli.py` |
-| Dashboard | mission, battery, power, actuation, communications, evidence, compare runs | [dashboard](docs/dashboard.md) |
+| Web application | robot and mission builders, hardware library with evidence, pre-flight check, energy-only runs, results, paired comparison, live telemetry; computes nothing itself | [quick start](docs/ui_quickstart.md), [dashboard](docs/dashboard.md) |
+| Named supply rails | pack-direct or converter rails with output voltage and evidence-backed efficiency; an unknown efficiency is charged at 1.0 and reported as a lower bound | `holoenergy/models/rails.py` |
+| Mission and pre-flight | phased missions (durations, prescribed thrust, component states, environment with applied/descriptive status per mode) and a scientific check before a run | `holoenergy/mission.py`, `holoenergy/preflight.py` |
+| Hardware library | 44 packaged real components, modems, actuators and batteries as evidence-backed cards; energy model and HoloOcean sensor mapping are separate facts | `holoenergy/hardware.py` |
 
 ```python
 from holoenergy import EnergyAwareEnv
@@ -348,7 +351,22 @@ fisicamente coerente; la correzione è proposta a HoloOcean
 ([draft per la issue #368 e la PR](docs/holoocean_drag_issue_draft.md), non ancora
 pubblicati).
 
-## Real-time dashboard
+## Web application
+
+```powershell
+uv run holoenergy-dashboard --runs runs --open
+```
+
+The application runs locally (loopback only) and talks to the Python package: robot and mission
+documents use the same YAML schema as the files and the builder, and every number shown comes
+from the same API. Sections: Overview, Robot, Mission, Run, Results, Compare, Hardware, Evidence.
+Energy-only runs execute in the browser session; HoloOcean and HoloOcean + DESERT runs are started
+by a runner and stream to the Run page. See the [5-minute quick start](docs/ui_quickstart.md); the
+rendered-screen review is in [docs/ui_review](docs/ui_review/FINAL_VISUAL_REVIEW.md).
+
+![Results of an energy-only mission](docs/ui_review/screenshots/final/results_1440.png)
+
+## Real-time dashboard (live telemetry)
 
 La dashboard locale è opzionale e usa solo la libreria standard Python, HTML e
 Canvas. La UI si aggiorna a 4 Hz, la telemetria a 10 Hz di wall time per default;
@@ -374,7 +392,7 @@ riduce realmente le azioni inviate a HoloOcean (verificato sulla build patchata:
 6000 passi, 0 messaggi di telemetria persi). `--backend synthetic` verifica la UI
 senza dinamica nativa.
 
-![Dashboard al termine della demo nativa: limiti, carichi, grafici e fasi](docs/screenshots/dashboard_native_complete.png)
+(Le schermate del monitor precedente in `docs/screenshots/` mostrano la vecchia pagina; la telemetria ora appare nel pannello *Live* della pagina Run.)
 
 Vedi [dashboard e ciclo di vita](docs/dashboard.md) per campi, grafici, refresh,
 disconnessione, reset, shutdown e overhead misurato.
