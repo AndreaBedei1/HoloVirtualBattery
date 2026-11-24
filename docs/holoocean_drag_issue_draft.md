@@ -11,6 +11,49 @@ action that needs the author's explicit go-ahead; this file holds the exact text
 | Pull request | prepared below, **not opened**: needs a fork of the private repository and regenerated `test_currents_surface` values (requires the TestWorlds package) |
 | Upstream state | [`upstream_status.json`](../sources/verified_backend/upstream_status.json): repository private, user permission `pull`, forking allowed, latest release v2.3.0 |
 
+## 0. Short version (recommended; review 2026-11-24)
+
+The full text in section 1 is accurate but long, and it also carries a second topic (the
+sub-30 Hz physics step) and a statement about BlueROV2 coefficients. A maintainer reads a
+focused comment faster; the sections below can follow as a collapsed block or a second comment.
+Review checklist for this version: minimal (one defect, one line), reproducible (a script that
+needs HoloOcean and NumPy only), technical (file, function, units, numbers), non-accusatory
+(no judgement of the code, the maintainers or published results), and complete (version, source
+location, unit mismatch, control rebuild, patched result, verification).
+
+````markdown
+Possible cause of the very small current-induced motion in this issue, with a one-line fix
+that I verified by rebuilding Ocean 2.3.0.
+
+**Where.** `AHolodeckBuoyantAgent::ApplyBuoyancyDragForce()`
+(`HolodeckBuoyantAgent.cpp`, v2.3.0, lines 87-96). The drag is computed from SI inputs
+(velocity in m/s, density in kg/m³, area in m²), so it is in newtons, and it is passed
+directly to `AddForceAtLocation`, whose raw unit is kg·cm/s². Gravity, buoyancy and the
+thrusters convert to UE units; the drag does not, so it is applied at 1/100 of its own
+equation (currents and a vehicle moving in still water alike).
+
+**One-line change** (magnitude only, `RelativeVel` is already in UE world axes):
+
+```diff
++    DragForce *= UEUnitsPerMeter;
+```
+
+**Check.** Windows, Ocean 2.3.0, `SimpleUnderwater`, BlueROV2 scheme 0, native only. I rebuilt
+`Holodeck.exe` from v2.3.0 (UE 5.3.2, MSVC 14.44.35207) twice, unpatched and patched, next to
+the official cooked content. Applied force at a 0.2 m/s current, expected 7.1784 N:
+official binary 0.071784 N, unpatched rebuild 0.071784 N (bit-identical to the official one),
+patched rebuild 7.178400 N. Over 153 current cases the applied/expected ratio is 0.0099999997
+(official) and 1.0000000074 (patched); thrust, gravity and buoyancy are unchanged.
+`test_currents_underwater` (HoveringAUV, 1 m/s, 60 Hz) expects 0.06320982 m/s², which is
+exactly 0.01 of the SI value; the patched build gives 6.320976 m/s².
+
+**Reproduce.** The script below needs only HoloOcean and NumPy; it prints the observed force
+for a few currents. Full data and the patch: <link to the repository branch>.
+````
+
+*(The reproduction script is the one in section 1; paste it unchanged. Post only after the
+author's explicit go-ahead.)*
+
 ## 1. Comment for #368 (final text)
 
 ````markdown

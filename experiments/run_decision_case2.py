@@ -174,8 +174,9 @@ def main(argv=None):
         "native_100Hz_terminal_Wh": native,
         "ten_Hz_averaged_wrench_Wh": one_cycle.terminal_energy_Wh,
         "relative_difference": one_cycle.terminal_energy_Wh / native - 1,
-        "note": "mean wrench over 10 ticks understates P ~ F^1.5 (Jensen); applies to every "
-        "configuration alike, so differences between suites are not affected",
+        "note": "10 Hz run on the wrench averaged over 10 native ticks; the relative difference to "
+        "the 100 Hz native run of the same cycle is reported above and applies to every "
+        "configuration alike",
     }
     print("decimation check", out["decimation_check"], flush=True)
     for bname, battery in BATTERIES.items():

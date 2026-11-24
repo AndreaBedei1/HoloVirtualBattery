@@ -38,7 +38,60 @@ experiments/verify_final_energy.py recomputes every reported energy from these t
 The patched HoloOcean binary itself is not redistributed. Its SHA256 is recorded per run.
 docs/holoocean_patched_build.md gives the source patch, the HoloOcean and Unreal commits, the
 compiler and the build recipe.
+
+Contents
+--------
+traces/<run>.trace.jsonl.gz   one JSON object per 10 ms tick (time_s, dt_s, power, voltage, thrust,
+                              wrench, position, component power, ...)
+MANIFEST.json                 per trace: SHA256 of the gzip and of its content, commit, dirty flag,
+                              configuration SHA256, backend binary SHA256, summary path
+zenodo_metadata.json          title, creators and description for a Zenodo deposit; the licence of
+                              the data is for the author to choose
+
+Reproduce
+---------
+1. Check the archive without the repository:
+       python tools/verify_trace_archive.py holoenergy_final_traces.zip
+2. Check the energy of every run against the traces (needs the repository at the manifest commit):
+       git checkout <commit in MANIFEST.json>
+       unzip -j holoenergy_final_traces.zip 'traces/*' -d logs/final/full
+       python experiments/verify_final_energy.py       # 36/36 runs, worst relative error 2.5e-13
+       python experiments/analyze_final_experiments.py # tables and figures, byte-identical
+3. Regenerate the traces (optional, needs the patched HoloOcean build): see
+   docs/native_runs.md and docs/holoocean_patched_build.md. The backend check
+   (tools/check_holoocean_backend.py) must pass, and the binary SHA256 must match the manifest.
+
+Limits: the traces are simulator output. They contain no physical measurement and do not validate
+any vehicle; the propulsion values follow HoloOcean's drag model.
 """
+
+
+def zenodo_metadata(manifest):
+    """Deposit metadata from CITATION.cff (authors as recorded there); no licence is chosen."""
+    import re
+
+    cff = (ROOT / "CITATION.cff").read_text(encoding="utf-8")
+    family = re.search(r"family-names:\s*(.+)", cff).group(1).strip()
+    given = re.search(r"given-names:\s*(.+)", cff).group(1).strip()
+    return {
+        "title": "HoloEnergy final native runs: 100 Hz traces (HoloOcean 2.3.0, drag-patched)",
+        "upload_type": "dataset",
+        "creators": [{"name": f"{family}, {given}"}],
+        "description": (
+            f"Per-tick (100 Hz) traces of {manifest['runs']} native HoloOcean runs with the "
+            "HoloEnergy energy layer, with SHA256 manifest. Simulator output; no physical "
+            "measurement; not a validation of any vehicle."
+        ),
+        "related_identifiers": [
+            {
+                "identifier": "https://github.com/AndreaBedei1/HoloVirtualBattery",
+                "relation": "isSupplementTo",
+                "scheme": "url",
+            }
+        ],
+        "keywords": ["marine robotics", "energy simulation", "HoloOcean", "reproducibility"],
+        "notes": "HoloOcean binary not included; commit(s): " + ", ".join(manifest["commits"]),
+    }
 
 
 def entries():
@@ -87,6 +140,9 @@ def main(argv=None):
             archive.write(path, f"traces/{meta['file']}")
         archive.writestr("MANIFEST.json", json.dumps(manifest, indent=2) + "\n")
         archive.writestr("README.txt", README)
+        archive.writestr(
+            "zenodo_metadata.json", json.dumps(zenodo_metadata(manifest), indent=2) + "\n"
+        )
     digest = hashlib.sha256(args.output.read_bytes()).hexdigest()
     print(
         f"{len(items)} traces -> {args.output} ({args.output.stat().st_size / 1e6:.1f} MB) sha256 {digest}"
