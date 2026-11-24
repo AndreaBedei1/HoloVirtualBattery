@@ -160,11 +160,24 @@ def main(argv=None):
         "provenance": provenance(
             [FINAL / "sensitivity.json", FINAL / f"native/EXP6/{MISSION}.summary.json"]
         ),
-        "decimation_check": {},
         "runs": {},
     }
     reports = {}
     suites = variants(config["components"])
+    # Cost of running at 10 Hz on the wrench averaged over 10 native ticks: one cycle against the
+    # native 100 Hz run of the same suite (Gemini, placeholder battery).
+    check_cfg = set_battery(config, BATTERIES["placeholder OCV (D)"])
+    check_cfg["components"] = suites["Gemini 720is (multibeam)"][0]
+    one_cycle, _ = replay_long(check_cfg, steps, (*SHARED_SCHEDULED, "tritech_gemini_720is"), 1)
+    native = summary["metrics"]["terminal_Wh"]
+    out["decimation_check"] = {
+        "native_100Hz_terminal_Wh": native,
+        "ten_Hz_averaged_wrench_Wh": one_cycle.terminal_energy_Wh,
+        "relative_difference": one_cycle.terminal_energy_Wh / native - 1,
+        "note": "mean wrench over 10 ticks understates P ~ F^1.5 (Jensen); applies to every "
+        "configuration alike, so differences between suites are not affected",
+    }
+    print("decimation check", out["decimation_check"], flush=True)
     for bname, battery in BATTERIES.items():
         for sname, (components, sonar) in suites.items():
             cfg = set_battery(config, battery)
