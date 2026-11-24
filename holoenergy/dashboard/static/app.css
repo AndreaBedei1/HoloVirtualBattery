@@ -85,6 +85,9 @@ main { padding: var(--space); max-width: 1280px; margin: 0 auto; }
 .cols-2, .cols-3, .cols-4 { grid-template-columns: 1fr; }
 section.block { background: var(--surface); border-radius: var(--radius); padding: 16px; }
 section.block + section.block { margin-top: 12px; }
+.grid > section.block, .split > div > section.block:first-child { margin-top: 0; }
+.grid { align-items: start; }
+main > .grid + section.block, main > .kpis + .grid, main > section.block + .grid { margin-top: 12px; }
 .block-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
 .stack > * + * { margin-top: 12px; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

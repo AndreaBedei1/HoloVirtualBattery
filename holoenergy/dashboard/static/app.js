@@ -28,7 +28,14 @@ function fmt(v, digits = 3) {
   if (a !== 0 && (a < 0.001 || a >= 1e6)) return v.toExponential(2);
   return Number(v.toPrecision(digits)).toLocaleString("en-US", { maximumFractionDigits: 6 });
 }
-const range = (r) => (!r ? "" : r[0] === r[1] ? `${fmt(r[0])} W` : `${fmt(r[0])}–${fmt(r[1])} W`);
+function fmtW(w) {
+  if (w === null || w === undefined) return "—";
+  const a = Math.abs(w);
+  if (a !== 0 && a < 1e-3) return `${fmt(w * 1e6)} µW`;
+  if (a < 1) return `${fmt(w * 1e3)} mW`;
+  return `${fmt(w)} W`;
+}
+const range = (r) => (!r ? "" : r[0] === r[1] ? fmtW(r[0]) : `${fmtW(r[0])} – ${fmtW(r[1])}`);
 const fullName = (c) => (!c ? "" : c.manufacturer && !String(c.model).startsWith(c.manufacturer) ? `${c.manufacturer} ${c.model}` : c.model);
 const val = (v, unit, digits) => `${fmt(v, digits)}<span class="unit">${esc(unit)}</span>`;
 function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 3500); }
@@ -82,6 +89,7 @@ function lineChart(series, keys, labels, unit, title, zero = true) {
   const summary = keys.map((k, i) => { const v = (series[k] || []).filter((q) => q !== null); return `${labels[i]}: ${fmt(Math.min(...v))}–${fmt(Math.max(...v))} ${unit}`; }).join("; ");
   return `<figure><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}. ${esc(summary)}">
     <g class="axis">${ticks.map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${fmt(v)}</text>`).join("")}
+    <text x="${L}" y="${T - 2}" text-anchor="start">${esc(unit)}</text>
     <text x="${L}" y="${H - 8}">${fmt(t[0])} s</text><text x="${W - R}" y="${H - 8}" text-anchor="end">${fmt(t[t.length - 1])} s</text></g>${paths}</svg>
     <div class="legend">${keys.map((k, i) => `<span><i style="background:var(--series-${i + 1})"></i>${esc(labels[i])}</span>`).join("")}</div>
     <figcaption>${esc(summary)}</figcaption></figure>`;
@@ -111,7 +119,7 @@ views.overview = async () => {
     </section>
     <section class="block"><div class="block-head"><h2>Mission</h2><a class="button" href="#/mission">Edit</a></div>
       <p class="item-title">${esc(S.mission.name)}</p><div class="item-meta"><span><b>${S.mission.phases.length}</b> phases</span><span><b>${fmt(S.mission.phases.reduce((a, p) => a + Number(p.duration_s || 0), 0))}</b> s</span></div>
-      <div class="timeline" style="margin-top:10px" aria-hidden="true">${S.mission.phases.map((p) => `<div style="flex:${Number(p.duration_s) || 1}">${esc(p.name)}</div>`).join("")}</div>
+      ${timeline(S.mission.phases)}
     </section>
     <section class="block"><div class="block-head"><h2>Pre-flight</h2><a class="button" href="#/run">Review</a></div>
       ${pf ? `<p>${pf.ok ? `<span class="badge ok">✓ runnable</span>` : `<span class="badge bad">× cannot run</span>`}</p><div class="item-meta"><span><b>${pf.counts?.attention || 0}</b> need attention</span><span><b>${pf.counts?.interpretation || 0}</b> affect interpretation</span></div>` : `<p class="muted">Not checked.</p>`}
@@ -123,6 +131,13 @@ views.overview = async () => {
   <section class="block"><h2>Modes</h2><div class="mode-cards" style="margin-top:10px">${MODES.map(([k, n, d]) => `<div class="item"><p class="item-title">${esc(n)}</p><p class="small muted">${esc(d)}</p></div>`).join("")}</div></section>`;
 };
 
+function timeline(phases) {
+  const total = phases.reduce((a, p) => a + (Number(p.duration_s) || 0), 0) || 1;
+  return `<div class="timeline" role="img" aria-label="Mission timeline: ${esc(phases.map((p) => `${p.name} ${fmt(p.duration_s)} s`).join(", "))}" style="margin-top:10px">${phases.map((p) => {
+    const share = (Number(p.duration_s) || 0) / total;
+    return `<div style="flex:${Number(p.duration_s) || 1}" title="${esc(p.name)} · ${fmt(p.duration_s)} s">${share >= 0.12 ? esc(p.name) : ""}</div>`;
+  }).join("")}</div>`;
+}
 function kpis(r) {
   const iv = r.intervals?.terminal_energy_Wh || {};
   const hi = (iv.open_high || []).length ? "open" : fmt(iv.high);
@@ -351,7 +366,7 @@ views.mission = async () => {
   return `<div class="page-head"><h1>Mission</h1><p>${m.phases.length} phases · ${fmt(m.phases.reduce((a, p) => a + Number(p.duration_s || 0), 0))} s</p></div>
   <section class="block"><div class="fields two"><div class="field"><label for="m-name">Mission name</label><input id="m-name" value="${esc(m.name)}"></div>
     <div class="row" style="align-self:end"><button id="add-phase">Add phase</button><button id="export-mission">Export YAML</button><label class="button" for="import-file">Import</label><input class="sr-only" type="file" id="import-file" accept=".yaml,.yml,.json"></div></div>
-    <div class="timeline" style="margin-top:12px" aria-hidden="true">${m.phases.map((p) => `<div style="flex:${Number(p.duration_s) || 1}">${esc(p.name)}</div>`).join("")}</div></section>
+    ${timeline(m.phases)}</section>
   <div class="items" style="margin-top:12px">${m.phases.map((p, i) => phaseEditor(p, i, n, names, wrench, env)).join("")}</div>`;
 };
 function phaseEditor(p, i, n, names, wrench, env) {
@@ -451,8 +466,16 @@ async function pollLive() {
 
 /* Results */
 views.results = async () => {
+  const saved = (await api("/api/runs")).runs;
+  if (S.resultFile) {
+    try { S.lastRun = await api(`/api/result/${encodeURIComponent(S.resultFile)}`); } catch (e) { S.resultFile = null; }
+    S.resultFile = null;
+  } else if (!S.lastRun && saved.length) {
+    try { S.lastRun = await api(`/api/result/${encodeURIComponent(saved[saved.length - 1].file)}`); } catch (e) { /* none */ }
+  }
   const run = S.lastRun;
-  if (!run) return `<div class="page-head"><h1>Results</h1></div><div class="empty">No result in this session. Run a mission, or open a saved run in Compare.</div>`;
+  if (!run) return `<div class="page-head"><h1>Results</h1></div><div class="empty">No saved run yet. Define a robot and a mission, then run it.</div>`;
+  const picker = saved.length > 1 ? `<div class="field" style="max-width:420px"><label for="res-pick">Saved run</label><select id="res-pick">${saved.map((r) => `<option value="${esc(r.file)}" ${r.file.replace(".json", "") === run.run_id ? "selected" : ""}>${esc(r.file.replace(".json", ""))} · ${fmt(r.terminal_energy_Wh)} Wh</option>`).join("")}</select></div>` : "";
   const r = run.report, sr = run.series;
   const cat = Object.entries(r.category_energy_Wh || {}).filter(([, v]) => v > 1e-12).sort((a, b) => b[1] - a[1]).map(([k, v]) => [k.replace(/_/g, " "), v]);
   const phases = Object.entries(r.phases || {}).map(([k, v]) => [k, v.terminal_energy_Wh, `${fmt(v.duration_s)} s`]);
@@ -462,6 +485,7 @@ views.results = async () => {
   const shares = r.evidence?.share_percent || {};
   return `<div class="page-head"><h1>Results</h1><p>${esc(r.label || run.run_id)} · ${esc(r.mode || "energy-only")}</p>
     <div class="row"><button id="dl-report">Report JSON</button><button id="dl-robot">Robot YAML</button><button id="dl-mission">Mission YAML</button></div></div>
+  ${picker}
   ${kpis(r)}
   <div class="grid cols-2" style="margin-top:12px">
     <section class="block"><h2>Power</h2>${lineChart(sr, ["power_total_W", "power_propulsion_W", "power_payload_W"], ["Total", "Propulsion", "Payload"], "W", "Power over the mission")}</section>
@@ -480,6 +504,7 @@ views.results = async () => {
   <section class="block"><details><summary>Environment in this run</summary><div class="issues">${(run.environment || []).map((e) => `<div class="issue"><span class="icon" aria-hidden="true">·</span><div><p class="msg">${esc(e.phase)}: ${esc(e.quantity)} = ${esc(JSON.stringify(e.value))}</p><p class="kind">${esc(e.status)}</p></div></div>`).join("") || `<p class="muted">No environment settings.</p>`}</div></details></section>`;
 };
 function bindResults() {
+  $("#res-pick")?.addEventListener("change", (e) => { S.resultFile = e.target.value; route(); });
   const r = S.lastRun; if (!r) return;
   $("#dl-report")?.addEventListener("click", () => download(`${r.run_id}.json`, JSON.stringify(r.report, null, 1), "application/json"));
   $("#dl-robot")?.addEventListener("click", async () => download("robot.yaml", (await api("/api/export", { kind: "robot", document: r.report.robot })).yaml));
@@ -552,7 +577,8 @@ async function hwDetail(kind, id) {
   const d = await api(`/api/catalog/${encodeURIComponent(kind)}/${encodeURIComponent(id)}`);
   const dlg = $("#dialog");
   dlg.innerHTML = `<div class="dialog-body stack"><h2 id="dialog-title">${esc(fullName(d))}</h2>
-    ${(d.states || []).length ? `<div class="table-wrap"><table><caption class="sr-only">Power states</caption><thead><tr><th>State</th><th class="num">Used (W)</th><th class="num">Range (W)</th><th>Bound</th><th>Grade</th></tr></thead><tbody>${d.states.map((s) => `<tr><td>${esc(s.state)}</td><td class="num">${fmt(s.power_W)}</td><td class="num">${s.min_W != null || s.max_W != null ? `${fmt(s.min_W)}–${fmt(s.max_W)}` : "—"}</td><td>${esc(s.bound || "—")}</td><td>${gradeBadge(s.grade)}</td></tr>`).join("")}</tbody></table></div>` : ""}
+    ${(d.states || []).length ? `<div class="items">${d.states.map((s) => `<div class="item"><div class="item-head"><span class="item-title">${esc(s.state)}</span>${gradeBadge(s.grade)}</div>
+      <div class="item-meta"><span>Used <b>${s.power_W != null ? fmtW(s.power_W) : "no value"}</b></span>${s.min_W != null || s.max_W != null ? `<span>Range <b>${s.min_W != null ? fmtW(s.min_W) : "open"} – ${s.max_W != null ? fmtW(s.max_W) : "open"}</b></span>` : ""}<span>Bound <b>${esc((s.bound || "—").replace(/_/g, " "))}</b></span></div></div>`).join("")}</div>` : ""}
     ${(d.fields || []).length ? `<div class="table-wrap"><table><thead><tr><th>Field</th><th>Value</th><th>Grade</th></tr></thead><tbody>${d.fields.map((x) => `<tr><td>${esc(x.field)}</td><td class="mono">${x.points ? `${x.points} points` : fmt(x.value)}</td><td>${gradeBadge(x.grade)}</td></tr>`).join("")}</tbody></table></div>` : ""}
     ${(d.records || []).map((r) => `<details><summary>${esc(r.id)} ${gradeBadge(r.grade)}</summary><div class="small stack">
       <p><b>Relation</b> ${esc(r.relation)} · <b>bound</b> ${esc(r.bound)} · <b>value</b> ${fmt(r.value)} ${esc(r.unit || "")}${r.value_min != null || r.value_max != null ? ` (range ${fmt(r.value_min)}–${fmt(r.value_max)})` : ""}</p>
@@ -578,6 +604,10 @@ function bindLibrary() {
 /* Evidence */
 views.evidence = async () => {
   await refreshPreflight();
+  if (!S.lastRun) {
+    const saved = (await api("/api/runs")).runs;
+    if (saved.length) { try { S.lastRun = await api(`/api/result/${encodeURIComponent(saved[saved.length - 1].file)}`); } catch (e) { /* none */ } }
+  }
   const pf = S.preflight, r = S.lastRun?.report;
   const byKind = {};
   (pf.issues || []).forEach((i) => { (byKind[i.kind] = byKind[i.kind] || []).push(i); });

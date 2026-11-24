@@ -386,6 +386,26 @@ def load_run(runs_dir, name):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def result(runs_dir, name):
+    """Saved run as the Results view needs it: report, series and environment status."""
+    from ..mission import Mission
+
+    report = load_run(runs_dir, name)
+    run_id = SAFE_NAME.sub("-", name).removesuffix(".json")
+    log = Path(runs_dir) / run_id / "energy.jsonl"
+    rows = []
+    if log.is_file():
+        rows = [json.loads(x) for x in log.read_text(encoding="utf-8").splitlines() if x.strip()]
+        rows = [r for r in rows if "time_s" in r]
+    try:
+        environment = Mission.from_mapping(report["mission"]).environment_effects(
+            report.get("mode", "energy-only")
+        )
+    except (KeyError, ConfigurationError):
+        environment = []
+    return {"run_id": run_id, "report": report, "series": _series(rows), "environment": environment}
+
+
 def compare(body, runs_dir):
     """Nominal, evidence-aware and strict comparison of two saved runs (A vs B)."""
     from ..decision import compare_energy

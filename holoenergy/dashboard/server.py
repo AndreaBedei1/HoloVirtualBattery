@@ -255,6 +255,8 @@ class DashboardServer:
                         self._call(api.templates)
                     elif path == "/api/runs":
                         self._call(api.list_runs, runs_dir_)
+                    elif path.startswith("/api/result/") and path.count("/") == 3:
+                        self._call(api.result, runs_dir_, path.rsplit("/", 1)[1])
                     elif path.startswith("/api/runs/") and path.count("/") == 3:
                         self._call(api.load_run, runs_dir_, path.rsplit("/", 1)[1])
                     else:
