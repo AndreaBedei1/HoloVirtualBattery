@@ -360,7 +360,7 @@ uv run holoenergy-dashboard --runs runs --open
 The application runs locally (loopback only) and talks to the Python package: robot and mission
 documents use the same YAML schema as the files and the builder, and every number shown comes
 from the same API. Sections: Overview, Robot, Mission, Run, Results, Compare, Hardware, Evidence.
-Energy-only runs execute in the browser session; HoloOcean and HoloOcean + DESERT runs are started
+Energy-only runs execute in the local Python server process; HoloOcean and HoloOcean + DESERT runs are started
 by a runner and stream to the Run page. See the [5-minute quick start](docs/ui_quickstart.md); the
 rendered-screen review is in [docs/ui_review](docs/ui_review/FINAL_VISUAL_REVIEW.md).
 
