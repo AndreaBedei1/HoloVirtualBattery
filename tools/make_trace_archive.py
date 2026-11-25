@@ -45,13 +45,15 @@ traces/<run>.trace.jsonl.gz   one JSON object per 10 ms tick (time_s, dt_s, powe
                               wrench, position, component power, ...)
 MANIFEST.json                 per trace: SHA256 of the gzip and of its content, commit, dirty flag,
                               configuration SHA256, backend binary SHA256, summary path
+verify_trace_archive.py       stand-alone check of every hash in the manifest
 zenodo_metadata.json          title, creators and description for a Zenodo deposit; the licence of
                               the data is for the author to choose
 
 Reproduce
 ---------
-1. Check the archive without the repository:
-       python tools/verify_trace_archive.py holoenergy_final_traces.zip
+1. Check the archive without the repository (the verifier is included and needs only the Python
+   standard library):
+       python verify_trace_archive.py holoenergy_final_traces.zip
 2. Check the energy of every run against the traces (needs the repository at the manifest commit):
        git checkout <commit in MANIFEST.json>
        unzip -j holoenergy_final_traces.zip 'traces/*' -d logs/final/full
@@ -59,7 +61,9 @@ Reproduce
        python experiments/analyze_final_experiments.py # tables and figures, byte-identical
 3. Regenerate the traces (optional, needs the patched HoloOcean build): see
    docs/native_runs.md and docs/holoocean_patched_build.md. The backend check
-   (tools/check_holoocean_backend.py) must pass, and the binary SHA256 must match the manifest.
+   (tools/check_holoocean_backend.py) must pass and the patch SHA256 must match
+   docs/holoocean_patched_build.md. A rebuild is not expected to reproduce the binary SHA256
+   bit-for-bit; the binary SHA256 in the manifest identifies the build used for these traces.
 
 Limits: the traces are simulator output. They contain no physical measurement and do not validate
 any vehicle; the propulsion values follow HoloOcean's drag model.
@@ -140,6 +144,7 @@ def main(argv=None):
             archive.write(path, f"traces/{meta['file']}")
         archive.writestr("MANIFEST.json", json.dumps(manifest, indent=2) + "\n")
         archive.writestr("README.txt", README)
+        archive.write(ROOT / "tools/verify_trace_archive.py", "verify_trace_archive.py")
         archive.writestr(
             "zenodo_metadata.json", json.dumps(zenodo_metadata(manifest), indent=2) + "\n"
         )

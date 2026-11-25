@@ -61,3 +61,10 @@ def test_counts_add_up():
     counts = library_counts()
     assert counts["total"] == sum(counts["by_kind"].values()) == 44
     assert counts["unconfigured"] >= 1
+
+
+def test_counts_match_the_published_claim_c32():
+    counts = library_counts()
+    assert counts["by_kind"] == {"component": 20, "modem": 13, "actuator": 7, "battery": 4}
+    assert (counts["paper"], counts["datasheet"]) == (6, 29)
+    assert (counts["upper_bound_or_proxy"], counts["unconfigured"]) == (22, 1)

@@ -76,12 +76,15 @@ def main(argv=None):
     for group, label in RUNS:
         summary, rows = load_rows(group, label)
         inputs.append(FINAL / f"native/{group}/{label}.summary.json")
-        holo_prop = base_prop = hotel = 0.0
+        holo_prop = base_prop = control_prop = hotel = 0.0
         v_sum = 0.0
         for r in rows:
             dt = r["dt_s"]
             holo_prop += r["power_propulsion_W"] * dt / 3600
             base_prop += sum(model.power(f, NOMINAL_V) for f in r["applied_N"]) * dt / 3600
+            # Control: same integration at the recorded bus voltage of the tick. If this equals
+            # HoloEnergy's propulsion energy, the baseline difference is due to the voltage alone.
+            control_prop += sum(model.power(f, r["voltage_V"]) for f in r["applied_N"]) * dt / 3600
             hotel += HOTEL_BY_RUN.get(label, HOTEL_W) * dt / 3600
             v_sum += r["voltage_V"]
         metrics = summary["metrics"]
@@ -96,6 +99,9 @@ def main(argv=None):
                 "holoenergy_propulsion_Wh": holo_prop,
                 "baseline_propulsion_Wh": base_prop,
                 "baseline_over_holoenergy_propulsion": base_prop / holo_prop if holo_prop else None,
+                "control_recorded_voltage_over_holoenergy_propulsion": (
+                    control_prop / holo_prop if holo_prop else None
+                ),
                 "holoenergy_terminal_Wh": terminal,
                 "baseline_hotel_W": HOTEL_BY_RUN.get(label, HOTEL_W),
                 "baseline_total_Wh": baseline_total,
@@ -130,6 +136,8 @@ def main(argv=None):
                 "decisions",
             ],
         },
+        "control": "the same integration at the per-tick recorded bus voltage instead of 14.8 V; "
+        "a ratio of 1 attributes the whole baseline difference to the bus voltage",
         "rows": rows_out,
         "provenance": provenance(inputs),
     }

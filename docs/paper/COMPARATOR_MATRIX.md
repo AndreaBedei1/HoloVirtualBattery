@@ -30,7 +30,7 @@ Details and the measurement and estimation works (De Carolis 2014 and 2018, Edwa
 HoloOcean supplies the vehicles and the thrust interface; the sources reviewed describe no
 electrical-energy model, which is different from "has none". HoloEnergy is an energy and evidence
 layer attached to it. The evidence grades are HoloEnergy's own parameter-level scheme and are not
-claimed equivalent to NASA-STD-7009B or ASME V&V 40.
+claimed equivalent to the credibility assessment of NASA-STD-7009B.
 
 ## Same-mission model comparison (`experiments/run_tool_comparison.py`)
 
@@ -88,7 +88,7 @@ ranking: no measured energy exists.
 
 - The propulsion values agree within 1.4 to 8.6 % (baseline lower in every run). The difference is
   the bus voltage, about 16.5 V against the 14.8 V of the baseline, and that bus voltage follows the
-  grade D placeholder OCV curve. It is therefore not evidence that coupling improves accuracy.
+  grade D placeholder OCV curve. Integrating the same thrust at the recorded per-tick bus voltage gives a ratio of 1.000000 in every run with propulsion, so the whole difference is the voltage; its spread across runs (0.914-0.986) comes from the thrust-dependent voltage sensitivity of the T200 table. It is therefore not evidence that coupling improves accuracy.
 - Most of the propulsion energy is in the shared part: the dynamics of HoloOcean. A trace-integration
   user obtains the same order of magnitude without HoloEnergy.
 - What the baseline cannot represent: the scheduled payload (EXP6 S5: 1.694 against 2.116 Wh, the

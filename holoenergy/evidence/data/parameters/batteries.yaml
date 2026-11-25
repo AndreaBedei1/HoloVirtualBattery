@@ -93,6 +93,7 @@ parameters:
     relation: proxy
     grade: C
     sources: [S5, D003]
+    location: {page: 3, section: "Specification", note: "cell Initial IR DC 19.94 +/- 2 mOhm; pack value derived below"}
     derivation: >-
       4 series x 19.94 mOhm / 6 parallel (4S6P) = 13.29 mOhm; cell tolerance +/-2 mOhm gives
       11.96-14.63 mOhm. Assumes the pack uses INR18650-30Q cells (implied by the linked

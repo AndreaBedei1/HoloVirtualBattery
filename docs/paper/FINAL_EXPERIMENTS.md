@@ -1,4 +1,4 @@
-# Final experiment set (EXP1–EXP10)
+# Final experiment set (EXP1–EXP10, with EXP11–EXP14 added afterwards)
 
 This file fixes the design before the final runs, so later edits show up in git history. Every
 paper-critical run starts from a clean committed tree. Each result records the commit, the backend
@@ -57,6 +57,26 @@ are not a validated BlueROV2 model (EXP9, EXP10 part 1 and part 4).
 - Optical links run at 5 m, inside the LUMA 250LP rated 7 m range, at 250 kbit/s (review D-03).
 - The acoustic PHY is the DESERT 4.8 kbit/s model, not the S2C M 18/34 PHY (13.9 kbit/s). EXP10
   part 2 reports the share at the device bitrate and at every published TX setting (review D-01).
+
+## Experiments added after the final runs (EXP11–EXP14)
+
+These were defined after EXP1–EXP10 had run, in response to the round-2 and round-3 reviews, and
+their design was not fixed beforehand. EXP11–EXP13 run offline on the committed summaries and the
+100 Hz traces of the final native runs; EXP14 is a new native run. Each output records its commit,
+dirty flag and the SHA256 of its inputs.
+
+| ID | Question | Command | Inputs | Output |
+| --- | --- | --- | --- | --- |
+| EXP11 | Does parameter-level evidence change a decision on a 77 s mission (sonar choice, link technology, thruster layout)? | `uv run python experiments/run_decision_case.py` | EXP6 100 Hz trace, EXP7 cross-layer durations, EXP10 part 4 | `experiments/results/final/decision_case.json` |
+| EXP12 | Same question on a 60-minute inspection (47 repeats of the EXP6 cycle at 10 Hz on the averaged wrench), with the battery OCV choice and the dynamics bracket | `uv run python experiments/run_decision_case2.py` | EXP6 100 Hz trace | `experiments/results/final/decision_case2.json` |
+| EXP13 | What does HoloEnergy add over integrating the same HoloOcean thrust trace with the same T200 curve at 14.8 V? Includes a control at the recorded per-tick bus voltage | `uv run python experiments/run_trace_baseline.py` | 100 Hz traces of 11 native runs | `experiments/results/final/trace_baseline.json` |
+| EXP14 | Does the generic coupling run on a second dynamic class (HoloOcean TorpedoAUV, REMUS-derived proxy profile)? | `uv run python examples/native_torpedo_cruise.py --holoocean-binary <patched Holodeck.exe>` | `configs/torpedo_holoocean.json` | `experiments/results/final/native/EXP14/torpedo_cruise.json` |
+
+EXP11–EXP13 need the 100 Hz traces in `logs/final/full`. They are not committed; extract them from
+the trace archive (`unzip -j holoenergy_final_traces.zip 'traces/*' -d logs/final/full`) or
+regenerate them with the native commands below. The same-mission constant-power comparison
+(`experiments/run_tool_comparison.py`, `tool_comparison.json`) is the weak baseline that EXP13
+replaces.
 
 ## What these experiments do not show
 

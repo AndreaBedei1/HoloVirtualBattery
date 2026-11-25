@@ -7,6 +7,8 @@ the link is stale and graded D.
 
 import copy
 
+import pytest
+
 from holoenergy import EnergyAwareEnv
 from holoenergy.analysis.replay import ReplayBackend
 from holoenergy.catalog import vehicle_config
@@ -77,3 +79,32 @@ def test_vehicle_config_replaces_the_vehicle_battery_with_the_selected_profile()
         if key in demo:
             assert config["battery"][key] == demo[key]
     assert config["battery"].get("ocv_curve") == demo.get("ocv_curve")
+
+
+def _csv(name):
+    from pathlib import Path
+
+    rows = []
+    path = Path(__file__).resolve().parents[1] / "docs/literature/data" / name
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("#") or line.startswith("soc"):
+            continue
+        soc, ocv = line.split(",")[:2]
+        rows.append((float(soc), float(ocv)))
+    return sorted(rows)
+
+
+def test_two_published_cell_tables_agree_within_the_claimed_0_036_v():
+    """C31 cross-check: Song and Lee Table A1 against Lv et al. Table 2, on Lv's SOC points."""
+    import numpy as np
+
+    song = _csv("song2023_30q_ocv.csv")
+    lv = _csv("lv2020_30q_ocv.csv")
+    lo, hi = song[0][0], song[-1][0]
+    pts = [(s, v) for s, v in lv if lo <= s <= hi]
+    diff = [np.interp(s, *zip(*song, strict=True)) - v for s, v in pts]
+    worst = max(range(len(diff)), key=lambda i: abs(diff[i]))
+    assert abs(diff[worst]) == pytest.approx(0.0363, abs=5e-4)
+    assert pts[worst][0] == pytest.approx(0.056, abs=1e-3)
+    at_half = np.interp(0.5, *zip(*song, strict=True)) - np.interp(0.5, *zip(*lv, strict=True))
+    assert abs(at_half) == pytest.approx(0.005, abs=1e-3)

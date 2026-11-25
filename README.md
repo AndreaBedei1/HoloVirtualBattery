@@ -100,6 +100,22 @@ HoloOcean's BlueROV2 body and drag, which are not a validated vehicle model.
   setting, RS-232, DESERT PHY). Over the published settings, interfaces and airtime bases it
   ranges from 1.1 % to 13.2 % on the direct link. It is not an upper bound.
 
+Experiments added after the final runs (EXP11–EXP14, [commands](docs/paper/FINAL_EXPERIMENTS.md)):
+
+* EXP11 and EXP12 are decision cases: `experiments/run_decision_case.py` (77 s mission) and
+  `experiments/run_decision_case2.py` (60-minute inspection). On the 60-minute mission all three
+  sonar suites pass nominally, no feasibility verdict is certified under evidence-aware or strict
+  policies, and only "Ping360 uses less than either multibeam" is supported.
+* EXP13, `experiments/run_trace_baseline.py`: integrating the same HoloOcean thrust with the same
+  T200 curve at 14.8 V gives 0.914–0.986 of HoloEnergy's propulsion energy; at the recorded bus
+  voltage the ratio is 1.000000. The baseline cannot represent payload schedules, losses or verdicts.
+* EXP14, `examples/native_torpedo_cruise.py`: the coupling on HoloOcean's TorpedoAUV with a
+  REMUS-derived proxy profile (coupling demonstration, grade C electrical models).
+
+EXP11–EXP13 read the 100 Hz traces in `logs/final/full`, which are not committed: extract them
+from the trace archive (`dist/holoenergy_final_traces.zip`, built by `tools/make_trace_archive.py`,
+not yet published) or regenerate them.
+
 Readiness: [final sign-off](docs/reviews/FINAL_SIGNOFF.md) (not ready for submission). Reviews:
 [consolidation](docs/reviews/REVIEW_CONSOLIDATION.md).
 
