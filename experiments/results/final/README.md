@@ -14,7 +14,7 @@ All native runs come from commit 81b91ea with a clean tree. The comm matrix come
 | `sensitivity.json` | EXP10 parts 1–4 | `experiments/run_sensitivity.py` |
 | `tool_comparison.json` | constant-power and speed-cubic baselines on the same missions | `experiments/run_tool_comparison.py` |
 | `decision_case.json` | EXP11, decision case on the 77 s mission | `experiments/run_decision_case.py` |
-| `decision_case2.json` | EXP12, 60-minute inspection decision case (commit 98df9d7, clean) | `experiments/run_decision_case2.py` |
+| `decision_case2.json` | EXP12, 60-minute inspection decision case (commit 5d17042, clean) | `experiments/run_decision_case2.py` |
 | `trace_baseline.json` | EXP13, trace-integration baseline with the recorded-voltage control | `experiments/run_trace_baseline.py` |
 | `native/EXP14/torpedo_cruise.json` | EXP14, TorpedoAUV cruise with the REMUS-derived proxy | `examples/native_torpedo_cruise.py` |
 

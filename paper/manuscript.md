@@ -1,35 +1,34 @@
 # Evidence-traceable mission-energy modelling of configurable marine robots: parameter-level provenance, simulator coupling and verification
 
 *Draft for Simulation Modelling Practice and Theory, not submitted. Bracketed identifiers [C1] to
-[C29] refer to the claims of `docs/paper/CLAIM_EVIDENCE_MATRIX.md`. Every number and every
+[C40] refer to the claims of `docs/paper/CLAIM_EVIDENCE_MATRIX.md`. Every number and every
 empirical statement is bound to one of them and holds only under the conditions stated there. The
 results are in `experiments/results/final/`.*
 
 ## Abstract
 
 Simulated mission energy for marine robots combines thruster maps, component powers, battery
-parameters and hydrodynamic loads whose evidence ranges from exact manufacturer data to placeholders,
-yet a reported estimate rarely shows which of these it rests on. This paper presents a simulation
-methodology for evidence-traceable mission-energy estimates within explicitly stated model
-assumptions and evidence bounds. The energy model of a configurable robot is composed from actuators,
-components, converters and a battery. Each parameter is linked to an evidence record whose grade is
-capped by its relation to the modelled device, and electrical-model evidence is reported apart from
-the evidence for the dynamics. Published ranges are propagated to intervals whose unsupported sides
-stay open, and decision rules return supported, unsupported or indeterminate verdicts. The method is
-implemented with HoloOcean as the dynamics backend and DESERT network activity on the same electrical
-bus. The accounting closes with a worst relative error of 2.5e-13 over 36 runs [C2], and a backend
-check separates a drag-patched HoloOcean 2.3.0 build from the unpatched one, which applies 0.01 of the
-declared drag [C1]. On a simulated BlueROV2 Heavy inspection mission, the nominal values rank one
-imaging sonar below another, but the published ranges do not support that ranking, and no payload
-configuration can be certified for any tested leg target [C23]. Model structures reproduced from two
-existing approaches, calibrated on calm water, cannot represent the effect of current on propulsion
-[C27], and published
-BlueROV2 resistance data scale station-keeping propulsion by 0.11–0.22 or 0.87–1.29 [C12]. Physical
-validation is absent: no estimate in this paper has been compared with measured mission energy
-[C28].
+parameters and hydrodynamic loads whose evidence ranges from exact manufacturer data to
+placeholders, and a reported estimate rarely shows which it rests on. We present an
+evidence-aware mission-energy modelling framework for configurable marine robots. It composes the
+energy model from actuators, components on named supply rails and a battery, links each parameter to
+an evidence record whose grade is capped by its relation to the modelled device, and reports
+dynamics evidence separately. Published ranges are propagated to intervals
+whose unsupported sides stay open, and decision rules return supported, unsupported or indeterminate
+verdicts. The implementation, HoloEnergy, couples HoloOcean dynamics and DESERT network activity
+on one electrical bus. The accounting closes with a worst relative error of
+2.5e-13 over 36 runs [C2], and a backend check separates a drag-patched HoloOcean 2.3.0 build from
+the unpatched one, which applies 0.01 of the declared drag [C1]. On a simulated 60-minute BlueROV2
+Heavy inspection mission, three sonar configurations pass nominally (92.8 to 99.4 Wh against
+186.5 Wh available), but no feasibility verdict can be certified, because the payload-rail
+conversion is unverified [C34]. With propulsion scaled by the published bracket of 0.11 to 1.50,
+every configuration fits the budget [C35]. A baseline integrating the same HoloOcean thrust
+traces gives 0.914 to 0.986 of the propulsion energy, a difference set by a placeholder battery
+curve, and cannot represent scheduled payload, losses or verdicts [C36]. Evidence is reported on
+five levels; vehicle-level and hold-out validation are absent [C28, C39].
 
-**Keywords:** mission energy; marine robots; evidence provenance; simulation verification; interval
-bounds; underwater communication; HoloOcean
+**Keywords:** mission energy; marine robots; evidence provenance; simulation verification;
+uncertainty characterization; underwater communication; HoloOcean
 
 ## 1 Introduction
 
@@ -41,77 +40,90 @@ powers are datasheet maxima; modem receive powers are stated as "less than" a va
 lack a measured source; and hydrodynamic coefficients belong to the simulator rather than to the
 vehicle.
 
-A single estimate hides these differences. It does not show how much of the energy rests on proxies,
-maxima or placeholders, whether a comparison survives the published ranges of its inputs, or whether
-a requirement such as a number of inspection legs per charge is met, violated or undecidable.
-Credibility assessments rate a model or study as a whole (Blattnig et al., 2008), and the energy
-models of current robot simulators carry their parameters without per-parameter sources (Section 2).
+A single estimate does not show how much of the energy rests on proxies, maxima or placeholders,
+whether a comparison survives the published ranges of its inputs, or whether a requirement such as
+a number of inspection legs per charge is met, violated or undecidable.
+Credibility assessments rate a model or study as a whole (Blattnig et al., 2008). In the sources
+we reviewed, per-parameter provenance for the energy models of marine robot simulators is not
+stated (Section 2) [C40].
 
-This paper proposes a simulation methodology for evidence-traceable mission-energy estimates within
-explicitly stated model assumptions and evidence bounds. It is neither a validated vehicle model nor
-a battery add-on for one simulator. The method composes the energy model of a configurable robot from
-components, links each parameter to evidence, keeps electrical and dynamics evidence apart,
-propagates published bounds without filling unsupported sides, and states which decisions the
-evidence supports. The implementation, HoloEnergy, uses HoloOcean (Potokar et al., 2022) as the
-dynamics backend and DESERT Underwater (Toso and Favaro, 2017) as the network simulator, with a
-simulated BlueROV2 Heavy as the reference case.
+We present an evidence-aware mission-energy modelling framework for configurable marine robots. It
+composes the energy model of a robot from hardware models, couples it to a dynamic simulator, links
+each parameter to evidence, keeps electrical and dynamics evidence apart, propagates published bounds
+without filling unsupported sides and states which decisions the evidence supports. It is neither a
+validated vehicle model nor a battery add-on for one simulator. The implementation, HoloEnergy, uses
+HoloOcean (Potokar et al., 2022; Potokar et al., 2024) as the dynamics backend and DESERT Underwater
+(Toso and Favaro, 2017) as the network simulator, with a simulated BlueROV2 Heavy as the reference
+case.
 
 The study addresses six research questions:
-- **RQ1.** Can the mission energy of a configurable robot be accounted for in a numerically closed
-  way, with every energy recomputable from the power trace and every parameter traceable to a record?
-- **RQ2.** How do actuator geometry and the environment influence simulator-derived estimates, and
-  which effects are properties of the simulated body?
-- **RQ3.** What do sensing, computing and communications contribute, and how do scheduling and
-  communication strategy change this?
-- **RQ4.** Can parameter-level provenance identify when a decision is supported, unsupported or
-  indeterminate?
-- **RQ5.** How do the estimates, and the information that accompanies them, differ from those of
-  simpler or existing approaches?
+- **RQ1.** Can the mission energy of configurable marine robots be accounted for in a numerically
+  verified way?
+- **RQ2.** How do vehicle actuation and environmental loads affect simulator-derived energy?
+- **RQ3.** How do sensing, computing and communications contribute to mission energy?
+- **RQ4.** Can parameter-level evidence provenance change or qualify an engineering decision?
+- **RQ5.** How does HoloEnergy differ structurally from existing marine-energy modelling
+  approaches?
 - **RQ6.** Which conclusions remain robust under alternative defensible physical and electrical
   evidence?
 
-Real-world predictive accuracy is not among them: no measured mission energy of the reference vehicle
-was available, and no suitable public dataset was found [C28].
+Real-world predictive accuracy is not claimed: no measured mission energy of the reference vehicle was available, and no suitable
+public dataset was found [C28, C39].
 
 The contributions are:
-1. generic composition of a configurable robot's energy model (Sections 3, 4) [C21];
+1. composition of a configurable robot's energy model from actuators, components on named supply
+   rails, batteries and user-supplied hardware, with a library of 44 items (Sections 3, 4) [C21, C30,
+   C32];
 2. parameter-level evidence records with grades capped by relation (Section 5) [C3, C4];
 3. separate reporting of electrical-model and dynamics evidence (Section 5.4) [C22];
-4. mission-level accounting with closure identities (Section 3) [C2];
-5. dynamic coupling with the simulator through voltage-dependent thrust bounds, power limiting and
-   wrench-equivalent virtual layouts (Sections 4, 6) [C16];
-6. network physical-layer events integrated as modem power states on the vehicle bus (Section 6)
-   [C17, C18];
+4. mission-level accounting with closure identities (Sections 3, 9.1) [C2];
+5. two-way coupling with a dynamic simulator through voltage-dependent thrust bounds, power limiting
+   and wrench-equivalent virtual layouts, run on two HoloOcean vehicle classes (Sections 4, 6, 9.7)
+   [C16, C37];
+6. network physical-layer events as modem power states on the vehicle bus (Section 6) [C17, C18];
 7. propagation of published ranges and upper bounds with open sides (Sections 5, 12) [C29];
-8. evidence-aware decision rules for requirements and rankings (Section 10) [C23, C24, C25];
-9. a verification and validation (V&V) workflow that classifies each activity and checks the
+8. evidence-aware decision rules for requirements and rankings, including the battery-voltage
+   evidence behind actuator power, applied to a 77 s and a 60-minute mission (Section 10) [C23, C34,
+   C38];
+9. evidence reporting on five separate verification and validation (V&V) levels, with a check of the
    simulator backend (Section 7) [C1, C28].
+
+A web application that drives the same Python interface is provided as a usability and
+reproducibility aid. It is not a contribution of this paper (Section 4.6) [C33].
 
 ## 2 Related Work
 
 ### 2.1 Energy models in robot and network simulators
 
+HoloOcean supplies the vehicles and the thrust interface used here. Its papers describe a hovering
+vehicle built on the BlueROV2 platform and controlled by forces applied at the eight thruster
+locations; a battery, thruster-electrical or energy model is not stated in them (Potokar et al.,
+2022; Potokar et al., 2024), nor in the abstract of the HoloOcean 2.0 preview (Romrell et al., 2025).
+A keyword search of a 2025 survey of underwater simulators (e Silva Gomes and Drews-Jr, 2025) found
+no coverage of energy or battery modelling; this is our reading, not a statement of the survey.
+HoloEnergy is therefore an energy and evidence layer attached to HoloOcean, not a competitor [C40].
+
 Gazebo Sim provides a linear battery model with internal resistance. A thruster load is a constant
 power while active, and the documentation notes that consumption does not depend on torque (Gazebo
 Sim, n.d.). UUV Simulator attaches devices to a battery as constant on/off consumers (UUV Simulator,
-n.d.; class documentation, authors not verified). LOTUSim-Energy is a multi-domain maritime simulator
+n.d.; class documentation, authors not verified). For UWSim and Stonefish no primary source was read,
+so they are not characterised here [C40]. LOTUSim-Energy is a multi-domain maritime simulator
 whose battery plugin couples the state of charge to propulsive effort and publishes voltage and state
-of charge (Grosset et al., 2026). The paper, read in full, gives no equations, parameters or sources
-for it, and the part of the repository we read does not contain it; other loads and any feedback to
-the dynamics are not stated.
+of charge (Grosset et al., 2026); the paper, read in full, gives no equations, parameters or sources
+for it, and other loads and any feedback to the dynamics are not stated.
 
 Danielis et al. (2021), read in full, build an OMNeT++/INET model in which each subsystem has a power
 state machine and a battery module integrates the subsystem powers. The modem state machine selects a
 transmit power by range and lumps standby, listening and reception into one active state. No
 propulsion law is given, movement does not follow physical laws, and parameter values are handbook
-values without per-parameter citation. No validation is reported.
+values without per-parameter citation.
 
 DESERT Underwater accumulates transmit and receive energy in its physical layer from configured
 powers, with no idle or listening term in that file (Toso and Favaro, 2017). The ns-3 UAN framework
 models an acoustic modem with sleep, idle, receive and transmit states whose defaults correspond to
-one modem (ns-3 project, n.d.). Counting communication energy is therefore not new. This work adds
+one modem (ns-3 project, n.d.). Counting communication energy is therefore not new; this work adds
 listening and idle states from device documents, evidence grading of every modem power, and coupling
-of the modem load to the battery and the vehicle dynamics through the bus that feeds the thrusters.
+of the modem load to the battery and the thrusters through the shared bus.
 
 ### 2.2 Energy in control studies and T200-based reconstruction
 
@@ -125,19 +137,30 @@ not an independent electrical reference. Lam et al. (2023), read in full, report
 at advance speed for one usable command level and one supply voltage; we use them for a sensitivity
 case (Section 12.3), not as a power model.
 
-### 2.3 Credibility, provenance and reference data
+### 2.3 Energy measurement and runtime estimation on real vehicles
+
+De Carolis et al. (2014) describe bus-current coulomb counting and a linear energy model, with
+results from UWSim simulation; De Carolis et al. (2018) estimate energy per distance against heading
+at runtime on two AUVs, with field data shown as plots only; Edwards (2022) logs pack voltage and
+current on a 690 AUV and combines coulomb counting with an OCV correction. These works estimate
+energy at runtime on real vehicles; per-component loads and parameter-level provenance are not
+stated in them. HoloEnergy is a design-time component model and, unlike Edwards (2022), has no
+vehicle-level measured data [C39].
+
+### 2.4 Credibility, provenance and reference data
 
 Blattnig et al. (2008) compare the rigour required of a model or simulation with the rigour achieved,
-at the level of a model or study rather than of individual parameters during a run. For BlueROV2
-hydrodynamics, Gabl et al. (2021) measured loads on a restrained vehicle under waves and current, and
-von Benzon et al. (2022) identified damping for a benchmark simulator; Section 12 uses both as
-alternative evidence. A focused search found no public measured mission-energy dataset for a
-BlueROV2-class vehicle [C28].
+at the level of a model or study rather than of individual parameters during a run. NASA-STD-7009B
+assesses credibility factor by factor (NASA, 2024). HoloEnergy's grades are its own parameter-level
+scheme and are not claimed equivalent to either [C4]. For BlueROV2 hydrodynamics, Gabl et al. (2021)
+measured loads on a restrained vehicle under waves and current, and von Benzon et al. (2022)
+identified damping for a benchmark simulator; Section 12 uses both as alternative evidence.
+Measured data are discussed in Section 7.3 [C39].
 
-In the material we read in full or at the source, none of the energy models links individual
-parameters to sources with a stated relation to the modelled device, propagates published bounds
-with open sides, or reports dynamics evidence apart from the electrical models [C27]. The two
-abstract-level sources are not covered by this statement.
+Table 4 (Section 11) summarises the capabilities stated in the sources reviewed. Per-parameter
+evidence grades and interval propagation with open sides are not stated in any of the simulator
+sources we reviewed, which is a statement about the sources read, not evidence that no such tool
+exists [C40]; the two abstract-level sources of Section 2.2 are not covered by it.
 
 ## 3 Modelling Methodology
 
@@ -146,9 +169,9 @@ abstract-level sources are not covered by this statement.
 The intended use is comparative, evidence-qualified analysis of a configured robot's mission energy
 in simulation: comparing layouts, payloads and communication strategies, and checking energy
 requirements against the evidence. A run produces a per-tick power trace by category, device and
-state, mission energy by phase, an evidence summary, intervals, structured warnings and, on request,
-decision verdicts. The method claims correct implementation and traceability of these outputs, not
-prediction of a physical vehicle's energy.
+state, mission energy by phase, an evidence summary, intervals, warnings and, on request, decision
+verdicts. We claim correct implementation and traceability of these outputs, not prediction of a
+physical vehicle's energy.
 
 The dynamics backend owns body motion and the hydrodynamic load; the network simulator owns protocol
 behaviour; the energy layer owns wrench allocation, the electrical models, the battery, power limiting
@@ -173,17 +196,22 @@ $E_{\mathrm{bus}}$ unless propulsion energy is stated.
 
 ### 3.3 Bus, rails and converters
 
-Loads are served by a propulsion, a payload (sensors, compute, event-driven loads such as modems) and
-a hotel rail. With rail efficiencies $\eta_p$, $\eta_{pl}$ and $\eta_h$,
+Power conversion is modelled per named rail [C30]. Each rail is either pack-direct or a converter
+with an output voltage and an efficiency, and each component is assigned to one rail. With actuator
+powers $P_i$ on the propulsion rail of efficiency $\eta_p$, and load $P_r$ on rail $r$ of
+efficiency $\eta_r$,
 
-$$P_{\mathrm{bus}} = \frac{\sum_i P_i}{\eta_p} + \frac{P_{\mathrm{payload}}}{\eta_{pl}} + \frac{P_{\mathrm{hotel}}}{\eta_h},\qquad P_{\mathrm{conv}} = P_{\mathrm{bus}} - \Big(\sum_i P_i + P_{\mathrm{payload}} + P_{\mathrm{hotel}}\Big). \tag{3}$$
+$$P_{\mathrm{bus}} = \frac{\sum_i P_i}{\eta_p} + \sum_r \frac{P_r}{\eta_r},\qquad P_{\mathrm{conv}} = \sum_i P_i\Big(\frac{1}{\eta_p} - 1\Big) + \sum_r P_r\Big(\frac{1}{\eta_r} - 1\Big). \tag{3}$$
 
-A rail efficiency counts as verified only when an efficiency record supports it. An unconfigured
-efficiency enters the nominal run without conversion loss, and the interval and decision rules treat
-that loss as an open upper side (Section 5.5). A component whose declared supply voltage lies outside
-the bus range receives a structured warning and an open upper side, because its converter is not
-modelled. For the reference vehicle the propulsion rail has no converter: the T200 tables give
-electrical power at the input of the speed controller (ESC), which is the battery side.
+In the tests, a 5 V rail at efficiency 0.9 carrying 3 W and a 12 V rail at 0.8 carrying 6 W give a
+converter loss equal to Eq. (3) to 1e-9 relative [C30]. Efficiencies are load-independent, without
+converter dynamics, and count as evidence only when a record of the same value is linked [C30]. A
+rail without an efficiency is charged at 1.0 and reported as unverified, so the energy of its loads
+is a lower bound; the interval and decision rules treat the missing loss as an open upper side
+(Section 5.5) [C30]. A device is checked against the voltage of its own rail, not the pack bus [C30],
+and a mismatch gives a structured warning and an open upper side. For the reference vehicle the
+propulsion rail has no converter: the T200 tables give electrical power at the input of the speed
+controller (ESC), which is the battery side.
 
 ### 3.4 Power limiting
 
@@ -207,10 +235,10 @@ records. Components and thrusters can be selected by name from a packaged librar
 evidence. The profile compiles to the same configuration as a hand-written file and passes the same
 loader and constructors, so there is no second model path. The tests and a worked example cover 5 and
 7 actuators in arbitrary layouts, user thrusters with their own tables, a custom pack, library
-components and user evidence of four kinds: measurement, datasheet, dataset and assumption [C21].
-That evidence reaches component and actuator grades, battery losses, intervals and the report without
-core changes. The dynamics remain those of the simulator backend, and one payload-rail efficiency is
-modelled [C21].
+components and user evidence of four kinds (measurement, datasheet, dataset, assumption), which
+reaches grades, battery losses, intervals and the report without core changes; the dynamics remain
+those of the simulator backend [C21]. These tests predate the named rails of Section 3.3, which have
+their own tests [C30].
 
 ### 4.2 Actuator geometry and allocation
 
@@ -251,6 +279,19 @@ by mission phase, and OFF is a gated rail at 0 W [C14]. A component without a de
 declared unconfigured: it is excluded from the bus and reported as a gap, never given an assumed
 value.
 
+**Hardware library and user-supplied hardware.** The packaged library holds 44 items: 20
+components, 13 modems, 7 actuators and 4 batteries [C32]. Six cite a peer-reviewed paper, 29 cite
+manufacturer documentation, and 22 use a published maximum or a proxy relation; a card can cite more
+than one source kind [C32]. One item, the EdgeTech 2205, has no defensible power and is excluded from
+the bus [C32]. Every displayed power is a registry value, and the energy model of a device and its
+mapping to a HoloOcean sensor are separate facts: the Oculus M750d has the first but not the second
+[C32]. The supply range is not recorded for most components [C32]. A user adds hardware
+through the same records, and the grade of a user-supplied power follows its source type: a
+manufacturer datasheet or the user's own measurement of the same device is graded A, a peer-reviewed
+paper or an experimental dataset B, and an engineering assumption D. Grades A and B require a
+citation, an unknown source leaves the component unconfigured, and the relation cap of Eq. (13)
+still applies (`holoenergy/robot.py`) [C21].
+
 ### 4.5 Battery
 
 L1 is a resistive (Rint) equivalent circuit with open-circuit voltage $U(\mathrm{SOC},T)$ and
@@ -279,6 +320,41 @@ integrated exactly over a tick with $Q$ constant, with derating $f_{\mathrm{th}}
 T_d)$ for $T_d < T < T_c$. Its parameters are placeholders for the reference pack, so no thermal
 result is claimed; an isothermal option is provided.
 
+**Open-circuit curves of the reference pack.** The default OCV curve of the Blue Robotics 4S 18 Ah
+pack is a grade D placeholder [C16]. A second option is four times the Samsung INR18650-30Q cell OCV
+of Song and Lee (2023, Table A1), graded C because the pack's cell identity is implied, not proven
+[C31]. This table and that of Lv et al. (2020, Table 2) differ by at most 0.036 V per cell, at SOC
+0.056 [C31]. Both are for fresh cells at 25 °C, without hysteresis, ageing, interconnect or BMS
+effects [C31]. Over the 60-minute mission of EXP12 the choice of curve changes the energy by 0.26 to
+0.28 % and the minimum voltage by about +0.3 V (Section 10.2) [C31]. The placeholder remains the
+default, and no earlier result changed [C31]. The stale-link rule of Section 5.1 extends to the
+curve: an OCV record that carries a curve supports only that curve, and a configured curve that
+differs from it is graded D.
+
+### 4.6 Mission model, pre-flight check and interfaces
+
+A mission is a list of phases with durations, component states and an environment; in energy-only
+mode a phase also prescribes the propulsion as a body wrench or per-actuator thrust
+(`holoenergy/mission.py`). Each environment quantity carries its status per mode. Water temperature
+is applied by HoloEnergy as the battery thermal ambient in every mode; current is descriptive in
+energy-only mode and applied by HoloOcean in the HoloOcean modes when the runner passes it; water
+density is descriptive only. Energy-only mode thus gives the electrical energy of the configured
+loads under prescribed thrust, not the effect of current, drag or layout on thrust demand; the
+HoloOcean modes add simulator-conditional propulsion, and DESERT adds modem energy from observed
+events.
+
+A pre-flight check builds the same energy model without a simulator (`holoenergy/preflight.py`).
+It returns errors, configurations that cannot run, and issues that change how a result may be read:
+unknown or grade D values, proxies, upper bounds, open sides, supply mismatches, unverified
+converters, double counting, stale links, dynamics evidence and backend status, which for the
+HoloOcean modes requires the drag check of Section 6.1 [C1].
+
+The model is used through a Python interface; a web application drives the same interface and
+contains no energy model [C33]. In 11 browser tests a run launched from the browser saves the same
+report as `run_scenario` on the same robot and mission documents, with a relative difference below
+1e-12 in terminal and category energy [C33]. Only energy-only mode runs in the browser, and no
+usability study was performed [C33].
+
 ## 5 Evidence and Provenance Framework
 
 ### 5.1 Records, links and grades
@@ -292,7 +368,8 @@ $$g = \mathrm{cap}(g_{\mathrm{record}}, \mathrm{relation}),\qquad \text{exact}\t
 
 applied automatically [C4]. A link is marked stale, and its value graded D, when a user overrides
 the linked value, when the record does not contain what the model uses (for example a resistance map)
-or when a referenced dataset cannot be read. User evidence enters through the same records [C21]. The
+or when a referenced dataset cannot be read; Section 4.5 extends the rule to OCV curves. User
+evidence enters through the same records [C21]. The
 grades are a convention of this work. They describe traceability and the relation to the modelled
 device, not measured accuracy, and they have not been validated as an uncertainty metric [C4].
 
@@ -310,10 +387,9 @@ Every energy term carries an effective grade, and the run reports the energy sha
 
 $$\mathrm{share}_g = \frac{\sum_{(d,s):\,\mathrm{grade}=g} E_{d,s}}{\sum_{d,s} E_{d,s}}, \tag{14}$$
 
-with the upper-bound share, the proxy share, the unconfigured loads, possible double counting of a
-function provided by two entries, and structured warnings. Each warning states a kind (unknown value,
-grade D, proxy, upper bound only), a subject, an energy and an effect; none stops a run. The shares
-are provenance descriptors, not confidence levels.
+with the upper-bound and proxy shares, the unconfigured loads, possible double counting and
+structured warnings, each with a kind, a subject, an energy and an effect; none stops a run. The
+shares are provenance descriptors, not confidence levels.
 
 ### 5.4 Electrical and dynamics evidence
 
@@ -358,6 +434,14 @@ scale); every other contribution enters with its supported interval, and unknown
 cancel. Configuration A is supported as lower than B only if the supported upper bound of A's
 differing contributions lies below the supported lower bound of B's [C29].
 
+**Battery-voltage evidence.** Actuator power depends on the terminal voltage (Eq. 7), so a paired
+comparison inherits the grade of the OCV curves behind it [C38]. Two runs that differ in the battery
+voltage model cannot support a ranking when either curve is grade D [C38]. With a shared model the
+voltage dependence is stated as an assumption, and strict policies open it; identical runs return
+NO_DIFFERENCE [C38]. The rule is conservative by design: it withholds a ranking even where the
+physical effect is 0.26 to 0.28 % (Section 10.2) [C31, C38], and a bound from the T200 voltage
+sensitivity is not implemented [C38].
+
 ### 5.7 Evidence profile of the reference configuration
 
 The final experiments use 54 parameter records: by effective grade, 24 A, 12 B, 3 C and 15 D, with 8
@@ -365,7 +449,8 @@ upper bounds only and 14 unconfigured or unlinked [C3]. Grade D values are user 
 placeholders [C3]. The grade D parameters that affect central results could not be sourced. The
 open-circuit curve and the ESC standby power narrow the claims they affect [C12, C16]. The
 unconfigured hotel and payload conversion efficiencies become open upper sides, and the payload-rail
-conversion blocks certification in the decision case [C23].
+conversion blocks certification in both decision cases [C23, C34]. The grade C 30Q curve (Section 4.5)
+is a later record [C31].
 
 ## 6 HoloOcean and Communication Integration
 
@@ -403,8 +488,8 @@ $$\tau_v = B_v f_v,\qquad f_n = \arg\min_{|f_n|\le c}\lVert B_n f_n - \tau_v\rVe
 
 Electrical power is computed from $f_v$ and the dynamics from $f_n$. The virtual forces are limited to
 the wrench the native body can apply, and ticks with $\varepsilon_n > 10^{-6}$ are flagged as
-inconsistent between dynamics and energy; in the tested cases this keeps energy from being charged for
-thrust the dynamics do not receive. A virtual layout inherits the hydrodynamics of the native body.
+inconsistent between dynamics and energy. A virtual layout inherits the hydrodynamics of the native
+body.
 
 ### 6.3 Electrical feedback and replay
 
@@ -430,50 +515,81 @@ Per-tick charging uses the cumulative differences $E_j(t_{k+1}) - E_j(t_k)$, so 
 charged exactly in total, and the energy is placed on the vehicle bus within the same step. Acoustic
 source levels and optical transmit powers are network parameters, never electrical power; the
 electrical state powers come from device documents with their own records. The layer observes the
-network without changing its behaviour. The coupling to the vehicle runs through the bus, where modem
-power adds to the battery current that sets the voltage seen by the thrusters.
+network without changing its behaviour; modem power adds to the battery current that sets the
+voltage seen by the thrusters.
 
 ## 7 Verification and Validation Methodology
 
-The V&V terms follow common simulation usage. Verification asks whether the model is implemented and
-solved correctly; validation asks whether it represents the real system for its intended use.
-Following the idea of a credibility assessment (Blattnig et al., 2008), each activity is rated
-separately. Table 1 classifies every activity of this work [C28].
+### 7.1 Terminology and sources
 
-**Table 1.** V&V activities, their category, result and limits.
+The terms follow the sources we read, to the depth recorded in the repository [C28]: sections of
+Oberkampf and Trucano (2002), read in the Sandia report SAND2002-0529, and sections of NASA-STD-7009B
+(NASA, 2024), including its definitions in full. Oberkampf and Trucano treat verification as a
+question of mathematics and software and validation as a question of physics, answered by comparing
+computed results with experimental data. NASA-STD-7009B defines validation as the degree to which a
+model is an accurate representation of the real world for its intended use. We apply four wording
+rules. "Validation" is reserved for comparison with
+measurements of the modelled system or a justified analogue, with measurement uncertainty, a
+tolerance fixed beforehand and data not used for calibration. Verification is stated with its
+domain: no errors were detected in the tested domain. Manufacturer tables used as inputs are input
+pedigree, not validation evidence. One-at-a-time runs are "sensitivity analysis", and the evidence
+intervals are "uncertainty characterization by interval propagation" (NASA, 2024); they are not
+uncertainty quantification, which in Oberkampf and Trucano (2002) requires distributions and an
+ensemble.
 
-| Activity | Category | Result | Limits |
+### 7.2 Five evidence levels
+
+The evidence is reported on five separate levels, which are never summed into a score [C28]. NASA-STD-7009B
+also reports credibility factor by factor without a combined score (NASA, 2024).
+
+**Table 1a.** Evidence levels and their status in this work [C28].
+
+| Level | Question | Status |
+| --- | --- | --- |
+| V0 Implementation verification | Are the equations implemented as written, and are solution errors controlled for the runs used? | Met for the tested domain |
+| V1 Input traceability | Does each parameter come from a stated source, with units and transcription checked? | Met for the tested domain |
+| V2 Component or subsystem comparison with measured data | Does a sub-model agree with measurements of the component or a justified analogue? | Not met: the cell-level OCV cross-check is a cross-source check of a V1 input, with no tolerance fixed beforehand |
+| V3 Vehicle-level comparison with measured power or energy | Does the whole electrical model agree with measured vehicle power or energy? | Absent |
+| V4 Hold-out mission validation | Does the model agree with mission data not used for any parameter? | Absent |
+
+Table 1b maps every activity of this work to a level. Nothing in it is called validation [C28].
+
+**Table 1b.** Activities, level, result and limits.
+
+| Activity | Level | Result | Limits |
 | --- | --- | --- | --- |
-| Automated tests, with regression tests for each defect found by internal reviews | Code verification | 355 tests pass [C21] | Implementation checked against its own equations |
-| Recomputation of every category, thruster and component energy, battery loss and phase sum from the 100 Hz traces | Code and model verification (accounting) | 36/36 runs; worst relative error 2.5e-13, tolerance 1e-9 [C2] | Same power model: finds accounting errors, not model errors |
-| Closure identities of Eq. (2); bus energy against modem adapter | Model verification (conservation) | ≤ 1e-15 Wh for all 8 cross-layer strategies [C2] | Identities of the model |
-| Replay of the native mission through the energy-only backend | Model verification (replay equivalence) | Relative difference 0.0 [C23] | Valid without derating |
-| Backend check, patched and unpatched HoloOcean | Code verification of the simulator backend | 1.000000 (pass); ×0.0100 (fail) [C1] | Does not validate drag coefficients |
-| Timestep audit of the simulator integrator | Calculation verification | 100 Hz step used and checked [C1, C28] | Simulator integrator only |
-| Parameter audit, unit conversion, stale-link detection | Input verification | 54 records traced [C3] | Manufacturer tables are inputs, not validation |
-| HoloOcean surge resistance against published BlueROV2 data (EXP9) | Sub-model validation attempt | 0.11–0.22× and 0.87–1.29× [C12] | References mutually inconsistent; not validated |
-| One-at-a-time sensitivity (EXP10); evidence intervals | Uncertainty and sensitivity analysis | Sections 5.5 and 12 [C8, C10, C12, C17, C26] | Deterministic, not probabilistic |
-| Mission energy against a measured vehicle | Model validation | **Absent** [C28] | No measured data |
-| Prediction under independent conditions | Predictive validation | **Absent** [C28] | None |
+| Test suite, with a regression test for each defect found by internal reviews; rail, battery-proxy and library tests | V0 code verification | Pass [C21, C30, C31, C32] | Stability, not correctness |
+| Recomputation of every energy from the 100 Hz traces; closure identities of Eq. (2); bus against modem adapter | V0, accounting and couplings | 36/36 runs, worst relative error 2.5e-13 (tolerance 1e-9); ≤ 1e-15 Wh for all 8 cross-layer strategies [C2] | Same power model: finds accounting errors, not model-form errors |
+| Replay through the energy-only backend | V0, determinism | Relative difference 0.0 [C23]; 10 Hz averaged-wrench replay of EXP12 2.0e-6 relative from the native cycle (`decimation_check`) [C34] | Valid without derating |
+| Backend check (patched and unpatched HoloOcean); timestep audit | V0 of the backend; solution verification | 1.000000 (pass), ×0.0100 (fail); 100 Hz used [C1, C28] | BlueROV2 agent only; not the drag coefficients |
+| Parameter audit, unit conversion, stale-link detection | V1 input pedigree and input verification | 54 records traced [C3] | Manufacturer tables are inputs, not validation |
+| 30Q cell OCV of Song and Lee (2023) against Lv et al. (2020) | V1, cross-source check of cell data | At most 0.036 V per cell [C31] | Cell, not pack; grade C proxy |
+| HoloOcean surge resistance against published BlueROV2 data (EXP9) | Comparison with an analogous system | 0.11–0.22× and 0.87–1.29× [C12] | Unfavourable; references inconsistent; no validation claimed |
+| EXP10; evidence intervals with open sides | Sensitivity analysis; uncertainty characterization by interval propagation | Sections 5.5, 12 [C8, C10, C12, C17, C26, C29] | One factor at a time; first order; no distributions or ensemble |
+| EXP11 and EXP12; EXP13 | Decision analysis under evidence uncertainty; structure comparison | Sections 10, 11.3 [C23, C34, C36] | Scenario choices grade D; not an accuracy ranking |
+| EXP14 TorpedoAUV cruise | V0 of the coupling on a second dynamic class | Section 9.7 [C37] | Drag of this agent not covered by the backend check |
 
-The recomputation reads traces produced by the same code and applies the same power model. It can
-reveal errors in integration, bookkeeping and phase attribution but not errors in the models, so it is
-a consistency check of the implementation [C2]. The bus-versus-adapter comparison shows that modem
-energy reaches the bus exactly once, not that the modem powers are right.
+### 7.3 Absence of physical validation
 
-Physical validation is absent. No result in this paper has been compared with measured electrical
-energy or power of a vehicle, at component, battery or mission level [C28]. No measured BlueROV2
-mission energy was available to us. The pool experiments of Tun et al. (2026) reconstruct energy from
-the static T200 curve and so share the assumption a validation would test, and a focused search found
-no suitable public dataset [C28]. Manufacturer tables used as inputs are input evidence, not
-validation. The claims of this paper are limited to verification, traceability and the conditional
-behaviour of the model under stated assumptions.
+No result in this paper has been compared with measured electrical energy or power of a vehicle, so
+V3 and V4 are absent [C28]. The cell-level OCV check compares two published cell tables, not the
+model with a vehicle [C31]. The pool experiments of Tun et al. (2026) reconstruct energy from the
+static T200 curve and so share the assumption a validation would test, and EXP9 is a comparison with
+an analogous system whose result is unfavourable [C28]. A search for measured data found four
+measured sources and one weak one, none of which supports V3 or V4 for the BlueROV2 case [C39]: AUV
+battery voltage and current published as tables and plots, without raw logs (Edwards, 2022), thruster voltage and current at advance speed for
+a custom thruster (Lidtke et al., 2021) and modem current per mode (Sherlock et al., 2022). The best
+candidate for a sub-model is a 4S 30Q cell discharge dataset (Galvao et al., 2026), behind a login
+and not accessed; some sources were read at snippet level or were blocked [C39]. The claims of this
+paper are therefore limited to verification, traceability and the conditional behaviour of the
+model under stated assumptions.
 
 ## 8 Experimental Design
 
-The design was fixed in a committed document before the final runs. Every native result uses
-HoloOcean 2.3.0 with the drag-units patch at 100 Hz [C1], and each result records the commit, the
-backend hashes and a SHA256 of every resolved configuration and trace. Table 2 lists the experiments.
+The design of EXP1 to EXP11 was fixed in a committed document before the final runs. EXP12 to EXP14
+were added in a later round. Every native result uses HoloOcean 2.3.0 with the drag-units patch at
+100 Hz [C1], and each result records the commit, the backend hashes and a SHA256 of every resolved
+configuration and trace. Table 2 lists the experiments.
 
 **Table 2.** Experiments.
 
@@ -490,6 +606,9 @@ backend hashes and a SHA256 of every resolved configuration and trace. Table 2 l
 | EXP9 | How far is HoloOcean surge resistance from published BlueROV2 data? | Offline |
 | EXP10 | How sensitive are results to drag model, modem settings, allocator, drag anisotropy and T200 inflow? | Offline |
 | EXP11 | Does parameter-level evidence change a decision? | Replay and recorded results |
+| EXP12 | Does evidence change a decision with margins of tens of Wh? | 60-minute replay of a recorded native cycle |
+| EXP13 | What does integrating the same HoloOcean traces without HoloEnergy give? | Offline, same 100 Hz traces |
+| EXP14 | Does the coupling run on a second HoloOcean vehicle class? | Native run at constant thrust |
 | Comparison | What do existing model structures give on the same missions? | Reproduced structures |
 
 **Vehicle and controller.** The simulated BlueROV2 Heavy body is neutrally buoyant, has its centre of
@@ -508,8 +627,7 @@ reported apart from the start-up transient [C5, C12]. The transit has an outboun
 the return and a final hold, so it ends at rest at its start point [C13]. EXP3 also contains heave
 transits, which appear only in the ranking comparison of Section 12.2, where they are excluded as
 trivial [C8]. Currents from 0 to 0.8 m/s are head-on, oblique at 45° or in sway [C5, C9, C11, C12,
-C13]. In head-on current the horizontal thrusters work on the forward branch of the tables. A run
-meets its request only without allocation residual, native saturation or derating.
+C13]. A run meets its request only without allocation residual, native saturation or derating.
 
 **Payloads and battery.** An inspection suite (4K camera, Tritech Gemini 720is imaging sonar, DVL, two
 lights) and an AI-vision suite (embedded GPU computer) are powered either throughout or only in the
@@ -525,10 +643,26 @@ profile (EvoLogics, 2017) at the 2.8 W transmit setting for 1000 m, over RS-232,
 4.8 kbit/s physical layer and one message every 2 s [C17]. The optical link is a Hydromea LUMA 250LP
 (Hydromea, n.d.) at 5 m and 250 kbit/s [C20].
 
+**60-minute decision case (EXP12).** The recorded native 77 s cycle of the scheduled inspection
+mission (EXP6) is repeated 47 times (3619 s, `decision_case2.json`) at 10 Hz on the wrench averaged
+over 10 native ticks, for three sonar suites and both OCV curves [C31, C34]. Reserve and payload
+schedule are grade D scenario choices [C34]. The policies and the dynamics bracket are described in
+Section 10.2.
+
+**Trace-integration baseline (EXP13).** HoloOcean's per-actuator thrust from 11 native 100 Hz traces
+(10 with non-zero propulsion, `trace_baseline.json`) is integrated with the same T200 table at the
+nominal 14.8 V plus a constant avionics load, without battery coupling, derating, losses, schedules,
+evidence or decisions [C36].
+
+**Second dynamic class (EXP14).** A REMUS-derived proxy profile (one propeller, grade C electrical
+models, thruster table valid for 7.1 to 24.8 N) drives HoloOcean's TorpedoAUV with 15 N for 60 s
+[C37].
+
 **Provenance.** EXP10 varies one factor at a time (Table 2). The native runs are deterministic and
 come from one clean commit (81b91ea). The cross-layer run started from a clean commit (b73ae9f), but
 files committed while it ran make its reports record later commits with a dirty tree; the only code
-change in between is an analysis script the run does not use.
+change in between is an analysis script the run does not use. EXP12 to EXP14 record clean commits
+of their own (Data and code availability).
 
 ## 9 Results
 
@@ -546,8 +680,7 @@ physical accuracy [C2, C28].
 
 ### 9.2 Actuator geometry
 
-Figure FF1 shows the steady propulsion power in a 0.5 m/s current by layout and current direction
-[C5]. In head-on current L8-HV, L6-STD and L4-H45 need the same energy over 90 s: 0.4897 Wh terminal
+In head-on current (Figure FF1) L8-HV, L6-STD and L4-H45 need the same energy over 90 s: 0.4897 Wh terminal
 energy at 0.2 m/s and 6.5295 Wh at 0.5 m/s, of which propulsion is 0.3459 and 6.3858 Wh [C5]. Steady
 propulsion at 0.5 m/s is 249.2 W, and the mean of the last 10 s is 1.3 % lower [C5]. The equality is a
 property of the simulated body: drag acts at the centre of mass, the horizontal thrusters lie in its
@@ -557,10 +690,9 @@ plane, and only the four vectored horizontals work. It is not a statement about 
 ![Figure FF1](../docs/figures/final/FF1_layout_orientation.png)
 
 **Figure FF1.** Steady propulsion power (last 30 s of 90 s) holding position in a 0.5 m/s current, by
-layout and current direction. HoloOcean body and isotropic drag; "not held" means the steady window
-had allocation residual or saturation; "not run" marks cases outside the final matrix. L8-HV, L6-STD
-and L4-H45 coincide because only the four vectored horizontals work on the decoupled simulated body
-[C5, C6, C9].
+layout and current direction (HoloOcean body, isotropic drag). "Not held": allocation residual or
+saturation in the steady window; "not run": outside the final matrix. L8-HV, L6-STD and L4-H45
+coincide on the decoupled simulated body [C5, C6, C9].
 
 In head-on current at 0.5 m/s, L4-2H2V needs 14 % less mission energy than L8-HV (5.5988 against
 6.5295 Wh; propulsion 5.4550 against 6.3858 Wh, −15 %), but it cannot hold sway or oblique current,
@@ -613,7 +745,7 @@ changes sign during a discharge [C15].
 From SOC 0.03 the L1 pack keeps operating, voltage-limited at the 12.0 V cutoff; it derates the
 actuator commands to 0.313 and does not latch off [C16]. Propulsion falls with the voltage: 125.1 W
 over the last 30 s and 101.7 W over the last 10 s, against 249.2 W for the same request at full charge
-[C16]. This is the electrical feedback of Section 6.3. The open-circuit curve is a grade D placeholder
+[C16]. The open-circuit curve is a grade D placeholder
 whose SOC-0 point is inconsistent with the rated capacity, so the result is model behaviour only, and
 no endurance or available-energy figure is given [C16].
 
@@ -625,7 +757,7 @@ by 33 % for the inspection suite (3.146 to 2.116 Wh) and by 10 % for the AI-visi
 rail gating at 0 W [C14]. Two biases act in opposite directions. The sonar and light powers are upper
 bounds, which bias the inspection energy upward, while the Gemini sonar needs a 19–74 V supply whose
 step-up converter is unconfigured, so the inspection energy is a lower bound with respect to
-conversion loss [C14]. The evidence does not determine the net direction.
+conversion loss [C14]; the net direction is not determined.
 
 ![Figure FF4](../docs/figures/final/FF4_payload_scheduling.png)
 
@@ -656,12 +788,10 @@ same 0.2 m/s transit (one seed per strategy). Relays move energy from the vehicl
 
 The optical link uses 0.0111 Wh against 0.0260 Wh for the acoustic link on the same mission [C20]. It
 runs at 5 m, inside its rated 7 m range, with transmit power at the profile maximum [C20], while the
-acoustic setting is the one for 1000 m [C17]; the comparison is between devices at their configured
+acoustic setting is the one for 1000 m [C17], so the devices are compared at their configured
 settings, not at matched range. In the communication matrix, 8 of 9 configurations give identical
-delivery and energy across 20 seeds, the seed changing only latency [C19]. Multi-hop with MAC
-acknowledgements (B2) delivers 61 of 200 messages (Wilson 95 % interval 0.245–0.372), because its
-acknowledgements and backoff make delivery seed-dependent; this is a property of that configuration,
-not a general result [C19].
+delivery and energy across 20 seeds [C19]. Multi-hop with MAC acknowledgements (B2) delivers 61 of
+200 messages (Wilson 95 % interval 0.245–0.372), a property of that configuration [C19].
 
 **Answer to RQ3.** Propulsion takes 52–100 % of mission energy in the final missions where it is non-zero [C22], so the
 other loads matter most where propulsion is small, as in still water [C12]. Phase scheduling saves
@@ -670,31 +800,37 @@ other loads matter most where propulsion is small, as in still water [C12]. Phas
 to other nodes while lowering delivery in this geometry [C18]. Each figure carries an upper-bound or
 unconfigured-converter condition that the evidence summary reports with it [C14, C17].
 
-## 10 Evidence-Aware Decision Case
+### 9.7 Second dynamic class
 
-### 10.1 Design
+The same coupling runs on HoloOcean's TorpedoAUV with a REMUS-derived proxy profile [C37]. With
+15 N for 60 s the vehicle travelled 26.2 m, reached 0.444 m/s and used 1.279 Wh, of which 0.956 Wh
+is propulsion and 0.323 Wh hotel load [C37]. All electrical energy is grade C, dynamics evidence is
+absent, and 74.7 % of the energy follows the dynamics [C37]. This is a coupling demonstration only,
+with no physical claim: the backend check covers the BlueROV2 drag, not this agent, and the
+thrust-speed relation is HoloOcean's, not that of a REMUS vehicle [C37].
 
-EXP11 asks whether parameter-level evidence changes an engineering decision. Three decisions are
-evaluated with the rules of Section 5.6, not with scores. The scenario choices are declared and graded
-D: a 30 % reserve, leg targets from 40 to 100 per charge, and the inspection phases stop, hold and yaw
-[C23].
+## 10 Evidence-Aware Decision Cases
 
-- *(A) Imaging sonar.* On the final scheduled inspection mission, the Gemini 720is is compared with a
-  Blueprint Oculus M750d and a Blue Robotics Ping360, a scanning sonar of lower capability, each
-  replayed from the native trace (Section 6.3) [C23]. Feasibility of $N$ legs per charge, with
-  reserve $r$ and rated pack energy $E_{\mathrm{pack}}$, requires
-  $$E_{\mathrm{leg}} \le \frac{(1 - r)\,E_{\mathrm{pack}}}{N}, \tag{21}$$
-  assessed with Eq. (16); rankings use the paired rule.
-- *(B) Communication technology.* Acoustic and optical links are compared from the recorded per-state
-  durations of the cross-layer runs and the interval of each state's power record [C24].
-- *(C) Thruster layout.* "L4-2H2V needs less propulsion than L8-HV in head-on station keeping" is
-  tested under four dynamics alternatives: the native run, steady allocation under isotropic
-  HoloOcean drag, the anisotropic damping identified by von Benzon et al. (2022), and the T200 inflow
-  correction based on Lam et al. (2023) [C25].
+Both cases use the rules of Section 5.6, not scores.
 
-### 10.2 Outcomes
+### 10.1 Short inspection mission (EXP11)
 
-**Table 3.** Decisions under the evidence rules.
+EXP11 evaluates three decisions; the declared grade D scenario choices are a 30 % reserve, leg targets from 40 to 100
+per charge, and the inspection phases stop, hold and yaw [C23]. (A) On the scheduled 77 s inspection
+mission, the Gemini 720is is compared with a Blueprint Oculus M750d and a Blue Robotics Ping360, a
+scanning sonar of lower capability, each replayed from the native trace (Section 6.3) [C23].
+Feasibility of $N$ legs per charge, with reserve $r$ and rated pack energy $E_{\mathrm{pack}}$,
+requires
+
+$$E_{\mathrm{leg}} \le \frac{(1 - r)\,E_{\mathrm{pack}}}{N}, \tag{21}$$
+
+assessed with Eq. (16). (B) Acoustic and optical links are compared from the recorded per-state
+durations of the cross-layer runs [C24]. (C) "L4-2H2V needs less propulsion than L8-HV in head-on
+station keeping" is tested under four dynamics alternatives: the native run, steady allocation under
+isotropic drag, the damping of von Benzon et al. (2022) and the inflow correction based on Lam et al.
+(2023) [C25].
+
+**Table 3.** Decisions of EXP11 under the evidence rules.
 
 | Decision | Evidence-aware verdict | Condition or blocking evidence | Claim |
 | --- | --- | --- | --- |
@@ -706,61 +842,88 @@ D: a 30 % reserve, leg targets from 40 to 100 per charge, and the inspection pha
 | L4-2H2V below L8-HV, head-on, 0.2 m/s | Not supported | Same alternatives | [C25] |
 
 The nominal values rank the Gemini 720is below the Oculus M750d, but the published ranges do not
-support that ranking [C23]. An energy argument for the Gemini over the Oculus therefore rests on
-nominal values alone, and the choice has to be made on capability or after a measurement.
+support that ranking, so an energy argument for the Gemini rests on nominal values alone [C23]. No
+payload configuration can be certified for any leg target, and the result names the blocking
+contributions [C23]. If a measurement put the payload-rail efficiency at 0.80–0.95, the Oculus would
+be certifiable for 81–85 legs and the Ping360 for 88–91, while the Gemini would remain blocked; these
+efficiencies state what a measurement would need to show, not evidence [C23]. Requiring grade A
+evidence withdraws both Ping360 rankings, because the Oculus figure is a grade B family range and
+the small propulsion differences between suites rest on grade B thruster tables and a grade D OCV
+curve, and treating the dynamics strictly, with propulsion in [0.11, 1.50], leaves every leg target
+INDETERMINATE [C23]. In the what-if one rail efficiency applies to every payload load, and the
+declared-unknown ESC standby and tether interface are not part of the suite [C23]. The optical link
+ranking holds for one geometry and traffic pattern [C24], and the layout ranking only when the
+current is known to be head-on [C25].
 
-No payload configuration can be certified for any leg target, and the result names the blocking
-contributions [C23]. A nominal estimate would answer each target; the assessment shows that none of
-these answers is supported and which evidence would change that. If a measurement put the
-payload-rail efficiency at 0.80–0.95, the Oculus would be certifiable for 81–85 legs and the Ping360
-for 88–91, while the Gemini would remain blocked [C23]. These efficiencies are hypothetical: they state
-what a measurement would need to show, not evidence, and propulsion enters this case at its nominal
-value [C23].
+### 10.2 60-minute inspection mission (EXP12)
 
-For communication the evidence confirms the nominal answer, for one geometry and one traffic pattern
-[C24]. The layout ranking holds only when the current is known to be head-on, because L4-2H2V cannot
-hold sway or oblique current [C25], so that decision depends on operational knowledge of the current
-direction as much as on energy.
+EXP12 asks whether the evidence still qualifies a decision when the margins are tens of watt-hours
+[C34]. The 10 Hz averaged-wrench replay of the 47 cycles (Section 8) differs from the native 100 Hz cycle by 2.0e-6 relative
+[C34]. With a 30 % reserve, 186.5 Wh of the rated 266.4 Wh are available
+[C34]. Each suite is assessed under three policies. *Nominal* uses the point values.
+*Evidence-aware* uses the supported intervals of Section 5.6. *Strict* accepts grade B bounds only
+and treats the dynamics strictly, with propulsion bracketed by 0.11 to 1.50 times the HoloOcean
+value, an interval from the published resistance alternatives and the T200 inflow bias (Section 12),
+not a distribution [C34, C35].
+
+**Table 3b.** EXP12 with the 30Q proxy battery (`decision_case2.json`) [C34, C35].
+
+| Suite | Terminal energy (Wh) | Nominal | Evidence-aware: supported lower bound (Wh) | Strict | Propulsion ×0.11 / ×1.50 (Wh) |
+| --- | --- | --- | --- | --- | --- |
+| Gemini 720is | 97.6 | PASS | 78.7, upper side open: INDETERMINATE | INDETERMINATE | 30.7 / 135.2 |
+| Oculus M750d | 99.4 | PASS | 77.4, upper side open: INDETERMINATE | INDETERMINATE | 32.5 / 136.9 |
+| Ping360 | 92.8 | PASS | 75.2, upper side open: INDETERMINATE | INDETERMINATE | 25.8 / 130.4 |
+
+Nominally all three suites pass, in the order Ping360, Gemini, Oculus [C34]. Under the
+evidence-aware policy no feasibility verdict can be certified, because the upper side stays open
+[C34]. The blocking contributions are the unverified payload-rail conversion and the DVL active
+power, open in every run, and, for the Gemini, its step-up converter and the supply conversion
+[C34]. The Ping360 is supported as lower than both
+multibeams, by at least 2.39 Wh and 1.04 Wh [C34]. The Gemini-against-Oculus ranking is not
+supported: the nominal difference is 1.8 Wh in favour of the Gemini, and the published ranges of
+16–27 W and 10–35 W overlap [C34]. Under the strict policy feasibility stays indeterminate and no
+ranking is supported: propulsion is refused below grade B because its bus-voltage evidence is grade
+C or D, so the supported lower bounds fall to 0–3.6 Wh [C34, C38].
+
+The mission does not fail on the dynamics bracket. At 0.11 and 1.50 times the HoloOcean propulsion
+the terminal energy is 26–33 Wh and 130–137 Wh, all within 186.5 Wh [C35]. The obstacle to
+certification is the unverified conversion and the open loads, not the hydrodynamics [C35]. A rail
+efficiency of 0.80, if a measurement showed it, would put the energy at 97–105 Wh [C35]. The two OCV
+curves differ by 0.26–0.28 % in energy, yet their paired comparison returns RANKING_NOT_SUPPORTED for
+each suite, the conservative outcome of the rule of Section 5.6 [C31, C38]. Propulsion remains
+simulator-conditional throughout [C34].
 
 **Answer to RQ4.** Yes, in the tested cases. Parameter-level provenance separated supported rankings
-(Ping360, optical link, L4-2H2V at 0.5 m/s) from rankings the evidence does not support (Gemini below
-Oculus, L4-2H2V at 0.2 m/s) and from indeterminate requirements, and it named the contributions that
-block certification [C23, C24, C25]. Propulsion has no published uncertainty and enters at its nominal
-value or through a supplied factor range [C29]. Whether engineers use such verdicts well has not been
-tested.
-
-**Stricter evidence policies.** The verdicts above accept every published bound. Two
-stricter policies change them, and both are implemented in the decision API. If only grade A
-evidence is accepted, the ranking of the Ping360 below the Oculus M750d is withdrawn, because the
-Oculus figure is a family range of relation representative (grade B); the Ping360-below-Gemini
-ranking survives [C23]. If the dynamics are treated strictly, propulsion enters with the range
-[0.11, 1.50] given by the published resistance alternatives and the inflow bias (Section 12), and
-every leg target stays INDETERMINATE [C23]. The what-if is limited in scope: the rail efficiency
-applies to every payload load, including those at pack voltage, because one rail is modelled.
-The ESC standby and the tether interface, both declared unknown, are not part of this suite
-[C23].
+(Ping360, optical link, L4-2H2V at 0.5 m/s) from unsupported ones (Gemini below Oculus, L4-2H2V at
+0.2 m/s) and from indeterminate requirements, and it named the contributions that block
+certification [C23, C24, C25, C34]. In the 60-minute case no nominal PASS can be certified, and the
+dynamics bracket shows that the hydrodynamics are not what blocks it [C34, C35]. Whether engineers
+use such verdicts well has not been tested.
 
 ## 11 Comparison with Existing Approaches
 
 ### 11.1 Capabilities
 
-Table 4 compares energy-modelling capabilities as shown in the material we read; a capability the
-material does not show is marked "not stated" rather than "absent".
+Table 4 compares energy-modelling capabilities as stated in the sources we read [C40]. The vocabulary is *yes*, *partial*, *not stated* (the source read does
+not say, which is not evidence of absence) and *not applicable* (outside the tool's scope); *no*
+appears only where the authors state it [C40]. HoloOcean's sources reviewed describe no
+electrical-energy model, which is not the same as having none [C40]. For UWSim and Stonefish no
+primary source was read, so they are not rated [C40].
 
-**Table 4.** Energy-modelling capabilities [C27].
+**Table 4.** Energy-modelling capabilities stated in the sources read (`docs/paper/COMPARATOR_MATRIX.md`) [C40].
 
-| Capability | This work | Danielis et al. (2021) | LOTUSim-Energy | Gazebo Sim / UUV Simulator | DESERT |
-| --- | --- | --- | --- | --- | --- |
-| Thruster effort to electrical power | Per-tick allocation; voltage-dependent T200 tables | No: constant power per state | Partly: effort-linked; no equations in the paper | No: constant thruster load | No |
-| Battery state | L0 bucket or L1 Rint with cutoff and derating | Integrated power; no parameters given | Voltage and state of charge | Linear battery with internal resistance | No |
-| Sensor and compute loads | Evidence-linked power states | Subsystem state machines | Not stated | Constant on/off consumers | No |
-| Communication energy | PHY events to TX, RX, listening on the vehicle bus | Modem state machine | Not stated | No | TX and RX counters only |
-| Energy to dynamics feedback | Derating; voltage-limited operation | No | Not stated | Not stated | No |
-| Parameter provenance | Every parameter linked to a graded record | No per-parameter citation | Not stated | No | No |
-| Uncertainty and bounds | Intervals with open sides; sensitivity | No | Not stated | No | No |
-| Evidence in results | Grade shares, dynamics evidence, warnings, verdicts | No | No | No | No |
+| Capability | HoloEnergy | HoloOcean | Danielis et al. (2021) | LOTUSim-Energy | Gazebo / UUV Simulator | ns-3 UAN | DESERT |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Propulsion power from thrust or effort | yes | not stated | partial | yes (form not stated) | partial (constant load) | not applicable | not applicable |
+| Battery state | yes | not stated | partial | yes | yes | partial | not stated |
+| Sensor and payload loads | yes | not stated | partial | not stated | yes | not applicable | not applicable |
+| Communication energy | yes | not stated | yes | not stated | not stated | yes | yes (TX and RX only) |
+| Energy feedback to dynamics or behaviour | yes | not stated | no | not stated | not stated | partial | not stated |
+| Per-parameter provenance | yes (own scheme) | not stated | partial | not stated | not stated | partial | not stated |
+| Uncertainty on energy | yes (intervals, sensitivity) | not stated | not stated | not stated | not stated | not stated | not stated |
+| Comparison with measured energy or power | partial (no V3 or V4) | not applicable | no | not stated | not stated | not stated | not stated |
 
-### 11.2 Same-mission model comparison
+### 11.2 Reproduced model structures
 
 Neither competing tool could be executed here, so their published model structures were reproduced on
 the final missions. The state-machine structure of Danielis et al. (2021) assigns each subsystem a
@@ -772,19 +935,32 @@ with $t_s$ the time spent in state $s$; the Gazebo-style structure charges a con
 while the thrusters are active. Both were calibrated on the calm-water transit, their best case, and
 both reproduce it exactly [C27]. For the 0.4 m/s transit they give 0.52 and 0.55 Wh of propulsion
 energy, against 5.10 Wh from the effort-based model; for station keeping in 0.5 m/s current they give
-0.05 and 0.64 Wh, against 6.39 Wh [C27]. The state-machine model has fixed hover and moving powers,
-and the on/off constant load overestimates station keeping in a weak current and underestimates it in
-a strong one [C27]. Communication energies are close (0.0241 against 0.0260 Wh for the same direct
-acoustic link and transmit power), the difference coming from the airtime basis and the power assigned
-to the non-transmitting state [C27]. This is a model comparison, not tool execution, and with no
-measured energy it is not an accuracy ranking: the effort-based propulsion follows unvalidated
-simulator drag [C27].
+0.05 and 0.64 Wh, against 6.39 Wh, while communication energies are close (0.0241 against
+0.0260 Wh) [C27]. This is a model comparison, not tool execution, and not an accuracy ranking [C27].
 
-**Answer to RQ5.** The reproduced structures cannot represent the effect of current on propulsion
-(0.52 and 0.55 Wh against 5.10 Wh on the 0.4 m/s transit) but agree on communication energy [C27].
-The larger difference concerns the information that accompanies an estimate: in the material we read,
-the existing approaches report no parameter provenance, no bounds with open sides and no dynamics
-evidence [C27]. The comparison does not show which estimate is closer to a physical vehicle.
+### 11.3 Trace-integration baseline (EXP13)
+
+The constant-power structures discard the dynamics and are a weak baseline. EXP13 keeps what the
+simulator provides: the per-actuator thrust of the same native 100 Hz traces, the same T200 table,
+simple integration at the nominal 14.8 V and a constant avionics load [C36]. Over the ten native runs
+with non-zero propulsion it gives 0.914 to 0.986 times HoloEnergy's propulsion energy, lower in every
+run [C36]. The difference is the bus voltage, about 16.5 V in HoloEnergy against 14.8 V, and that
+voltage follows the grade D placeholder OCV curve [C36]. Integrating the same thrust at the
+recorded per-tick bus voltage reproduces HoloEnergy's propulsion energy (ratio 1.000000 in every
+run), so the whole difference is the voltage; the spread across runs comes from the
+thrust-dependent voltage sensitivity of the T200 table [C36]. The comparison therefore does not show that
+coupling improves accuracy: most of the propulsion energy lies in the part both share, HoloOcean's
+dynamics, and no measured energy exists to rank the two [C36]. The baseline cannot represent the
+scheduled payload (EXP6 S5: 1.694 against 2.116 Wh), losses, derating, evidence ranges or verdicts
+[C36].
+
+**Answer to RQ5.** The constant-power structures cannot represent the effect of current on
+propulsion but agree on communication energy [C27]. The trace-integration baseline reaches the same
+order of propulsion energy, with a difference set by a placeholder bus voltage, and cannot represent
+scheduled loads, losses or verdicts [C36]. The structural difference lies in the information that
+accompanies an estimate: per-parameter provenance, bounds with open sides and dynamics evidence are
+not stated in the sources reviewed [C40]. No comparison shows which estimate is closer to a physical
+vehicle [C27, C36].
 
 ## 12 Sensitivity and Uncertainty
 
@@ -800,15 +976,14 @@ $$X_u u + X_{uu} u|u| \quad \text{against} \quad \tfrac12\rho C_D A u^2 + m c u,
 where the last term is the Unreal damping. The Gabl data give 0.11–0.22 times the HoloOcean
 propulsion power, and the von Benzon damping, used only inside its identified range, gives 0.87–1.29
 times (Figure FF2) [C12]. The references describe different vehicles and conditions and are mutually
-inconsistent, so neither can serve as a validation reference, and absolute station-keeping energies
-remain conditional on the simulated hydrodynamics [C12, C28].
+inconsistent, so neither can serve as a validation reference [C12, C28].
 
 ![Figure FF2](../docs/figures/final/FF2_current_drag_models.png)
 
 **Figure FF2.** Station-keeping propulsion power of the 8-thruster BlueROV2 Heavy against head-on
-current, under three published, mutually inconsistent surge-resistance descriptions (steady
-allocation, T200 tables at a fixed pack voltage), with the native closed-loop steady values
-(HoloOcean drag). Points beyond the identified range or the thruster clamp are omitted [C12].
+current under three mutually inconsistent published surge-resistance descriptions (steady
+allocation, fixed pack voltage), with the native closed-loop values. Points beyond the identified
+range or the clamp are omitted [C12].
 
 ### 12.2 Drag anisotropy
 
@@ -828,15 +1003,14 @@ with advance speed $V_a$, rotational speed $n$ and propeller diameter $D$. Appli
 keeping, it indicates that the static tables under-predict propulsion by about 13–16 % at fixed thrust, with factors of
 1.133 for L8-HV at $J = 0.139$ and 1.162 for L4-2H2V at $J = 0.165$; the 0.5 m/s layout ranking
 survives the correction [C26]. The estimate assumes one tow-tank series (one command level, 14.8 V),
-propeller similarity and axial inflow without hull wake, and the tables keep their grade B
-(representative) with the bias now quantified [C26].
+propeller similarity and axial inflow without hull wake; the tables keep grade B [C26].
 
 ### 12.4 Modem settings and allocator
 
 Recomputing the recorded state durations for every published transmit setting, both interfaces
 (RS-232, Ethernet) and both airtime bases (DESERT physical layer, device bitrate) gives a direct-link
-share of 1.13–13.2 % of the transit energy, against 1.45 % as simulated (Figure FF5) [C17]. A
-statement of modem share therefore has to name the setting, interface and airtime basis. The choice
+share of 1.13–13.2 % of the transit energy, against 1.45 % as simulated (Figure FF5), so a modem
+share has to name its setting, interface and airtime basis [C17]. The choice
 among the three implemented allocators changes steady propulsion power by at most 0.13 %, for steady
 pure-force cases within the clamp [C10].
 
@@ -844,8 +1018,8 @@ pure-force cases within the clamp [C10].
 
 **Figure FF5.** Share of the acoustic modem (EvoLogics S2C M 18/34, direct link, 2 s period) in the
 energy of the 0.2 m/s transit, recomputed from the simulated state durations for every published TX
-setting, RS-232 or Ethernet interface, and airtime from the DESERT PHY or the device bitrate. RX and
-listening at the published upper bound; 24 V conversion not modelled [C17].
+setting, interface and airtime basis. RX and listening at the upper bound; 24 V conversion not
+modelled [C17].
 
 ### 12.5 Robustness summary
 
@@ -864,88 +1038,107 @@ listening at the published upper bound; 24 V conversion not modelled [C17].
 | Optical below acoustic | Published power ranges | Supported | [C24] |
 | Gemini below Oculus | Published power ranges | Not supported | [C23] |
 | Ping360 below both | Published power ranges | Supported | [C23] |
+| Feasibility of the 60-minute mission | Propulsion ×0.11 to ×1.50 | Within 186.5 Wh in every case; still not certifiable | [C34, C35] |
+| 60-minute mission energy | 30Q proxy instead of the placeholder OCV | 0.26–0.28 %; no ranking supported | [C31, C38] |
 
 **Answer to RQ6.** Under the alternatives tested, the advantage of L4-2H2V in 0.5 m/s head-on
 current, the advantages of the optical link and of the Ping360, and the insensitivity to the
-allocator remain [C10, C23, C24, C25]; the accounting closure is an implementation property [C2].
+allocator remain [C10, C23, C24, C25], and the 60-minute mission fits the budget across the
+dynamics bracket [C35]; the accounting closure is an implementation property [C2].
 Absolute propulsion energies, 3 of the 6 non-trivial layout rankings, the Gemini-below-Oculus ranking
 and the 0.2 m/s layout ranking do not [C8, C12, C23, C25]. The angle trade-off is reported only by its
-direction, and the modem share only with its settings [C8, C17]. All alternatives are published
-models or data, not validated ones [C25].
+direction, and the modem share only with its settings [C8, C17]. All alternatives are published,
+not validated, models or data [C25].
 
 ## 13 Discussion and Threats to Validity
 
 ### 13.1 What the methodology adds
 
-The method does not produce a more accurate number; it qualifies the number. The nominal values would
-have supported an energy argument for one sonar that the published ranges do not support, and a
-nominal estimate would have answered every leg target that the evidence leaves indeterminate [C23].
-Naming the blocking contributions turns an indeterminate verdict into a measurement request: a
-payload-rail efficiency measured at 0.80–0.95 would make the Oculus certifiable for 81–85 legs and
-the Ping360 for 88–91 [C23]. Separating electrical and dynamics evidence prevents a high grade-B share
-from being read as accuracy when propulsion dominates and its dynamics are simulator-literal [C22].
-The method has been exercised only with HoloOcean and DESERT; other backends are not demonstrated.
+The method does not produce a more accurate number; it qualifies the number. In the 77 s case the
+nominal values would have supported an energy argument for one sonar that the published ranges do
+not support, and a nominal estimate would have answered every leg target that the evidence leaves
+indeterminate [C23]. In the 60-minute case all three suites pass nominally with margins of tens of
+watt-hours, yet none can be certified, and the result names the unverified conversion and the open
+loads as the obstacle, not the hydrodynamics [C34, C35]; an indeterminate verdict thus becomes a
+measurement request. Separating electrical and dynamics evidence prevents a high grade-B share from
+being read as accuracy when propulsion dominates [C22]. The trace-integration baseline shows that
+most of the propulsion energy comes from the shared simulator dynamics; HoloEnergy adds loads,
+losses, evidence and verdicts around it, not accuracy [C36]. The method has been exercised only with
+HoloOcean and DESERT, on two HoloOcean vehicle classes, the second as a coupling demonstration
+[C37].
 
 ### 13.2 Threats to validity
 
-- **No physical validation.** No estimate has been compared with measured electrical energy or power
-  of a vehicle at component, battery or mission level, and no suitable public dataset was found
-  [C28]. Agreement of the implementation with its own equations is verification only [C2].
-- **Simulator hydrodynamics.** Propulsion takes up to 100 % of mission energy and follows the
-  simulator's dynamics [C22]. Isotropic drag at the centre of mass of a decoupled, neutrally buoyant
-  body produces the equality of three layouts and zero still-water propulsion [C5, C12];
-  ground-referenced damping is part of transit resistance [C13]; the published alternatives disagree
-  with each other [C12].
+- **No physical validation.** V0 and V1 are met for the tested domain, V2 only partly and for
+  sub-models, and V3 and V4 are absent [C28]; the measured-data search found no source that supports
+  V3 or V4 for the BlueROV2 case [C39].
+- **Simulator-conditional propulsion.** Propulsion takes up to 100 % of mission energy and follows
+  the simulator's dynamics [C22], including the 60-minute mission [C34]. Isotropic drag at the centre
+  of mass of a decoupled, neutrally buoyant body produces the equality of three layouts and zero
+  still-water propulsion [C5, C12]; ground-referenced damping is part of transit resistance [C13];
+  the published alternatives disagree with each other [C12]. The TorpedoAUV run is outside the
+  backend check, and its thrust-speed relation is HoloOcean's [C37].
 - **Sensitivity method.** The analyses are one-at-a-time and deterministic, the offline resistance
-  comparison uses steady allocation at a fixed pack voltage rather than the closed loop, and no global
-  or probabilistic analysis was performed [C12, C28].
+  comparison uses steady allocation at a fixed pack voltage, and the dynamics bracket is an interval,
+  not a distribution [C12, C28, C35].
 - **Thruster data in inflow.** The bollard T200 tables are graded representative (B), and the inflow
   bias is quantified from one tow-tank series at one command level and one voltage [C26]; a stricter
   reading would grade the tables lower.
-- **Battery.** The open-circuit curve is a grade D placeholder with an SOC-0 point inconsistent with
-  the rated capacity [C16], and the resistance is a cell-derived proxy. The L1/L0 difference reflects
-  the bus voltage seen by the thruster tables, not battery fidelity [C15]. Thermal behaviour is not
-  evaluated.
-- **Electrical gaps.** The payload-rail conversion, the sonar's step-up converter and the modem's 24 V
-  conversion are unconfigured [C14, C17, C23], ESC standby power is unknown [C12], and modem receive
-  and listening powers are published upper bounds [C17].
-- **Experimental design.** The native runs are deterministic, with one controller using ground truth.
-  The cross-layer runs use one geometry, one traffic pattern and one seed per strategy [C18]. Phase
-  schedules, layouts other than L8-HV, the reserve and the leg targets are scenario choices [C14,
-  C23], and the heave transits enter only the ranking comparison [C8].
-- **Construct validity of the grades.** The grades are a convention, not a validated uncertainty
-  metric [C4], and their usefulness to engineers has not been tested with users.
+- **Battery.** The default open-circuit curve is a grade D placeholder with an SOC-0 point
+  inconsistent with the rated capacity [C16], and the resistance is a cell-derived proxy. The 30Q
+  curve is a grade C proxy: cell data at 25 °C for fresh cells, without hysteresis, ageing,
+  interconnect or BMS effects, for a pack whose cell identity is implied, not proven [C31]. The L1/L0
+  and EXP13 differences reflect the bus voltage seen by the thruster tables [C15, C36]. Thermal
+  behaviour is not evaluated.
+- **Conservatism of the voltage-grade rule.** Runs that differ in the battery model support no
+  ranking when either curve is grade D, even where the effect is 0.26–0.28 %; the rule errs towards
+  withheld rankings [C31, C38].
+- **Electrical gaps.** A rail without an efficiency is charged at 1.0, so the energy of its loads is
+  a lower bound [C30]. The payload-rail conversion, the sonar's step-up converter and the modem's
+  24 V conversion are unconfigured [C14, C17, C23, C34], ESC standby power is unknown [C12], and modem
+  receive and listening powers are published upper bounds [C17].
+- **Experimental design and scenario choices.** The native runs are deterministic, with one
+  controller using ground truth. The cross-layer runs use one geometry, one traffic pattern and one
+  seed per strategy [C18]. EXP12 repeats one recorded cycle at 10 Hz [C34]. Phase schedules, layouts
+  other than L8-HV, reserves, leg targets and the EXP12 payload schedule are grade D scenario choices
+  [C14, C23, C34].
+- **Construct validity of the grades and the interfaces.** The grades are a convention, not a
+  validated uncertainty metric [C4], and their usefulness to engineers has not been tested with
+  users; no usability study of the web application was performed [C33].
 - **Reproducibility.** The patched HoloOcean build is not distributed, the 100 Hz traces are not yet
   deposited, and the cross-layer reports record later commits (Section 8).
 
 ## 14 Conclusion
 
-This paper presented a simulation methodology for evidence-traceable mission-energy estimates within
-explicitly stated model assumptions and evidence bounds, for configurable marine robots. Implemented
-with HoloOcean and DESERT, its accounting closes to a worst relative error of 2.5e-13 [C2], and its
-backend check exposed a drag-units defect in HoloOcean 2.3.0 [C1].
+We presented an evidence-aware mission-energy modelling framework for configurable marine robots,
+in which each parameter carries a graded evidence record and unsupported bounds stay open. Implemented with HoloOcean and
+DESERT, its accounting closes to a worst relative error of 2.5e-13 [C2], and its backend check
+exposed a drag-units defect in HoloOcean 2.3.0 [C1].
 
 The answers to the research questions are conditional on the simulator. The accounting is closed and
-traceable (RQ1) [C2, C3]. Current has the largest effect on propulsion, geometry decides feasibility,
-and several geometric effects are properties of the simulated body (RQ2) [C5, C6, C11, C12]. Phase
-scheduling saves 33 % and 10 % of transit energy, and the modem share spans 1.13–13.2 % across
-settings, each with a stated evidence condition (RQ3) [C14, C17]. Provenance separates supported,
-unsupported and indeterminate decisions and names the blocking evidence (RQ4) [C23, C24, C25].
-Existing model structures cannot represent the effect of current on propulsion and carry no parameter
-provenance (RQ5) [C27]. Absolute propulsion and several rankings change under published alternatives,
-while some rankings survive all of them (RQ6) [C8, C12, C25].
+traceable, which is evidence at levels V0 and V1 (RQ1) [C2, C3, C28]. Current has the largest effect
+on propulsion, geometry decides feasibility, and several geometric effects are properties of the
+simulated body (RQ2) [C5, C6, C11, C12]. Phase scheduling saves 33 % and 10 % of transit energy, and
+the modem share spans 1.13–13.2 % across settings, each with a stated evidence condition (RQ3) [C14,
+C17]. Provenance separates supported, unsupported and indeterminate decisions and names the blocking
+evidence, in a 77 s and a 60-minute mission (RQ4) [C23, C24, C25, C34]. Constant-power structures
+cannot represent the effect of current on propulsion, and a trace-integration baseline reaches the
+same order of propulsion energy but carries none of the evidence (RQ5) [C27, C36]. Absolute
+propulsion and several rankings change under published alternatives, while some rankings and the
+feasibility of the 60-minute mission survive them (RQ6) [C8, C12, C25, C35].
 
-Physical validation of mission energy remains open [C28]. It needs measured electrical data from a
-vehicle, for example logged pack current with the corresponding thruster commands. A measured
-payload-rail efficiency in the range examined would also make two of the three sonar configurations
-certifiable for stated leg numbers [C23].
+Physical validation remains open: V3 and V4 are absent [C28, C39]. They need measured electrical
+data from a vehicle, for example logged pack current with the corresponding thruster commands, and a
+hold-out mission. A measured payload-rail efficiency would address the blocking contribution common
+to both decision cases [C23, C34].
 
 ## Data and code availability
 
 The code, the evidence registry, the final results (per-run summaries, downsampled traces,
 verification outputs), the figures with their plotted data and the environment record are in the
 HoloEnergy repository (branch `feature/provenance-aware-energy-framework`). The native results come
-from commit 81b91ea and the cross-layer run from commit b73ae9f. The 100 Hz traces are not in the
+from commit 81b91ea and the cross-layer run from commit b73ae9f; EXP12, EXP13 and EXP14 record
+clean commits 1d26698, 116d701 and dcbc38b. The 100 Hz traces are not in the
 repository; each summary records their SHA256, rerunning the recorded commit regenerates them, and an
 archive has been prepared but not yet deposited. The patched HoloOcean build is not distributed; the
 patch, the build procedure, the binary hashes and the backend check are in the repository.
@@ -964,10 +1157,23 @@ the full text.
   energy-aware position control based on deep reinforcement learning: preliminary results.
   arXiv:2502.17742. *(abstract only)*
 - BYU FRoSt Lab. HoloOcean v2.3.0 source code. https://github.com/byu-holoocean/HoloOcean
+- De Carolis, V., Lane, D.M., Brown, K.E., 2014. Low-cost energy measurement and estimation for
+  autonomous underwater vehicles. OCEANS 2014, Taipei. doi:10.1109/OCEANS-TAIPEI.2014.6964490
+- De Carolis, V., Brown, K.E., Lane, D.M., 2018. Runtime energy estimation and route optimization for
+  autonomous underwater vehicles. IEEE Journal of Oceanic Engineering 43(3), 608–619.
+  doi:10.1109/JOE.2017.2707261
+- e Silva Gomes, L., Drews-Jr, P.L.J., 2025. Navigating the sim-to-real gap: a critical analysis of
+  underwater robotics simulators. IEEE International Conference on Advanced Robotics (ICAR).
+  doi:10.1109/ICAR65334.2025.11338622 *(keyword search only)*
+- Edwards, C.D., 2022. Towards an intelligent energy monitoring system for autonomous underwater
+  vehicles. MS thesis, Virginia Tech. http://hdl.handle.net/10919/110316
 - Danielis, P., Parzyjegla, H., Mohamed Ali, M.A., Sill Torres, F., 2021. Simulation model for energy
   consumption and acoustic underwater communication of autonomous underwater vehicles. WMU Journal of
   Maritime Affairs 21, 89–107 (issue 2022, published online 2021). doi:10.1007/s13437-021-00253-z
 - EvoLogics GmbH, 2017. S2C M Series Product Information (December 2017). Manufacturer document.
+- Galvao, J.R., Gotz, J.D., da Silva, V.P., Bauer, V., Correa, F.C., 2026. Experimental dataset of
+  series-connected INR18650-30Q lithium-ion cells under CC-CV charging and resistive discharge cycles.
+  IEEE DataPort. doi:10.21227/f7ax-s197 *(dataset page only; data not accessed)*
 - Gabl, R., Davey, T., Cao, Y., Li, Q., Li, B., Walker, K.L., et al., 2021. Hydrodynamic loads on a
   restrained ROV under waves and current. Ocean Engineering 234, 109279.
   doi:10.1016/j.oceaneng.2021.109279
@@ -980,12 +1186,33 @@ the full text.
 - Hydromea, n.d. LUMA 250LP datasheet, version V1.241007. Manufacturer document.
 - Lam, J., Chen, A., Bennett, A., Triantafyllou, M., 2023. Propeller characterization testing of a
   Blue Robotics T200 thruster. OCEANS 2023, Limerick. doi:10.1109/OCEANSLimerick52467.2023.10244513
+- Lidtke, A.K., Linton, N.P., Wright, H.L., Turnock, S.R., Downes, J., 2021. End-to-end efficiency
+  quantification of an autonomous underwater vehicle propulsion system. Ocean Engineering 234,
+  109223. doi:10.1016/j.oceaneng.2021.109223
+- Lv, J., Jiang, B., Wang, X., Liu, Y., Fu, Y., 2020. Estimation of the state of charge of lithium
+  batteries based on adaptive unscented Kalman filter algorithm. Electronics 9(9), 1425.
+  doi:10.3390/electronics9091425
+- NASA, 2024. NASA-STD-7009B, Standard for Models and Simulations. Office of the NASA Chief
+  Engineer, approved 5 March 2024. *(sections read, including the definitions)*
 - ns-3 project, n.d. UAN Framework: AcousticModemEnergyModel. ns-3 Model Library.
   https://www.nsnam.org/docs/models/html/uan.html
+- Oberkampf, W.L., Trucano, T.G., 2002. Verification and validation in computational fluid
+  dynamics. Progress in Aerospace Sciences 38(3), 209–272. *(read in sections as Sandia report
+  SAND2002-0529)*
 - Potokar, E., Ashford, S., Kaess, M., Mangelson, J.G., 2022. HoloOcean: an underwater robotics
   simulator. IEEE International Conference on Robotics and Automation (ICRA).
   doi:10.1109/ICRA46639.2022.9812353 *(bibliographic record from the evidence registry; full text
   not re-read for this draft)*
+- Potokar, E., et al., 2024. HoloOcean: a full-featured marine robotics simulator for perception
+  and autonomy. IEEE Journal of Oceanic Engineering 49(4), 1322 ff. doi:10.1109/JOE.2024.3410290
+  *(vehicle sections and keyword search)*
+- Romrell, B., Austin, A., Meyers, B., Anderson, R., Noh, C., Mangelson, J.G., 2025. A preview of
+  HoloOcean 2.0. arXiv:2510.06160. *(abstract)*
+- Sherlock, B., Morozs, N., Neasham, J., Mitchell, P., 2022. Ultra-low-cost and ultra-low-power,
+  miniature acoustic modems using multipath tolerant spread-spectrum techniques. Electronics 11(9),
+  1446. doi:10.3390/electronics11091446
+- Song, H., Lee, S., 2023. Study on the systematic design of a passive balancing algorithm applying
+  variable voltage deviation. Electronics 12(12), 2587. doi:10.3390/electronics12122587
 - Syntakas, S., Vlachos, K., 2026. Ocean current-harnessing stage-gated MPC: monotone cost shaping and
   speed-to-fly for energy-efficient AUV navigation. arXiv:2602.00823. *(abstract only)*
 - Toso, G., Favaro, F., 2017. `uwphysical.cpp`, version 1.1.0. DESERT Underwater, SIGNET Lab,

@@ -23,7 +23,7 @@ The levels are reported separately. They are never summed into a score (NASA-STD
 
 | Activity | Level | Result | Limits |
 | --- | --- | --- | --- |
-| Automated tests (394 at the time of writing), including a regression test for each review finding | V0 code verification | Pass | Stability of the implementation; checks against its own equations |
+| Automated tests (458 at the time of writing), including a regression test for each review finding | V0 code verification | Pass | Stability of the implementation; checks against its own equations |
 | `verify_final_energy.py`: recomputation of every energy from the 100 Hz traces | V0 code verification | 36/36 runs, worst relative error 2.5e-13 | Same power model: detects accounting errors, not model-form errors |
 | Bus energy = sum of categories; OCV work = bus + losses; cross-layer bus = modem adapter | V0, couplings and accounting | Closed to ≤ 1e-15 Wh | Identities of the model |
 | Chain closure (requested to applied wrench) | V0, couplings | Residual < 1e-4 N per tick | Dynamics are owned by the simulator |

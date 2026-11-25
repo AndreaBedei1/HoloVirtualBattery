@@ -4,6 +4,12 @@ The brief is the user's 44-point prompt of 2026-11-18. It asks for a generic rob
 evidence API, plus resolution of I-02 (decision relevance), I-03 (dynamics evidence), I-08 (V&V
 framing), G-11 (T200 grade), C-02 (OCV), D-09 (converters), a tool comparison and reproducibility.
 
+**Update 2026-11-25 (round 3).** The phase continued with named rails, the 30Q OCV proxy, the hardware
+library, the web application, the mission model and pre-flight check, EXP12-EXP14 and three independent
+reviews, whose findings are fixed with regression tests (458 tests pass). The 2026-11-18 items marked open
+below are superseded where `docs/reviews/FINAL_SIGNOFF.md` (round 3) says so; the per-rail converter model
+(R3-02) and the 30Q OCV data (C-02, as a grade C proxy) are now done.
+
 ## Decisions taken (with evidence)
 
 | Topic | Decision | Basis |

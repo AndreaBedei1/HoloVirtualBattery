@@ -1,5 +1,52 @@
 # Final sign-off
 
+## Round 3: rails, battery proxy, library, application, decision case 2 (2026-11-25)
+
+**Verdict: READY WITH LIMITATIONS for the software and its documentation; NOT READY for
+submission** until the author decisions below are taken. No vehicle-level (V3) or mission-level
+(V4) comparison with measured energy exists, and none can be produced in software.
+
+Three independent reviews ran on the round-3 work: physics/electrical/framework, web application
+and API, provenance/V&V/reproducibility. The hostile manuscript review was skipped at the author's
+request.
+
+| Review | Findings | State | Regression tests |
+| --- | --- | --- | --- |
+| Physics, electrical, generic framework | 3 blockers, 8 major, 3 minor, 1 suspected | Fixed: ranged or unmatched efficiency records no longer verify a rail; an unverified propulsion efficiency opens the upper side; `min_grade` refuses grade-D actuator energy in feasibility; legacy hotel components are on the hotel rail; conversion loss is graded per rail; `user_component` caps grades by relation, needs a DOI or URL for published sources and never yields a zero-width interval; OCV temperature curves make the OCV link stale; an L0 pack cannot support a voltage-driven ranking; a converter's efficiency applies only to the loads it serves; pre-flight reports grade-D actuators and hotel loads and clipped thrust | `tests/test_round3_evidence.py` (14; of the first 13, 12 fail on the pre-fix code and the control passes on both) |
+| Web application and API | 1 blocker, 7 major, 7 minor | Fixed: mission thrust arrays follow the actuator count; stale renders dropped; focus kept; one live poller; non-finite telemetry; plain-language errors; background run jobs; YAML aliases refused; displayed values come from the API; supply filter; focus ring; narrow layouts; server hardening | `tests/test_dashboard_api_hardening.py` (26), 11 new browser tests in `tests/test_ui_playwright.py` |
+| Provenance, V&V, reproducibility | 6 major, 10 minor | Fixed in the documents (C28 V2 not met, C31 table origin, C34 wording, EXP11-EXP14 commands, archive verifier bundled, baseline attribution shown by a recorded-voltage control) | Tests for the C31 and C32 numbers |
+
+Results after the fixes, all from clean trees: EXP11 (0c134b4), EXP13 (db37290), EXP12 (5d17042).
+The feasibility verdicts and the evidence-aware rankings are unchanged. Two strict results
+changed and the claims say so: under `min_grade="A"` EXP11 withdraws both Ping360 rankings (C23),
+and under the strict policy EXP12 refuses propulsion below grade B, so its supported lower bounds
+fall to 0-3.6 Wh (C34). The trace-integration baseline at the recorded bus voltage reproduces
+HoloEnergy's propulsion energy (ratio 1.000000), so the 0.914-0.986 spread is the voltage (C36).
+
+Full suite: 458 passed. The manuscript (`paper/manuscript.md`) is revised against C1-C40; it is
+about 26 % longer than before and needs a length cut by the author.
+
+Known limits that remain:
+- The 30Q OCV curve is a cell-level proxy (grade C); the default battery keeps the grade D
+  placeholder.
+- The voltage-grade rule is conservative: it costs rankings whose physical effect is 0.26-0.28 %.
+- EXP12 compares bus (terminal) energy with 70 % of the rated pack energy; on the usable OCV work
+  above cutoff the available energy would be about 178.5 Wh instead of 186.5 Wh (reviewer
+  estimate), which changes no verdict.
+- TorpedoAUV (EXP14): HoloOcean clamps its thrust to 100 N and applies none when surfaced; the
+  adapter does not flag either case (not exercised by the 15 N submerged run).
+- Not done: real-sensor to HoloOcean-sensor mapping and HoloOcean scenario import in the web
+  application; `dashboard/api.py` is 878 lines (above the 800-line guideline).
+
+Author decisions:
+- deposit the trace archive (`dist/holoenergy_final_traces.zip`, verifier included, no licence
+  chosen);
+- the Galvao et al. 2026 30Q dataset (login) and the OpenEI MHKDR bags;
+- the upstream HoloOcean drag issue (short text in `docs/holoocean_drag_issue_draft.md`);
+- the merge to `main`.
+
+---
+
 ## Generality and V&V phase (2026-11-18, HEAD after bce982b)
 
 **Verdict: NOT READY for submission.** The work is close to READY WITH LIMITATIONS. The items below
