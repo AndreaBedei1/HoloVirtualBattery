@@ -18,6 +18,7 @@
       "decisions"
     ]
   },
+  "control": "the same integration at the per-tick recorded bus voltage instead of 14.8 V; a ratio of 1 attributes the whole baseline difference to the bus voltage",
   "rows": [
     {
       "run": "EXP3-L8-HV-headon0.2",
@@ -26,6 +27,7 @@
       "holoenergy_propulsion_Wh": 0.3459110407646189,
       "baseline_propulsion_Wh": 0.31630888624606823,
       "baseline_over_holoenergy_propulsion": 0.9144226375280864,
+      "control_recorded_voltage_over_holoenergy_propulsion": 1.0000000000000002,
       "holoenergy_terminal_Wh": 0.48966104076462413,
       "baseline_hotel_W": 5.75,
       "baseline_total_Wh": 0.4600588862460376,
@@ -42,6 +44,7 @@
       "holoenergy_propulsion_Wh": 6.3857877528901525,
       "baseline_propulsion_Wh": 6.108092892470169,
       "baseline_over_holoenergy_propulsion": 0.9565136094142338,
+      "control_recorded_voltage_over_holoenergy_propulsion": 0.999999999999999,
       "holoenergy_terminal_Wh": 6.529537752890159,
       "baseline_hotel_W": 5.75,
       "baseline_total_Wh": 6.251842892470139,
@@ -58,6 +61,7 @@
       "holoenergy_propulsion_Wh": 14.687129942240775,
       "baseline_propulsion_Wh": 14.094042751877582,
       "baseline_over_holoenergy_propulsion": 0.9596185781227787,
+      "control_recorded_voltage_over_holoenergy_propulsion": 1.0000000000000004,
       "holoenergy_terminal_Wh": 14.830879942240779,
       "baseline_hotel_W": 5.75,
       "baseline_total_Wh": 14.237792751877551,
@@ -74,6 +78,7 @@
       "holoenergy_propulsion_Wh": 7.637423851155791,
       "baseline_propulsion_Wh": 7.368492343105433,
       "baseline_over_holoenergy_propulsion": 0.9647876675052334,
+      "control_recorded_voltage_over_holoenergy_propulsion": 1.0000000000000002,
       "holoenergy_terminal_Wh": 7.781173851155797,
       "baseline_hotel_W": 5.75,
       "baseline_total_Wh": 7.512242343105402,
@@ -90,6 +95,7 @@
       "holoenergy_propulsion_Wh": 5.51980456597596,
       "baseline_propulsion_Wh": 5.236929097194991,
       "baseline_over_holoenergy_propulsion": 0.948752629662903,
+      "control_recorded_voltage_over_holoenergy_propulsion": 1.0000000000000002,
       "holoenergy_terminal_Wh": 5.663554565975966,
       "baseline_hotel_W": 5.75,
       "baseline_total_Wh": 5.38067909719496,
@@ -106,6 +112,7 @@
       "holoenergy_propulsion_Wh": 0.0436446763828419,
       "baseline_propulsion_Wh": 0.04304331934501507,
       "baseline_over_holoenergy_propulsion": 0.9862215260218257,
+      "control_recorded_voltage_over_holoenergy_propulsion": 0.9999999999999997,
       "holoenergy_terminal_Wh": 0.07558912082728719,
       "baseline_hotel_W": 5.75,
       "baseline_total_Wh": 0.07498776378946029,
@@ -122,6 +129,7 @@
       "holoenergy_propulsion_Wh": 0.5239241062992406,
       "baseline_propulsion_Wh": 0.503547321116902,
       "baseline_over_holoenergy_propulsion": 0.9611073723515591,
+      "control_recorded_voltage_over_holoenergy_propulsion": 0.9999999999999993,
       "holoenergy_terminal_Wh": 0.6469102174103561,
       "baseline_hotel_W": 5.75,
       "baseline_total_Wh": 0.6265334322279907,
@@ -138,6 +146,7 @@
       "holoenergy_propulsion_Wh": 5.096660952484296,
       "baseline_propulsion_Wh": 4.893761810812606,
       "baseline_over_holoenergy_propulsion": 0.9601897902247569,
+      "control_recorded_voltage_over_holoenergy_propulsion": 0.9999999999999994,
       "holoenergy_terminal_Wh": 5.219647063595412,
       "baseline_hotel_W": 5.75,
       "baseline_total_Wh": 5.016747921923694,
@@ -154,6 +163,7 @@
       "holoenergy_propulsion_Wh": 0.0,
       "baseline_propulsion_Wh": 0.0,
       "baseline_over_holoenergy_propulsion": null,
+      "control_recorded_voltage_over_holoenergy_propulsion": null,
       "holoenergy_terminal_Wh": 0.1437500000000052,
       "baseline_hotel_W": 5.75,
       "baseline_total_Wh": 0.14374999999996935,
@@ -170,6 +180,7 @@
       "holoenergy_propulsion_Wh": 1.640004616356524,
       "baseline_propulsion_Wh": 1.5710143682228068,
       "baseline_over_holoenergy_propulsion": 0.9579328939408794,
+      "control_recorded_voltage_over_holoenergy_propulsion": 1.0000000000000009,
       "holoenergy_terminal_Wh": 1.640004616356524,
       "baseline_hotel_W": 0.0,
       "baseline_total_Wh": 1.5710143682228068,
@@ -186,6 +197,7 @@
       "holoenergy_propulsion_Wh": 1.6385675584984953,
       "baseline_propulsion_Wh": 1.5710143682228068,
       "baseline_over_holoenergy_propulsion": 0.9587730210296663,
+      "control_recorded_voltage_over_holoenergy_propulsion": 1.0000000000000004,
       "holoenergy_terminal_Wh": 2.1163592251651275,
       "baseline_hotel_W": 5.75,
       "baseline_total_Wh": 1.6940004793338956,
@@ -198,7 +210,7 @@
   ],
   "provenance": {
     "git": {
-      "commit": "116d7012110ca95bded52cc8d4b224b5d7e0db7e",
+      "commit": "db37290ca3c30310e171cd579a19aac44764c7f7",
       "dirty": false
     },
     "inputs": {
