@@ -123,6 +123,29 @@ def test_mission_builder_edits_phases(browser, server):
     page.close()
 
 
+def test_mission_phases_move_up_and_down(browser, server):
+    page, errors = _page(browser, server)
+    _go(page, "mission")
+
+    def names():
+        mission = page.evaluate("JSON.parse(localStorage.getItem('he.mission'))")
+        return [p["name"] for p in mission["phases"]]
+
+    page.click("#add-phase")
+    page.wait_for_timeout(200)
+    before = names()
+    assert len(before) >= 2
+    assert page.locator("[data-down]").last.is_disabled()
+    page.click("[data-down='0']")
+    page.wait_for_timeout(200)
+    assert names() == [before[1], before[0], *before[2:]]
+    page.click("[data-up='1']")
+    page.wait_for_timeout(200)
+    assert names() == before
+    assert errors == []
+    page.close()
+
+
 def test_gui_run_matches_the_python_api_and_compare_reports_a_verdict(browser, server, tmp_path):
     robot = copy.deepcopy(TEMPLATES["four-thruster-rov"]["robot"])
     mission = copy.deepcopy(DEFAULT_MISSION)

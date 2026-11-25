@@ -367,9 +367,9 @@ views.mission = async () => {
   <section class="block"><div class="fields two"><div class="field"><label for="m-name">Mission name</label><input id="m-name" value="${esc(m.name)}"></div>
     <div class="row" style="align-self:end"><button id="add-phase">Add phase</button><button id="export-mission">Export YAML</button><label class="button" for="import-file">Import</label><input class="sr-only" type="file" id="import-file" accept=".yaml,.yml,.json"></div></div>
     ${timeline(m.phases)}</section>
-  <div class="items" style="margin-top:12px">${m.phases.map((p, i) => phaseEditor(p, i, n, names, wrench, env)).join("")}</div>`;
+  <div class="items" style="margin-top:12px">${m.phases.map((p, i) => phaseEditor(p, i, n, names, wrench, env, i === m.phases.length - 1)).join("")}</div>`;
 };
-function phaseEditor(p, i, n, names, wrench, env) {
+function phaseEditor(p, i, n, names, wrench, env, last) {
   const key = wrench ? "wrench_N" : "thrust_N";
   const values = p.propulsion?.[key] || Array(n).fill(0);
   const comps = S.summary?.components || [];
@@ -380,7 +380,7 @@ function phaseEditor(p, i, n, names, wrench, env) {
     return `<div class="field">${k === "current_m_s" ? `<fieldset><legend>${label} (${unit})</legend>${input}</fieldset>` : `<label for="ph-${k}-${i}">${label} (${unit})</label>${input}`}${status ? `<p class="hint">${esc(status)}</p>` : ""}</div>`;
   };
   return `<section class="block" aria-labelledby="ph-title-${i}"><div class="block-head"><h2 id="ph-title-${i}">${i + 1}. ${esc(p.name)} <span class="badge info">${fmt(p.duration_s)} s</span></h2>
-    <div class="row"><button class="quiet" data-up="${i}" ${i ? "" : "disabled"} aria-label="Move ${esc(p.name)} up">Up</button><button class="quiet" data-dup="${i}" aria-label="Duplicate ${esc(p.name)}">Duplicate</button><button class="quiet danger" data-del-ph="${i}" aria-label="Remove ${esc(p.name)}">Remove</button></div></div>
+    <div class="row"><button class="quiet" data-up="${i}" ${i ? "" : "disabled"} aria-label="Move ${esc(p.name)} up">Up</button><button class="quiet" data-down="${i}" ${last ? "disabled" : ""} aria-label="Move ${esc(p.name)} down">Down</button><button class="quiet" data-dup="${i}" aria-label="Duplicate ${esc(p.name)}">Duplicate</button><button class="quiet danger" data-del-ph="${i}" aria-label="Remove ${esc(p.name)}">Remove</button></div></div>
     <div class="fields three"><div class="field"><label for="ph-name-${i}">Name</label><input id="ph-name-${i}" data-ph="${i}" data-k="name" value="${esc(p.name)}"></div>
     <div class="field"><label for="ph-dur-${i}">Duration (s)</label><input id="ph-dur-${i}" inputmode="decimal" data-ph="${i}" data-k="duration_s" value="${esc(p.duration_s)}"></div>
     <div class="field"><label for="ph-act-${i}">Target / action</label><input id="ph-act-${i}" data-ph="${i}" data-k="action" value="${esc(p.action ?? "")}"></div></div>
@@ -401,6 +401,7 @@ function bindMission() {
   $("#import-file")?.addEventListener("change", importFile);
   document.querySelectorAll("[data-del-ph]").forEach((b) => b.addEventListener("click", () => { const x = m(); if (x.phases.length > 1) { x.phases.splice(Number(b.dataset.delPh), 1); set(x); } }));
   document.querySelectorAll("[data-dup]").forEach((b) => b.addEventListener("click", () => { const x = m(); const i = Number(b.dataset.dup); const c = clone(x.phases[i]); c.name = `${c.name}_copy`; x.phases.splice(i + 1, 0, c); set(x); }));
+  document.querySelectorAll("[data-down]").forEach((b) => b.addEventListener("click", () => { const x = m(); const i = Number(b.dataset.down); [x.phases[i + 1], x.phases[i]] = [x.phases[i], x.phases[i + 1]]; set(x); }));
   document.querySelectorAll("[data-up]").forEach((b) => b.addEventListener("click", () => { const x = m(); const i = Number(b.dataset.up); [x.phases[i - 1], x.phases[i]] = [x.phases[i], x.phases[i - 1]]; set(x); }));
   document.querySelectorAll("[data-ph]").forEach((el) => el.addEventListener("change", () => {
     const x = m(), p = x.phases[Number(el.dataset.ph)], v = el.value.trim();
