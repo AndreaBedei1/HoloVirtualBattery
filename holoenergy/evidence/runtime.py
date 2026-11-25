@@ -25,6 +25,31 @@ def _matches(record, actual):
     return (low is None or actual >= low - 1e-12) and (high is None or actual <= high + 1e-12)
 
 
+def _efficiency_evidence(record, efficiency, relation="exact"):
+    """Grade with which ``record`` verifies a configured converter ``efficiency``, or None.
+
+    Only a configured efficiency record whose point value equals the configured efficiency
+    verifies it (adversarial H3). A record that states a range verifies nothing: the configured
+    value is one end of an admissible interval, and charging it would close the upper side
+    (round-3 review B-1). The rail then stays unverified, which leaves its loss open.
+    """
+    if record is None or efficiency is None or not record.configured:
+        return None
+    if "efficiency" not in (record.quantity or ""):
+        return None
+    point = record.si("value")
+    if point is None:
+        return None
+    for side in ("value_min", "value_max"):
+        bound = record.si(side)
+        if bound is not None and not math.isclose(bound, point, rel_tol=1e-9):
+            return None
+    if not math.isclose(float(efficiency), point, rel_tol=1e-9, abs_tol=1e-12):
+        return None
+    grade = cap_grade(record.grade, relation or "exact")
+    return None if grade == "D" else grade
+
+
 def _dataset_tables(record):
     """(key, tables) of an actuator dataset: JSON voltage_tables or YAML force_power_tables."""
     import importlib.resources
@@ -230,6 +255,21 @@ class EvidenceMap:
         self.devices, self.bounds, self.records, self.relations = {}, {}, {}, {}
         self.used_powers = {}
         converters = config.get("converters") or {}
+        self.configured_efficiencies = {
+            k[: -len("_efficiency")]
+            for k in converters
+            if isinstance(k, str) and k.endswith("_efficiency")
+        }
+        hotel_load = config.get("hotel_load") or {}
+        # Loads of the legacy hotel section are charged on the hotel rail by the power manager
+        # (round-3 review B-4); the evidence layer must place them there too.
+        self.hotel_components = set(hotel_load.get("components_W") or {})
+        if hotel_load.get("constant_W"):
+            self.used_powers["hotel_constant"] = {"ACTIVE": float(hotel_load["constant_W"])}
+            if self.hotel_record:
+                self.records["hotel_constant"] = {"ACTIVE": self.hotel_record}
+        for name, watts in (hotel_load.get("components_W") or {}).items():
+            self.used_powers[name] = {"ACTIVE": float(watts)}
         self.efficiencies = {
             "propulsion": float(converters.get("propulsion_efficiency", 1.0)),
             "payload": float(converters.get("payload_efficiency", 1.0)),
@@ -274,49 +314,50 @@ class EvidenceMap:
         self.supply_mismatches = self._supply_mismatches(payload)
 
     def _rail_verification(self, config, converters):
-        """Whether the converter efficiency of the payload and hotel rails rests on evidence.
+        """Whether the converter efficiency of each rail rests on evidence.
 
-        A rail charged at efficiency 1.0 without a configured record has its conversion loss
-        unmodelled: the energy of its loads is then a lower bound (open upper side). The
-        propulsion rail is not checked: actuator tables give battery-side (ESC input) power.
+        A rail whose efficiency has no matching record has its conversion loss unverified:
+        the energy of its loads is then a lower bound (open upper side). The propulsion rail is
+        verified at efficiency 1.0 (actuator tables give battery-side, ESC-input power); any
+        other propulsion efficiency needs its own record (round-3 review B-2). The legacy
+        ``evidence.converters`` record verifies only the rails whose efficiency key is
+        configured and equal to the record (B-5). ``self.rail_grades`` keeps the grade of the
+        evidence that verified each rail, so that its conversion loss is graded per rail (B-6).
         """
         linked = ((converters.get("metadata") or {}).get("evidence")) or {}
-        verified = {}
-        for rail in ("payload", "hotel"):
+        legacy = self.registry.get(self.converter_record) if self.converter_record else None
+        legacy_relation = self.category_relations.get("converters") or "exact"
+        verified, grades = {}, {}
+        for rail in ("propulsion", "payload", "hotel"):
+            eta = self.efficiencies[rail]
+            if rail == "propulsion" and math.isclose(eta, 1.0, rel_tol=0, abs_tol=1e-12):
+                verified[rail], grades[rail] = True, None  # no conversion on this rail
+                continue
+            grade = None
             record_id = linked.get(f"{rail}_efficiency")
-            has_evidence = bool(self.converter_record) and self.converter_grade != "D"
             if record_id is not None and record_id in self.registry.records:
-                record = self.registry.get(record_id)
-                # Only an efficiency record that matches the configured value verifies the rail
-                # (adversarial H3); an efficiency without evidence stays open (H4).
-                has_evidence = has_evidence or (
-                    record.configured
-                    and "efficiency" in record.quantity
-                    and record.grade != "D"
-                    and _matches(record, self.efficiencies[rail])
-                )
-            verified[rail] = has_evidence
+                grade = _efficiency_evidence(self.registry.get(record_id), eta)
+            if grade is None and legacy is not None and rail in self.configured_efficiencies:
+                grade = _efficiency_evidence(legacy, eta, legacy_relation)
+            verified[rail], grades[rail] = grade is not None, grade or "D"
         for name, rail in self.rail_set.rails.items():
             if rail.kind == "direct":
-                verified[name] = True  # no converter: there is no conversion loss to model
+                verified[name], grades[name] = True, None  # no converter, no conversion loss
                 continue
-            ok = False
+            grade = None
             if rail.efficiency is not None and rail.efficiency_evidence is not None:
-                record = self.registry.get(rail.efficiency_evidence)
-                ok = (
-                    record.configured
-                    and "efficiency" in record.quantity
-                    and cap_grade(record.grade, rail.relation) != "D"
-                    and _matches(record, rail.efficiency)
+                grade = _efficiency_evidence(
+                    self.registry.get(rail.efficiency_evidence), rail.efficiency, rail.relation
                 )
-            verified[name] = ok
+            verified[name], grades[name] = grade is not None, grade or "D"
+        self.rail_grades = grades
         return verified
 
     def rail_of(self, device):
         """Rail that supplies ``device``: propulsion, hotel, a named rail or the payload rail."""
         if device in self.actuators:
             return "propulsion"
-        if device == "hotel_constant":
+        if device == "hotel_constant" or device in getattr(self, "hotel_components", ()):
             return "hotel"
         return self.rail_set.rail_of(device)
 
@@ -325,9 +366,11 @@ class EvidenceMap:
         if rail == "hotel":
             return [
                 d
-                for d in ("hotel_constant",)
+                for d in ("hotel_constant", *sorted(self.hotel_components))
                 if any(v > 0 for v in (self.used_powers.get(d) or {}).values())
             ]
+        if rail == "propulsion":
+            return list(self.actuators)
         return [
             name
             for name, assigned in self.rail_set.assignment.items()
@@ -336,6 +379,8 @@ class EvidenceMap:
 
     def rails_in_use(self):
         used = {"payload", "hotel"} | set(self.rail_set.assignment.values())
+        if self.actuators:
+            used.add("propulsion")
         return {r: ok for r, ok in self.rail_verified.items() if r in used}
 
     def _supply_mismatches(self, payload):
@@ -396,7 +441,17 @@ class EvidenceMap:
         """An OCV record that carries its curve verifies only that curve (stale-link rule)."""
         if not self.ocv_record or self.ocv_record not in self.registry.records:
             return
-        points = (self.registry.get(self.ocv_record).dataset or {}).get("points")
+        dataset = self.registry.get(self.ocv_record).dataset or {}
+        if battery.get("ocv_temperature_curves") and not dataset.get("temperature_curves"):
+            # The temperature-dependent curves replace the linked curve at run time (round-3
+            # review B-8): the record does not describe them.
+            self.stale_links.append(
+                f"stale evidence link: battery.ocv_curve -> {self.ocv_record} "
+                "(ocv_temperature_curves are not in the record); graded D"
+            )
+            self.ocv_grade = "D"
+            return
+        points = dataset.get("points")
         if not points:
             return
         configured = [[float(a), float(b)] for a, b in battery.get("ocv_curve") or []]
@@ -701,7 +756,10 @@ class EvidenceMap:
                     entry = flagged.setdefault((kind, device), [0.0, set()])
                     entry[0] += wh
                     entry[1].add(state)
-        by_grade[self.converter_grade] += category_energy_Wh.get("converters", 0.0)
+        for grade, wh in self._conversion_loss_by_grade(
+            device_state_energy_Wh, category_energy_Wh.get("converters", 0.0)
+        ).items():
+            by_grade[grade] += wh
         by_grade[self.battery_loss_grade] += category_energy_Wh.get("battery_losses", 0.0)
         result = coverage(by_grade)
         total = result["total_Wh"]
@@ -744,6 +802,29 @@ class EvidenceMap:
             flagged, category_energy_Wh, total
         ) + self._domain_warnings(device_state_energy_Wh, total)
         return result
+
+    def _conversion_loss_by_grade(self, device_state_energy_Wh, converters_Wh):
+        """Split the conversion loss by the grade of each rail's efficiency evidence (round-3
+        review B-6): an unverified rail's loss is grade D, whatever another rail's record says.
+        The modelled per-rail losses E (1/eta - 1) apportion the category total."""
+        if not converters_Wh:
+            return {}
+        loads = self.rail_energy_Wh(device_state_energy_Wh)
+        loads["propulsion"] = sum(
+            sum(states.values())
+            for device, states in device_state_energy_Wh.items()
+            if device in self.actuators
+        )
+        losses = {}
+        for rail, energy in loads.items():
+            eta = self.efficiencies.get(rail) or 1.0
+            if energy > 0 and eta < 1.0:
+                grade = self.rail_grades.get(rail) or "D"
+                losses[grade] = losses.get(grade, 0.0) + energy * (1.0 / eta - 1.0)
+        total = sum(losses.values())
+        if total <= 0:
+            return {self.converter_grade: converters_Wh}
+        return {g: converters_Wh * v / total for g, v in losses.items()}
 
     def rail_energy_Wh(self, device_state_energy_Wh):
         """Load-side energy drawn through each non-propulsion rail."""

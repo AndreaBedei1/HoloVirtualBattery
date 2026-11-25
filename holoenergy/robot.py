@@ -279,7 +279,8 @@ class RailProfile:
 @dataclass(frozen=True)
 class ConverterProfile:
     """A DC/DC converter feeding ``serves`` from the bus. Its own consumption is a component
-    state; an efficiency with evidence applies to the payload rail (one rail is modelled)."""
+    state. With an ``efficiency`` it becomes a named converter rail (``output_V`` required)
+    that carries only the components it serves (round-3 review B-10)."""
 
     name: str
     serves: tuple
@@ -287,6 +288,26 @@ class ConverterProfile:
     quiescent: State | None = None
     efficiency: float | None = None
     efficiency_evidence: str | None = None
+    output_V: float | None = None
+    relation: str = "exact"
+
+    def to_rail(self):
+        """The named rail of the loads it serves, or None without an efficiency."""
+        if self.efficiency is None:
+            return None
+        if self.output_V is None:
+            raise ConfigurationError(
+                f"converter {self.name}: give output_V (the voltage it supplies) with its "
+                "efficiency"
+            )
+        return RailProfile(
+            self.name,
+            kind="converter",
+            output_V=self.output_V,
+            efficiency=self.efficiency,
+            efficiency_evidence=self.efficiency_evidence,
+            relation=self.relation,
+        )
 
     def to_entry(self):
         if self.name in self.serves:
@@ -419,19 +440,25 @@ class RobotEnergyProfile:
             evidence["records"] = [r.to_mapping() for r in self.records]
         return evidence
 
-    def _converters(self):
-        efficiencies = {c.efficiency for c in self.converters if c.efficiency is not None}
-        if len(efficiencies) > 1:
-            raise ConfigurationError(
-                "one payload rail is modelled: converters must share an efficiency"
-            )
-        if not efficiencies:
-            return {}
-        conv = next(c for c in self.converters if c.efficiency is not None)
-        section = {"payload_efficiency": conv.efficiency}
-        if conv.efficiency_evidence:
-            section["metadata"] = {"evidence": {"payload_efficiency": conv.efficiency_evidence}}
-        return section
+    def _converter_rails(self, components):
+        """Named rails of converters with an efficiency; the loads they serve move onto them."""
+        rails = []
+        by_name = {c["name"]: c for c in components}
+        for conv in self.converters:
+            rail = conv.to_rail()
+            if rail is None:
+                continue
+            rails.append(rail)
+            for served in conv.serves:
+                entry = by_name.get(served)
+                if entry is None:
+                    raise ConfigurationError(f"converter {conv.name} serves unknown {served}")
+                if entry.get("rail") not in (None, conv.name):
+                    raise ConfigurationError(
+                        f"{served} is on rail {entry['rail']} but converter {conv.name} serves it"
+                    )
+                entry["rail"] = conv.name
+        return rails
 
     def to_config(self):
         if self.water_temperature_C is None:
@@ -465,11 +492,12 @@ class RobotEnergyProfile:
             + [c.to_entry() for c in self.converters],
             "hotel_load": {"constant_W": self.hotel_W},
         }
-        converters = self._converters()
-        if converters:
-            config["converters"] = converters
-        if self.rails:
-            config["rails"] = [r.to_mapping() for r in self.rails]
+        rails = list(self.rails) + self._converter_rails(config["components"])
+        if rails:
+            names = [r.name for r in rails]
+            if len(set(names)) != len(names):
+                raise ConfigurationError(f"rail names must be unique: {names}")
+            config["rails"] = [r.to_mapping() for r in rails]
         evidence = self._evidence()
         if evidence:
             config["evidence"] = evidence
@@ -538,22 +566,58 @@ def user_component(
     rail=None,
     supply_V=None,
     simulation_sensor=None,
+    doi=None,
+    url=None,
+    ranges=None,
 ):
     """Component entry plus the evidence source and records for user-supplied state powers.
 
-    ``states`` maps uppercase state names to watts (``None`` = unknown). Returns
-    ``{"component", "sources", "records", "grade"}`` ready for the configuration's
-    ``components`` and ``evidence.sources/records``.
+    ``states`` maps uppercase state names to watts (``None`` = unknown). ``ranges`` optionally
+    maps a state to its measured (low, high) watts. Returns ``{"component", "sources",
+    "records", "grade"}`` ready for the configuration's ``components`` and
+    ``evidence.sources/records``.
+
+    Rules (round-3 review B-7): the grade is the source-type grade capped by ``relation``; a
+    datasheet, paper or dataset needs a DOI or URL; a measurement without a stated range is a
+    nominal value whose uncertainty stays open (it is never a zero-width interval); powers must
+    be finite and non-negative, state names non-empty.
     """
+    import math
+
+    from .evidence import RELATION_MAX_GRADE, cap_grade
+
     if source_type not in USER_SOURCE_GRADES:
         raise ConfigurationError(f"source_type must be one of {sorted(USER_SOURCE_GRADES)}")
     if not isinstance(name, str) or not name.strip() or not name.replace("_", "").isalnum():
         raise ConfigurationError("component name: letters, digits and underscores only")
+    if relation not in RELATION_MAX_GRADE:
+        raise ConfigurationError(f"relation must be one of {sorted(RELATION_MAX_GRADE)}")
+    if not isinstance(states, dict) or not states:
+        raise ConfigurationError("give at least one state with its power in watts")
+    for state, watts in states.items():
+        if not isinstance(state, str) or not state.strip() or not state.replace("_", "").isalnum():
+            raise ConfigurationError(
+                f"state name {state!r}: letters, digits and underscores only, not empty"
+            )
+        if watts is not None and (
+            isinstance(watts, bool)
+            or not isinstance(watts, (int, float))
+            or not math.isfinite(watts)
+            or watts < 0
+        ):
+            raise ConfigurationError(f"{name} {state}: power must be a finite number >= 0 W")
     grade = USER_SOURCE_GRADES[source_type]
     if grade in ("A", "B") and not (isinstance(citation, str) and citation.strip()):
         raise ConfigurationError(
             f"a {source_type} source needs a citation (title, document or notebook reference)"
         )
+    if source_type in ("datasheet", "paper", "dataset") and not (doi or url):
+        raise ConfigurationError(
+            f"a {source_type} source needs a DOI or URL so that the value can be checked; "
+            "for an unpublished document use source type 'measurement' or 'assumption'"
+        )
+    if grade is not None:
+        grade = cap_grade(grade, relation)
     entry = {"name": name, "category": category, "relation": relation}
     if rail:
         entry["rail"] = rail
@@ -566,17 +630,28 @@ def user_component(
         entry["status"] = "unconfigured"
         entry["notes"] = "no defensible power value supplied"
         return {"component": entry, "sources": [], "records": [], "grade": None}
+    ranges = ranges or {}
     source_id = f"USER-{name}"
-    source = EvidenceSourceSpec(source_id, source_type, citation or f"{source_type} for {name}")
+    source = EvidenceSourceSpec(
+        source_id, source_type, citation or f"{source_type} for {name}", doi=doi, url=url
+    )
     records, entry_states = [], {}
     for state, watts in known.items():
+        low, high = ranges.get(state, (None, None))
+        if low is not None and not (0 <= float(low) <= float(watts) <= float(high)):
+            raise ConfigurationError(
+                f"{name} {state}: range must satisfy 0 <= low <= value <= high"
+            )
+        measured = source_type == "measurement" and low is not None
         record = EvidenceRecordSpec(
             f"user.{name}.{state.lower()}",
             name,
             "electrical_power",
             "W",
             value=float(watts),
-            bound="measured_mean" if source_type == "measurement" else "nominal",
+            value_min=None if low is None else float(low),
+            value_max=None if high is None else float(high),
+            bound="measured_mean" if measured else "nominal",
             relation=relation,
             grade=grade,
             sources=(source_id,) if grade != "D" else (),

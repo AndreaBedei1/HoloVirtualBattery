@@ -55,6 +55,13 @@ def _grade_exclusions(intervals, min_grade):
         keys.append(f"{row['device']}.{row['state']}")
         low += row["energy_Wh"] * (ratio[0] or 0.0) * scale if ratio[0] is not None else 0.0
         high += row["energy_Wh"] * ratio[1] * scale if ratio[1] is not None else 0.0
+    # Point values (actuators) carry their record grade and the bus-voltage grade; below
+    # min_grade they are refused like a bounded row (round-3 review B-3), as compare_energy does.
+    for row in intervals.get("point_contributions", []):
+        if not _below(_worse(row.get("grade"), row.get("voltage_grade")), min_grade):
+            continue
+        keys.append(f"{row['device']}.{row['state']}")
+        low += row["energy_Wh"] * row.get("scale", 1.0)
     return keys, low, high
 
 
@@ -183,9 +190,11 @@ def assess_energy_requirement(
         for r, ok in intervals.get("rail_verified", {}).items()
         if not ok and r not in assume_verified
     }
-    low -= _placeholder_loss(intervals, unverified, set(open_low))
-    high = None if open_high else float(terminal["high"])
     excluded, ex_low, ex_high = _grade_exclusions(intervals, min_grade)
+    # A row refused by min_grade is removed whole (with its loss) below; skip it here so its
+    # conversion loss is not subtracted twice.
+    low -= _placeholder_loss(intervals, unverified, set(open_low) | set(excluded))
+    high = None if open_high else float(terminal["high"])
     if excluded:
         low -= ex_low
         high = None
@@ -194,8 +203,12 @@ def assess_energy_requirement(
     if dynamics_policy not in ("conditional", "strict"):
         raise ConfigurationError('dynamics_policy must be "conditional" or "strict"')
     validation = (evidence.get("dynamics_evidence") or {}).get("validation", "absent")
+    # Propulsion that min_grade already refused is at zero in the lower bound; a dynamics
+    # factor applies only to the propulsion still counted.
     propulsion = sum(
-        r["energy_Wh"] * r.get("scale", 1.0) for r in intervals.get("point_contributions", [])
+        r["energy_Wh"] * r.get("scale", 1.0)
+        for r in intervals.get("point_contributions", [])
+        if f"{r['device']}.{r['state']}" not in excluded
     )
     if (
         propulsion_factor_range is None
@@ -303,6 +316,10 @@ def _contributions(report, min_grade=None, open_voltage_below=None):
     for row in intervals.get("point_contributions", []):
         e = row["energy_Wh"]
         vg = row.get("voltage_grade")
+        if vg is None and open_voltage_below is not None:
+            # Different battery models and no OCV evidence (an L0 pack at a user nominal
+            # voltage): the voltage behind the actuator power is a user value (round-3 B-9).
+            vg = "D"
         refused = _below(_worse(row.get("grade"), vg), min_grade) or (
             open_voltage_below is not None and _below(vg, open_voltage_below)
         )

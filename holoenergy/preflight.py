@@ -68,6 +68,42 @@ _HINTS = (
 )
 
 
+_HINTS = _HINTS + (
+    (
+        re.compile(r"thrust_N has \d+ values; the robot has \d+ actuators"),
+        "A phase gives a different number of thrust values than the robot has actuators.",
+        "Open Mission, expand Propulsion for the phase and fill every actuator (missing values "
+        "are zero), or remove the phase's propulsion.",
+    ),
+)
+
+
+def _saturation_issues(env, commands, voltage):
+    """Phases whose prescribed thrust exceeds an actuator limit at ``voltage`` (UI review A-7):
+    the model clips it, so the energy is that of the clipped thrust."""
+    if voltage is None or env.actuation.mapping != "direct":
+        return []
+    lo, hi = env.actuation.bounds(voltage)
+    issues, seen = [], set()
+    for cmd in commands:
+        phase, action = cmd["phase"], cmd["action"]
+        if phase in seen or len(action) != len(hi):
+            continue
+        seen.add(phase)
+        if any(v > h + 1e-9 or v < low - 1e-9 for v, low, h in zip(action, lo, hi, strict=True)):
+            issues.append(
+                _issue(
+                    "thrust_saturation",
+                    phase,
+                    f"Phase {phase}: prescribed thrust exceeds an actuator limit at "
+                    f"{voltage:.1f} V and will be clipped; the energy is that of the clipped "
+                    "thrust.",
+                    severity="attention",
+                )
+            )
+    return issues
+
+
 def humanize(exc):
     """Plain-language error with a suggested fix; the technical message stays available."""
     text = str(exc)
@@ -132,6 +168,26 @@ def _evidence_issues(emap):
                     "proxy",
                     device,
                     f"{device}: evidence from a different but related device or condition (proxy).",
+                )
+            )
+    # Actuators and hotel loads are energy too (round-3 review B-11): a placeholder table or an
+    # unlinked hotel load is grade D and is reported like any other component.
+    for aid in emap.actuators:
+        if emap.actuator_grades.get(aid, emap.propulsion_grade) == "D":
+            issues.append(
+                _issue(
+                    "grade_D",
+                    aid,
+                    f"{aid}: actuator power table without published evidence (grade D).",
+                )
+            )
+    for name in emap.rail_energy_candidates("hotel"):
+        if emap.grade(name, "ACTIVE") == "D":
+            issues.append(
+                _issue(
+                    "grade_D",
+                    name,
+                    f"{name}: hotel load without published evidence (grade D).",
                 )
             )
     for name, info in sorted(emap.supply_mismatches.items()):
@@ -207,7 +263,10 @@ def _dynamics_issue(emap, mode):
             "Energy-only mode: thrust is prescribed per phase, not produced by vehicle dynamics.",
             severity="info",
         )
-    status = dyn.get("status") or dyn.get("source") or "unknown"
+    status = dyn.get("validation") or "absent"
+    source = dyn.get("source")
+    if source:
+        status = f"{status} (source: {source})"
     return _issue(
         "dynamics",
         "dynamics",
@@ -256,10 +315,11 @@ def preflight(config, *, mission=None, mode="energy-only"):
             if mission is not None:
                 if isinstance(mission, dict):
                     mission = Mission.from_mapping(mission)
-                mission.commands(resolved)  # schedule errors surface here
+                commands = mission.commands(resolved)  # schedule errors surface here
+                result["issues"] += _saturation_issues(env, commands, low)
                 result["environment"] = mission.environment_effects(mode)
                 result["mission_duration_s"] = mission.duration_s
-    except (ConfigurationError, ValueError, TypeError, KeyError) as exc:
+    except (ConfigurationError, ValueError, TypeError, KeyError, AttributeError) as exc:
         result["ok"] = False
         result["errors"].append(humanize(exc))
     order = {"attention": 0, "interpretation": 1, "info": 2}

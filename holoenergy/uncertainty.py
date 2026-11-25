@@ -116,6 +116,13 @@ def energy_intervals(summary, evidence_map, registry=None, used_values=None):
         for rail, energy in evidence_map.rail_energy_Wh(device_states).items():
             if energy > 0 and not rail_verified.get(rail, True):
                 unknown.append(f"conversion:{rail}")
+    # A propulsion efficiency below 1 without evidence (round-3 review B-2): the actuator
+    # tables give battery-side power, so the extra conversion is unverified and opens the top.
+    actuators = set(getattr(evidence_map, "actuators", ()))
+    if not rail_verified.get("propulsion", True) and any(
+        sum(device_states.get(a, {}).values()) > 0 for a in actuators
+    ):
+        unknown.append("conversion:propulsion")
     unknown += [f"{u['component']}.unconfigured" for u in getattr(evidence_map, "unconfigured", [])]
     open_high += unknown
     battery = {"record": evidence_map.battery_loss_record, "interval_Wh": None}
