@@ -15,7 +15,7 @@
   },
   "provenance": {
     "git": {
-      "commit": "98df9d779bf4c7cf7acaa4a7ca701a092b466fce",
+      "commit": "5d17042b495f0cbe7713dd5f6041c68654587358",
       "dirty": false
     },
     "inputs": {
@@ -55,9 +55,17 @@
         },
         "strict (grade B, strict dynamics, propulsion bracket)": {
           "verdict": "INDETERMINATE",
-          "supported_low_Wh": 11.790643795180046,
+          "supported_low_Wh": 3.551111111111865,
           "supported_high_Wh": null,
           "open_high": [
+            "H1.THRUST",
+            "H2.THRUST",
+            "H3.THRUST",
+            "H4.THRUST",
+            "V1.THRUST",
+            "V2.THRUST",
+            "V3.THRUST",
+            "V4.THRUST",
             "conversion:payload",
             "dvl.ACTIVE",
             "imaging_sonar.supply_conversion",
@@ -141,9 +149,17 @@
         },
         "strict (grade B, strict dynamics, propulsion bracket)": {
           "verdict": "INDETERMINATE",
-          "supported_low_Wh": 10.456962668013091,
+          "supported_low_Wh": 2.219444444445088,
           "supported_high_Wh": null,
           "open_high": [
+            "H1.THRUST",
+            "H2.THRUST",
+            "H3.THRUST",
+            "H4.THRUST",
+            "V1.THRUST",
+            "V2.THRUST",
+            "V3.THRUST",
+            "V4.THRUST",
             "conversion:payload",
             "dvl.ACTIVE"
           ],
@@ -213,9 +229,17 @@
         },
         "strict (grade B, strict dynamics, propulsion bracket)": {
           "verdict": "INDETERMINATE",
-          "supported_low_Wh": 8.245243536335622,
+          "supported_low_Wh": 0.0,
           "supported_high_Wh": null,
           "open_high": [
+            "H1.THRUST",
+            "H2.THRUST",
+            "H3.THRUST",
+            "H4.THRUST",
+            "V1.THRUST",
+            "V2.THRUST",
+            "V3.THRUST",
+            "V4.THRUST",
             "conversion:payload",
             "dvl.ACTIVE"
           ],
@@ -289,9 +313,17 @@
         },
         "strict (grade B, strict dynamics, propulsion bracket)": {
           "verdict": "INDETERMINATE",
-          "supported_low_Wh": 11.818952419440905,
+          "supported_low_Wh": 3.551111111111922,
           "supported_high_Wh": null,
           "open_high": [
+            "H1.THRUST",
+            "H2.THRUST",
+            "H3.THRUST",
+            "H4.THRUST",
+            "V1.THRUST",
+            "V2.THRUST",
+            "V3.THRUST",
+            "V4.THRUST",
             "conversion:payload",
             "dvl.ACTIVE",
             "imaging_sonar.supply_conversion",
@@ -371,9 +403,17 @@
         },
         "strict (grade B, strict dynamics, propulsion bracket)": {
           "verdict": "INDETERMINATE",
-          "supported_low_Wh": 10.485301791658216,
+          "supported_low_Wh": 2.219444444445628,
           "supported_high_Wh": null,
           "open_high": [
+            "H1.THRUST",
+            "H2.THRUST",
+            "H3.THRUST",
+            "H4.THRUST",
+            "V1.THRUST",
+            "V2.THRUST",
+            "V3.THRUST",
+            "V4.THRUST",
             "conversion:payload",
             "dvl.ACTIVE"
           ],
@@ -439,9 +479,17 @@
         },
         "strict (grade B, strict dynamics, propulsion bracket)": {
           "verdict": "INDETERMINATE",
-          "supported_low_Wh": 8.273396119238242,
+          "supported_low_Wh": 0.0,
           "supported_high_Wh": null,
           "open_high": [
+            "H1.THRUST",
+            "H2.THRUST",
+            "H3.THRUST",
+            "H4.THRUST",
+            "V1.THRUST",
+            "V2.THRUST",
+            "V3.THRUST",
+            "V4.THRUST",
             "conversion:payload",
             "dvl.ACTIVE"
           ],
