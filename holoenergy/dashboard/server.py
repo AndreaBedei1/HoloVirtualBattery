@@ -1,4 +1,5 @@
-"""Local read-only HTTP dashboard and UDP receiver, using only Python's standard library."""
+"""HoloEnergy local web application: robot and mission editor, energy-only runs, saved-run
+comparison and live UDP telemetry, served on 127.0.0.1 with Python's standard library."""
 
 import argparse
 import json
@@ -10,6 +11,38 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from pathlib import Path
 from time import monotonic
+
+LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1")
+
+
+def _split_host(value):
+    """``(host, port)`` of a Host header or origin authority; IPv6 in brackets, port optional."""
+    value = (value or "").strip()
+    if value.startswith("["):
+        end = value.find("]")
+        if end < 0:
+            return None, None
+        host, rest = value[1:end], value[end + 1 :]
+        if rest and not rest.startswith(":"):
+            return None, None
+        port = rest[1:] or None
+    elif value.count(":") == 1:
+        host, port = value.split(":")
+    else:
+        host, port = value, None
+    if port is not None:
+        if not port.isdigit():
+            return None, None
+        port = int(port)
+    return host.lower(), port
+
+
+def _json_content_type(value):
+    """True for exactly ``application/json``, optionally with a ``charset`` parameter."""
+    parts = [p.strip().lower() for p in (value or "").split(";")]
+    if parts[0] != "application/json":
+        return False
+    return all(p.startswith("charset=") for p in parts[1:] if p)
 
 
 def compare_reports(directory):
@@ -192,30 +225,54 @@ class DashboardServer:
 
             class Handler(BaseHTTPRequestHandler):
                 def _send(self, status, content, kind):
-                    self.send_response(status)
-                    self.send_header("Content-Type", kind)
-                    self.send_header("Content-Length", str(len(content)))
-                    self.send_header("Cache-Control", "no-store")
-                    self.send_header("X-Content-Type-Options", "nosniff")
-                    self.send_header("Referrer-Policy", "no-referrer")
-                    self.send_header(
-                        "Content-Security-Policy",
-                        "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; "
-                        "script-src 'self'; connect-src 'self'; frame-ancestors 'none'",
-                    )
-                    self.end_headers()
                     try:
+                        self.send_response(status)
+                        self.send_header("Content-Type", kind)
+                        self.send_header("Content-Length", str(len(content)))
+                        self.send_header("Cache-Control", "no-store")
+                        self.send_header("X-Content-Type-Options", "nosniff")
+                        self.send_header("Referrer-Policy", "no-referrer")
+                        self.send_header(
+                            "Content-Security-Policy",
+                            "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; "
+                            "script-src 'self'; connect-src 'self'; frame-ancestors 'none'",
+                        )
+                        self.end_headers()
                         self.wfile.write(content)
-                    except (BrokenPipeError, ConnectionResetError):
-                        pass
+                    except ConnectionError:  # broken pipe, reset or aborted by the client
+                        self.close_connection = True
 
                 def _json(self, status, payload):
-                    body = json.dumps(payload, allow_nan=False, default=str).encode()
-                    self._send(status, body, "application/json")
+                    try:
+                        body = json.dumps(api.sanitize(payload), allow_nan=False, default=str)
+                    except ValueError:
+                        status = 500
+                        body = json.dumps(
+                            {
+                                "error": {
+                                    "summary": "HoloEnergy produced a value it cannot send.",
+                                    "fix": None,
+                                    "technical": "non-serialisable value",
+                                }
+                            }
+                        )
+                    self._send(status, body.encode(), "application/json")
 
                 def _host_ok(self):
-                    host = (self.headers.get("Host") or "").rsplit(":", 1)[0].strip("[]")
-                    return host in ("127.0.0.1", "localhost", "::1")
+                    host, _ = _split_host(self.headers.get("Host"))
+                    return host in LOOPBACK_HOSTS
+
+                def _origin_ok(self):
+                    """Same origin: http scheme, a loopback host and this server's own port."""
+                    origin = self.headers.get("Origin")
+                    if not origin:
+                        return True
+                    scheme, sep, authority = origin.partition("://")
+                    if not sep or scheme.lower() != "http":
+                        return False
+                    host, port = _split_host(authority)
+                    own = self.server.server_address[1]
+                    return host in LOOPBACK_HOSTS and (port or 80) == own
 
                 def _call(self, func, *args):
                     try:
@@ -243,7 +300,7 @@ class DashboardServer:
                         name, kind = STATIC[path]
                         self._send(200, static_root.joinpath(name).read_bytes(), kind)
                     elif path == "/api/state":
-                        self._json(200, store.snapshot())
+                        self._call(store.snapshot)
                     elif path == "/api/reports":
                         self._json(200, compare_reports(reports_dir_))
                     elif path == "/api/catalog":
@@ -259,30 +316,38 @@ class DashboardServer:
                         self._call(api.result, runs_dir_, path.rsplit("/", 1)[1])
                     elif path.startswith("/api/runs/") and path.count("/") == 3:
                         self._call(api.load_run, runs_dir_, path.rsplit("/", 1)[1])
+                    elif path.startswith("/api/job/") and path.count("/") == 3:
+                        self._call(api.job_status, path.rsplit("/", 1)[1])
                     else:
                         self.send_error(404)
 
+                def _refuse(self, code, length):
+                    # Read (and discard) a bounded body first: closing with unread data makes
+                    # the client see a connection reset instead of the status code.
+                    if 0 < length <= MAX_BODY:
+                        try:
+                            self.rfile.read(length)
+                        except OSError:
+                            pass
+                    self.close_connection = True
+                    try:
+                        self.send_error(code)
+                    except ConnectionError:
+                        pass
+
                 def do_POST(self):
-                    if not self._host_ok():
-                        self.send_error(403)
-                        return
-                    origin = self.headers.get("Origin")
-                    if origin and origin.split("://", 1)[-1].rsplit(":", 1)[0] not in (
-                        "127.0.0.1",
-                        "localhost",
-                        "[::1]",
-                    ):
-                        self.send_error(403)
-                        return
-                    if not (self.headers.get("Content-Type") or "").startswith("application/json"):
-                        self.send_error(415)
-                        return
                     try:
                         length = int(self.headers.get("Content-Length") or 0)
                     except ValueError:
                         length = -1
+                    if not self._host_ok() or not self._origin_ok():
+                        self._refuse(403, length)
+                        return
+                    if not _json_content_type(self.headers.get("Content-Type")):
+                        self._refuse(415, length)
+                        return
                     if length < 0 or length > MAX_BODY:
-                        self.send_error(413)
+                        self._refuse(413, -1)
                         return
                     try:
                         body = json.loads(self.rfile.read(length) or b"{}")
@@ -316,15 +381,16 @@ class DashboardServer:
                         "/api/export": (api.to_yaml,),
                         "/api/import": (api.import_document,),
                         "/api/run": (api.run_energy_only, runs_dir_),
+                        "/api/run/start": (api.start_run, runs_dir_),
                         "/api/compare": (api.compare, runs_dir_),
                         "/api/component/custom": (api.custom_component,),
                     }
-                    route = routes.get(self.path)
+                    route = routes.get(self.path.split("?", 1)[0])
                     if route is None:
                         self.send_error(404)
                         return
                     func, *extra = route
-                    if func in (api.run_energy_only,):
+                    if func in (api.run_energy_only, api.start_run):
                         Path(runs_dir_).mkdir(parents=True, exist_ok=True)
                     self._call(func, body, *extra)
 

@@ -49,6 +49,55 @@ async function api(path, body) {
   if (!r.ok) { const err = new Error(data.error?.summary || `HTTP ${r.status}`); err.payload = data.error; throw err; }
   return data;
 }
+/* One page-level error at a time: a new error replaces the previous one. */
+function pageError(err) {
+  const main = $("#main");
+  let box = $("#page-error");
+  if (!box) { main.insertAdjacentHTML("afterbegin", `<div id="page-error"></div>`); box = $("#page-error"); }
+  box.innerHTML = errorBox(err);
+}
+/* Arrays sized to the robot: existing values kept, missing ones zero, extra ones dropped. */
+function padTo(values, n) {
+  const v = Array.isArray(values) ? values : [];
+  return Array.from({ length: n }, (_, j) => (j < v.length ? v[j] : 0));
+}
+function fitMission(m, s) {
+  if (!m || !s) return m;
+  const wrench = s.action_mode === "wrench";
+  const key = wrench ? "wrench_N" : "thrust_N", n = wrench ? 6 : s.actuator_count || 0;
+  if (!n) return m;
+  let changed = false;
+  const phases = m.phases.map((p) => {
+    const v = p.propulsion?.[key];
+    if (!Array.isArray(v) || v.length === n) return p;
+    changed = true;
+    return { ...p, propulsion: { ...p.propulsion, [key]: padTo(v, n) } };
+  });
+  return changed ? { ...m, phases } : m;
+}
+/* Focus survives a re-render of the same page: found again by id or data attributes. */
+function focusKey(el) {
+  const main = $("#main");
+  if (!el || el === main || !main.contains(el)) return null;
+  if (el.id) return `#${CSS.escape(el.id)}`;
+  const parts = [...el.attributes].filter((a) => a.name.startsWith("data-") || a.name === "name" || (a.name === "value" && el.type === "radio"))
+    .map((a) => `[${a.name}="${CSS.escape(a.value)}"]`);
+  return parts.length ? el.tagName.toLowerCase() + parts.join("") : null;
+}
+function captureFocus() {
+  const el = document.activeElement, key = focusKey(el);
+  if (!key) return null;
+  let sel = null;
+  try { if (typeof el.selectionStart === "number") sel = [el.selectionStart, el.selectionEnd]; } catch (e) { sel = null; }
+  return { key, sel };
+}
+function restoreFocus(f) {
+  if (!f) return;
+  const el = document.querySelector(f.key);
+  if (!el) { $("#main").focus({ preventScroll: true }); return; }
+  el.focus({ preventScroll: true });
+  if (f.sel) { try { el.setSelectionRange(f.sel[0], f.sel[1]); } catch (e) { /* not a text field */ } }
+}
 function errorBox(err) {
   const p = err.payload || { summary: err.message };
   return `<div class="issue error" role="alert"><span class="icon" aria-hidden="true">×</span><div>
@@ -98,7 +147,9 @@ function lineChart(series, keys, labels, unit, title, zero = true) {
 /* ---------- documents ---------- */
 async function refreshSummary() {
   try { S.summary = await api("/api/robot/summary", { robot: S.robot }); S.summaryError = null; }
-  catch (e) { S.summary = null; S.summaryError = e; }
+  catch (e) { S.summary = null; S.summaryError = e; return; }
+  const fitted = fitMission(S.mission, S.summary);
+  if (fitted !== S.mission) { S.mission = fitted; save(); }
 }
 async function refreshPreflight() {
   try { S.preflight = await api("/api/preflight", { robot: S.robot, mission: S.mission, mode: S.mode }); }
@@ -111,6 +162,7 @@ const views = {};
 
 views.overview = async () => {
   const s = S.summary, r = S.lastRun?.report;
+  const total = S.preflight?.mission_duration_s;
   const pf = S.preflight;
   return `<div class="page-head"><h1>Overview</h1><p>Evidence-aware energy for configurable marine robots</p></div>
   <div class="grid cols-3">
@@ -118,7 +170,7 @@ views.overview = async () => {
       ${s ? `<p class="item-title">${esc(s.name || "Unnamed robot")}</p><div class="item-meta"><span><b>${s.actuator_count}</b> actuators</span><span><b>${s.components.length}</b> components</span><span><b>${s.rails.length}</b> rails</span><span>Battery <b>${fmt(s.battery.nominal_voltage_V)} V</b></span></div>` : errorBox(S.summaryError || new Error("No robot"))}
     </section>
     <section class="block"><div class="block-head"><h2>Mission</h2><a class="button" href="#/mission">Edit</a></div>
-      <p class="item-title">${esc(S.mission.name)}</p><div class="item-meta"><span><b>${S.mission.phases.length}</b> phases</span><span><b>${fmt(S.mission.phases.reduce((a, p) => a + Number(p.duration_s || 0), 0))}</b> s</span></div>
+      <p class="item-title">${esc(S.mission.name)}</p><div class="item-meta"><span><b>${S.mission.phases.length}</b> phases</span><span><b>${fmt(total)}</b> s</span></div>
       ${timeline(S.mission.phases)}
     </section>
     <section class="block"><div class="block-head"><h2>Pre-flight</h2><a class="button" href="#/run">Review</a></div>
@@ -126,7 +178,7 @@ views.overview = async () => {
     </section>
   </div>
   <section class="block"><div class="block-head"><h2>Last result</h2>${r ? `<a class="button" href="#/results">Open</a>` : ""}</div>
-    ${r ? kpis(r) : `<div class="empty">No run yet. Build a robot, define a mission, then run it.</div>`}
+    ${r ? kpis(S.lastRun) : `<div class="empty">No run yet. Build a robot, define a mission, then run it.</div>`}
   </section>
   <section class="block"><h2>Modes</h2><div class="mode-cards" style="margin-top:10px">${MODES.map(([k, n, d]) => `<div class="item"><p class="item-title">${esc(n)}</p><p class="small muted">${esc(d)}</p></div>`).join("")}</div></section>`;
 };
@@ -138,16 +190,15 @@ function timeline(phases) {
     return `<div style="flex:${Number(p.duration_s) || 1}" title="${esc(p.name)} · ${fmt(p.duration_s)} s">${share >= 0.12 ? esc(p.name) : ""}</div>`;
   }).join("")}</div>`;
 }
-function kpis(r) {
+function kpis(run) {
+  const r = run.report, d = run.display || {};
   const iv = r.intervals?.terminal_energy_Wh || {};
   const hi = (iv.open_high || []).length ? "open" : fmt(iv.high);
-  const ev = r.evidence?.share_percent || {};
-  const ab = (ev.A || 0) + (ev.B || 0);
   return `<div class="kpis">
     <div class="kpi primary"><div class="label">Terminal energy</div><div class="value">${val(r.terminal_energy_Wh, "Wh")}</div><div class="sub">evidence range ${fmt(iv.low)} – ${esc(hi)}</div></div>
-    <div class="kpi"><div class="label">SOC used</div><div class="value">${val(100 * ((r.soc_initial ?? 0) - (r.soc_final ?? 0)), "%")}</div><div class="sub">${fmt(100 * (r.soc_final ?? 0))} % left</div></div>
+    <div class="kpi"><div class="label">SOC used</div><div class="value">${val(d.soc_used_percent, "%")}</div><div class="sub">${fmt(d.soc_final_percent)} % left</div></div>
     <div class="kpi"><div class="label">Minimum voltage</div><div class="value">${val(r.minimum_voltage_V, "V")}</div><div class="sub">peak ${fmt(r.peak_current_A)} A</div></div>
-    <div class="kpi"><div class="label">Grade A–B share</div><div class="value">${val(ab, "%")}</div><div class="sub">electrical models only</div></div>
+    <div class="kpi"><div class="label">Grade A–B share</div><div class="value">${val(d.grade_ab_share_percent, "%")}</div><div class="sub">electrical models only</div></div>
   </div>`;
 }
 
@@ -157,12 +208,14 @@ views.robot = async () => {
   const comps = cat.cards.filter((c) => c.kind === "component");
   const acts = cat.profiles.actuators;
   const bats = cat.profiles.batteries;
+  const batMatch = (b) => String(S.robot.battery?.profile || "").includes(b.replace(/-/g, "_").replace("4s_18ah", "4s18ah"));
+  const batSel = bats.find(batMatch) || (S.robot.battery?.profile ? "" : "custom battery");
   const isTemplateVehicle = Boolean(S.robot.profile);
   const actuators = S.robot.actuators || [];
   return `<div class="page-head"><h1>Robot</h1><p>Same schema as the YAML files and the Python builder</p></div>
   <section class="block"><div class="block-head"><h2>Start from</h2>
-    <div class="row"><button id="export-robot">Export YAML</button><label class="button" for="import-file">Import</label><input class="sr-only" type="file" id="import-file" accept=".yaml,.yml,.json"></div></div>
-    <div class="fields two"><div class="field"><label for="tpl">Template</label><select id="tpl">${Object.entries(t.robots).map(([k, v]) => `<option value="${esc(k)}" ${S.templateKey === k ? "selected" : ""}>${esc(v.label)}</option>`).join("")}</select></div>
+    <div class="row"><button id="export-robot">Export YAML</button><label class="button" for="import-file">Import<input class="sr-only" type="file" id="import-file" accept=".yaml,.yml,.json"></label></div></div>
+    <div class="fields two"><div class="field"><label for="tpl">Template</label><select id="tpl" aria-describedby="tpl-full">${Object.entries(t.robots).map(([k, v]) => `<option value="${esc(k)}" ${S.templateKey === k ? "selected" : ""}>${esc(v.label)}</option>`).join("")}</select><p class="hint select-full" id="tpl-full">${esc(t.robots[S.templateKey]?.label || "")}</p></div>
     <div class="field"><label for="robot-name">Name</label><input id="robot-name" value="${esc(S.robot.vehicle?.name || s?.name || "")}" ${isTemplateVehicle ? "disabled" : ""}></div></div>
     <div class="row" style="margin-top:10px"><button id="apply-tpl">Load template</button><span class="hint">Replaces the current robot.</span></div>
     ${S.summaryError ? errorBox(S.summaryError) : ""}
@@ -182,7 +235,7 @@ views.robot = async () => {
   <div>
   <section class="block"><h2>Layout</h2><div style="margin-top:10px">${schematic(s?.actuators || [])}</div></section>
   <section class="block"><div class="block-head"><h2>Battery</h2></div>
-    <div class="field"><label for="battery">Pack</label><select id="battery">${bats.map((b) => `<option value="${esc(b)}" ${String(S.robot.battery?.profile || "").includes(b.replace(/-/g, "_").replace("4s_18ah", "4s18ah")) ? "selected" : ""}>${esc(b)}</option>`).join("")}<option value="__custom">Custom battery…</option></select></div>
+    <div class="field"><label for="battery">Pack</label><select id="battery" aria-describedby="battery-full">${bats.map((b) => `<option value="${esc(b)}" ${batMatch(b) ? "selected" : ""}>${esc(b)}</option>`).join("")}<option value="__custom">Custom battery…</option></select><p class="hint select-full" id="battery-full">${esc(batSel)}</p></div>
     ${s ? `<div class="item-meta" style="margin-top:8px"><span><b>${fmt(s.battery.nominal_voltage_V)}</b> V nominal</span><span><b>${fmt(s.battery.capacity_Ah ?? s.battery.capacity_Wh)}</b> ${s.battery.capacity_Ah ? "Ah" : "Wh"}</span><span>cutoff <b>${fmt(s.battery.cutoff_voltage_V)}</b> V</span><span>max <b>${fmt(s.battery.max_current_A)}</b> A</span></div><p class="hint">${esc(s.battery.chemistry || "Chemistry not stated")} — chemistry is metadata, not a model.</p>` : ""}
   </section>
   <section class="block"><div class="block-head"><h2>Rails</h2><button id="add-rail">Add rail</button></div>
@@ -256,17 +309,23 @@ function customDialog() {
     <div class="field"><label for="c-src">Source</label><select id="c-src">${SOURCE_TYPES.map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join("")}</select></div>
     <div class="field"><label for="c-cite">Citation</label><input id="c-cite" placeholder="title, DOI or notebook"></div>
     <div class="field"><label for="c-loc">Page / table</label><input id="c-loc"></div>
+    <div class="field" id="c-ref-field"><label for="c-ref">DOI or URL</label><input id="c-ref" placeholder="10.xxxx/… or https://…" aria-describedby="c-ref-h"><p class="hint" id="c-ref-h">Required for a datasheet, paper or dataset so that the value can be checked.</p></div>
     <div class="field"><label for="c-rail">Rail</label><select id="c-rail">${railOptions("")}</select></div></div>
     <p class="hint">The grade follows the source type (Python rule): datasheet or own measurement A, paper or dataset B, assumption D, unknown excluded.</p>
     <div id="c-err"></div></div>
     <div class="dialog-foot"><button value="cancel" formnovalidate>Cancel</button><button class="primary" id="c-ok" value="ok">Add</button></div></form>`;
   d.showModal();
+  const refShown = () => { const need = ["datasheet", "paper", "dataset"].includes($("#c-src").value); $("#c-ref-field").hidden = !need; $("#c-ref").required = need; };
+  $("#c-src").addEventListener("change", refShown); refShown();
   $("#c-ok").addEventListener("click", async (ev) => {
     ev.preventDefault();
+    const ref = $("#c-ref-field").hidden ? "" : $("#c-ref").value.trim();
+    const isUrl = /^[a-z][a-z0-9+.-]*:/i.test(ref);
     try {
       const out = await api("/api/component/custom", {
-        name: $("#c-name").value, category: $("#c-cat").value, states: { [$("#c-state").value || "ACTIVE"]: $("#c-power").value },
+        name: $("#c-name").value, category: $("#c-cat").value, states: { [$("#c-state").value]: $("#c-power").value },
         source_type: $("#c-src").value, citation: $("#c-cite").value, locator: $("#c-loc").value, rail: $("#c-rail").value,
+        doi: ref && !isUrl ? ref : null, url: ref && isUrl ? ref : null,
       });
       const robot = clone(S.robot);
       robot.components = [...(robot.components || []), out.component];
@@ -281,7 +340,8 @@ function customDialog() {
 function bindRobot() {
   $("#apply-tpl")?.addEventListener("click", () => { S.templateKey = $("#tpl").value; setRobot(clone(S.templates.robots[S.templateKey].robot)); route(); });
   $("#robot-name")?.addEventListener("change", (e) => { const r = clone(S.robot); r.vehicle = { ...(r.vehicle || {}), name: e.target.value }; setRobot(r); route(); });
-  $("#export-robot")?.addEventListener("click", async () => { const out = await api("/api/export", { kind: "robot", document: S.robot }); download("robot.yaml", out.yaml); });
+  $("#tpl")?.addEventListener("change", (e) => { $("#tpl-full").textContent = e.target.selectedOptions[0]?.textContent || ""; });
+  $("#export-robot")?.addEventListener("click", async () => { try { const out = await api("/api/export", { kind: "robot", document: S.robot }); download("robot.yaml", out.yaml); } catch (e) { pageError(e); } });
   $("#import-file")?.addEventListener("change", importFile);
   $("#add-custom")?.addEventListener("click", customDialog);
   $("#add-act")?.addEventListener("click", () => {
@@ -353,7 +413,8 @@ async function importFile(e) {
     const out = await api("/api/import", { text: await file.text() });
     if (out.kind === "mission") { S.mission = out.document; } else { S.robot = out.document; }
     save(); toast(`Imported ${out.kind}`); route();
-  } catch (err) { $("#main").insertAdjacentHTML("afterbegin", errorBox(err)); }
+  } catch (err) { pageError(err); }
+  e.target.value = "";
 }
 
 /* Mission builder */
@@ -363,15 +424,15 @@ views.mission = async () => {
   const n = wrench ? 6 : s?.actuator_count || 0;
   const names = wrench ? ["Fx", "Fy", "Fz", "Mx", "My", "Mz"] : (s?.actuators || []).map((a) => a.id);
   const env = Object.fromEntries((S.preflight?.environment || []).map((r) => [`${r.phase}|${r.quantity}`, r.status]));
-  return `<div class="page-head"><h1>Mission</h1><p>${m.phases.length} phases · ${fmt(m.phases.reduce((a, p) => a + Number(p.duration_s || 0), 0))} s</p></div>
+  return `<div class="page-head"><h1>Mission</h1><p>${m.phases.length} phases · ${fmt(S.preflight?.mission_duration_s)} s</p></div>
   <section class="block"><div class="fields two"><div class="field"><label for="m-name">Mission name</label><input id="m-name" value="${esc(m.name)}"></div>
-    <div class="row" style="align-self:end"><button id="add-phase">Add phase</button><button id="export-mission">Export YAML</button><label class="button" for="import-file">Import</label><input class="sr-only" type="file" id="import-file" accept=".yaml,.yml,.json"></div></div>
+    <div class="row" style="align-self:end"><button id="add-phase">Add phase</button><button id="export-mission">Export YAML</button><label class="button" for="import-file">Import<input class="sr-only" type="file" id="import-file" accept=".yaml,.yml,.json"></label></div></div>
     ${timeline(m.phases)}</section>
   <div class="items" style="margin-top:12px">${m.phases.map((p, i) => phaseEditor(p, i, n, names, wrench, env, i === m.phases.length - 1)).join("")}</div>`;
 };
 function phaseEditor(p, i, n, names, wrench, env, last) {
   const key = wrench ? "wrench_N" : "thrust_N";
-  const values = p.propulsion?.[key] || Array(n).fill(0);
+  const values = padTo(p.propulsion?.[key], n);
   const comps = S.summary?.components || [];
   const envField = (k, label, unit) => {
     const v = p[k]; const status = env[`${p.name}|${k}`];
@@ -385,7 +446,7 @@ function phaseEditor(p, i, n, names, wrench, env, last) {
     <div class="field"><label for="ph-dur-${i}">Duration (s)</label><input id="ph-dur-${i}" inputmode="decimal" data-ph="${i}" data-k="duration_s" value="${esc(p.duration_s)}"></div>
     <div class="field"><label for="ph-act-${i}">Target / action</label><input id="ph-act-${i}" data-ph="${i}" data-k="action" value="${esc(p.action ?? "")}"></div></div>
     <details style="margin-top:8px"><summary>Propulsion <span class="muted small">${wrench ? "wrench" : "thrust per actuator"} · energy-only</span></summary>
-      <div class="fields three">${values.slice(0, n).map((v, j) => `<div class="field"><label for="ph-p-${i}-${j}">${esc(names[j] || j)} (${wrench && j > 2 ? "N·m" : "N"})</label><input id="ph-p-${i}-${j}" inputmode="decimal" data-ph="${i}" data-prop="${key}" data-j="${j}" value="${esc(v)}"></div>`).join("")}</div>
+      <div class="fields three">${values.map((v, j) => `<div class="field"><label for="ph-p-${i}-${j}">${esc(names[j] || j)} (${wrench && j > 2 ? "N·m" : "N"})</label><input id="ph-p-${i}-${j}" inputmode="decimal" data-ph="${i}" data-prop="${key}" data-j="${j}" value="${esc(v)}"></div>`).join("")}</div>
       <p class="hint">Prescribed, not simulated. In HoloOcean modes the controller and the simulator produce the thrust.</p></details>
     <details><summary>Component states <span class="muted small">${Object.keys(p.component_states || {}).length} set</span></summary>
       <div class="fields three">${comps.map((c) => `<div class="field"><label for="ph-s-${i}-${esc(c.name)}">${esc(c.name)}</label><select id="ph-s-${i}-${esc(c.name)}" data-ph="${i}" data-state="${esc(c.name)}"><option value="">unchanged</option>${[...new Set(c.states)].map((st) => `<option ${p.component_states?.[c.name] === st ? "selected" : ""}>${esc(st)}</option>`).join("")}</select></div>`).join("") || `<p class="muted">No components.</p>`}</div></details>
@@ -397,7 +458,7 @@ function bindMission() {
   const set = (x) => { S.mission = x; save(); route(); };
   $("#m-name")?.addEventListener("change", (e) => { const x = m(); x.name = e.target.value; set(x); });
   $("#add-phase")?.addEventListener("click", () => { const x = m(); x.phases.push({ name: `phase${x.phases.length + 1}`, duration_s: 60 }); set(x); });
-  $("#export-mission")?.addEventListener("click", async () => { try { const out = await api("/api/export", { kind: "mission", document: S.mission }); download("mission.yaml", out.yaml); } catch (e) { $("#main").insertAdjacentHTML("afterbegin", errorBox(e)); } });
+  $("#export-mission")?.addEventListener("click", async () => { try { const out = await api("/api/export", { kind: "mission", document: S.mission }); download("mission.yaml", out.yaml); } catch (e) { pageError(e); } });
   $("#import-file")?.addEventListener("change", importFile);
   document.querySelectorAll("[data-del-ph]").forEach((b) => b.addEventListener("click", () => { const x = m(); if (x.phases.length > 1) { x.phases.splice(Number(b.dataset.delPh), 1); set(x); } }));
   document.querySelectorAll("[data-dup]").forEach((b) => b.addEventListener("click", () => { const x = m(); const i = Number(b.dataset.dup); const c = clone(x.phases[i]); c.name = `${c.name}_copy`; x.phases.splice(i + 1, 0, c); set(x); }));
@@ -406,7 +467,7 @@ function bindMission() {
   document.querySelectorAll("[data-ph]").forEach((el) => el.addEventListener("change", () => {
     const x = m(), p = x.phases[Number(el.dataset.ph)], v = el.value.trim();
     if (el.dataset.k) { if (el.dataset.k === "duration_s") p.duration_s = Number(v); else if (v === "") delete p[el.dataset.k]; else p[el.dataset.k] = v; }
-    else if (el.dataset.prop) { const k = el.dataset.prop; const n = S.summary?.action_mode === "wrench" ? 6 : S.summary?.actuator_count || 0; p.propulsion = { [k]: (p.propulsion?.[k] || Array(n).fill(0)).slice(0, n) }; p.propulsion[k][Number(el.dataset.j)] = Number(v || 0); if (p.propulsion[k].every((q) => q === 0)) delete p.propulsion; }
+    else if (el.dataset.prop) { const k = el.dataset.prop; const n = S.summary?.action_mode === "wrench" ? 6 : S.summary?.actuator_count || 0; p.propulsion = { [k]: padTo(p.propulsion?.[k], n) }; p.propulsion[k][Number(el.dataset.j)] = Number(v || 0); if (p.propulsion[k].every((q) => q === 0)) delete p.propulsion; }
     else if (el.dataset.state !== undefined) { p.component_states = p.component_states || {}; if (v) p.component_states[el.dataset.state] = v; else delete p.component_states[el.dataset.state]; if (!Object.keys(p.component_states).length) delete p.component_states; }
     else if (el.dataset.env) { const k = el.dataset.env; if (k === "current_m_s") { const c = p.current_m_s || [0, 0, 0]; c[Number(el.dataset.j)] = Number(v || 0); p.current_m_s = c; } else if (v === "") delete p[k]; else p[k] = Number(v); }
     set(x);
@@ -429,25 +490,54 @@ views.run = async () => {
     ${pf.backend ? `<p class="small" style="margin-top:10px"><b>Backend:</b> ${esc(pf.backend.status)} — ${esc(pf.backend.message)}</p>` : ""}
   </section>
   <section class="block"><div class="block-head"><h2>Launch</h2></div>
-    ${S.mode === "energy-only" ? `<div class="fields two"><div class="field"><label for="run-label">Run label</label><input id="run-label" value="${esc(S.mission.name)}"></div><div class="row" style="align-self:end"><button class="primary" id="run-btn" ${pf.ok ? "" : "disabled"}>Run energy-only</button></div></div><div id="run-out" aria-live="polite"></div>`
+    ${S.mode === "energy-only" ? `<div class="fields two"><div class="field"><label for="run-label">Run label</label><input id="run-label" value="${esc(S.mission.name)}"></div><div class="row" style="align-self:end"><button class="primary" id="run-btn" ${pf.ok && !S.runningJob ? "" : "disabled"}>${S.runningJob ? "Running…" : "Run energy-only"}</button></div></div><div id="run-progress"></div><div id="run-out" aria-live="polite"></div>`
       : `<p>HoloOcean runs need the simulator process. Export the robot and mission, then start a runner; this page shows its live telemetry.</p><pre class="mono small" style="white-space:pre-wrap;overflow-wrap:anywhere">python examples/realtime_energy_demo.py --backend holoocean --holoocean-binary &lt;patched Holodeck.exe&gt; --dashboard-port 8765 --telemetry-port 8766</pre><p class="hint">The packaged runner drives the BlueROV2 profile. Other robots need a robot-to-agent mapping.</p>`}
   </section>
-  <section class="block"><div class="block-head"><h2>Live</h2><span id="live-badge" class="badge info">waiting</span></div><div id="live"></div></section>`;
+  <section class="block"><div class="block-head"><h2>Live</h2><span id="live-badge" class="badge info">waiting</span></div><div id="live-err"></div><div id="live"></div></section>`;
 };
 function bindRun() {
   document.querySelectorAll("input[name=mode]").forEach((el) => el.addEventListener("change", () => { S.mode = el.value; route(); }));
-  $("#run-btn")?.addEventListener("click", async () => {
-    const b = $("#run-btn"); b.disabled = true; b.textContent = "Running…";
-    try { S.lastRun = await api("/api/run", { robot: S.robot, mission: S.mission, label: $("#run-label").value }); toast("Run complete"); location.hash = "#/results"; }
-    catch (e) { $("#run-out").innerHTML = errorBox(e); b.disabled = false; b.textContent = "Run energy-only"; }
-  });
-  pollLive();
+  $("#run-btn")?.addEventListener("click", startRun);
+  startLive();
 }
-async function pollLive() {
-  if (!$("#live")) return;
+function progressHtml(job) {
+  const pct = job.progress_percent;
+  return `<p class="small" style="margin-top:8px">Running: <b>${fmt(job.elapsed_s)} s</b> elapsed${pct != null ? ` · ${fmt(pct)} % of mission time` : ""} · ${fmt(job.steps)} steps</p>
+    <progress max="100" ${pct != null ? `value="${esc(pct)}"` : ""} aria-label="Run progress"></progress>`;
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/* Energy-only run as a server job: the page polls its elapsed time and progress. */
+async function startRun() {
+  const b = $("#run-btn"); b.disabled = true; b.textContent = "Running…"; $("#run-out").innerHTML = "";
+  try {
+    let job = await api("/api/run/start", { robot: S.robot, mission: S.mission, label: $("#run-label").value });
+    S.runningJob = job.job_id;
+    while (job.status === "running") {
+      const box = $("#run-progress"); if (box) box.innerHTML = progressHtml(job);
+      await sleep(500);
+      job = await api(`/api/job/${encodeURIComponent(job.job_id)}`);
+    }
+    if (job.status !== "done") { const err = new Error(job.error?.summary || "The run failed."); err.payload = job.error; throw err; }
+    S.lastRun = job.result; S.runningJob = null; toast("Run complete");
+    if (route.last === "run") location.hash = "#/results";
+  } catch (e) {
+    S.runningJob = null;
+    const box = $("#run-progress"); if (box) box.innerHTML = "";
+    const out = $("#run-out"); if (out) out.innerHTML = errorBox(e);
+    const btn = $("#run-btn"); if (btn) { btn.disabled = !S.preflight?.ok; btn.textContent = "Run energy-only"; }
+  }
+}
+/* One live poller at most: route() stops it, bindRun() restarts it. */
+let liveTimer = null, liveGen = 0;
+function stopLive() { clearTimeout(liveTimer); liveTimer = null; liveGen += 1; }
+function startLive() { stopLive(); pollLive(liveGen); }
+async function pollLive(gen) {
+  if (gen !== liveGen || !$("#live")) return;
   try {
     const st = await api("/api/state"); const r = st.latest;
-    $("#live-badge").textContent = st.status; $("#live-badge").className = `badge ${st.status === "live" ? "ok" : "info"}`;
+    if (gen !== liveGen || !$("#live")) return;
+    $("#live-err").innerHTML = "";
+    $("#live-badge").textContent = st.status; $("#live-badge").className = `badge ${st.status === "live" ? "ok" : st.status === "disconnected" ? "bad" : "info"}`;
     $("#live").innerHTML = r ? `<div class="kpis">
       <div class="kpi"><div class="label">Phase</div><div class="value" style="font-size:1.1rem">${esc(r.phase || "—")}</div></div>
       <div class="kpi primary"><div class="label">Total power</div><div class="value">${val(r.power_total_W, "W")}</div></div>
@@ -455,14 +545,19 @@ async function pollLive() {
       <div class="kpi"><div class="label">Voltage · current</div><div class="value">${val(r.voltage_V, "V")}</div><div class="sub">${fmt(r.current_A)} A</div></div>
       <div class="kpi"><div class="label">Propulsion</div><div class="value">${val(r.power_propulsion_W, "W")}</div></div>
       <div class="kpi"><div class="label">Payload</div><div class="value">${val(r.power_payload_W, "W")}</div></div>
-      <div class="kpi"><div class="label">Communications</div><div class="value">${val(r.power_communications_W ?? 0, "W")}</div></div>
+      <div class="kpi"><div class="label">Communications</div><div class="value">${val(r.power_communications_W, "W")}</div></div>
       <div class="kpi"><div class="label">Limits</div><div class="value" style="font-size:1rem">${esc(r.battery_state || "—")}</div><div class="sub">action factor ${fmt(r.derating_factor)}</div></div></div>
       <details><summary>Actuators and components</summary>${bars(Object.entries(r.sensor_power_W || {}).map(([k, v]) => [k, v]), "W")}${bars((r.thruster_power_W || []).map((v, i) => [`actuator ${i + 1}`, v]), "W")}</details>
       ${st.history?.length > 1 ? lineChart({ time_s: st.history.map((h) => h.time_s), p: st.history.map((h) => h.power_total_W) }, ["p"], ["Total power"], "W", "Live total power") : ""}`
       : `<p class="muted">No telemetry. Live data appear when a runner publishes to this dashboard.</p>`;
-    const ls = $("#live-status"); ls.dataset.state = st.status; ls.lastChild.textContent = st.status === "live" ? "Live run" : st.status === "ended" ? "Run ended" : "No live run";
-  } catch (e) { /* keep last view */ }
-  setTimeout(pollLive, 1000);
+    const ls = $("#live-status"); ls.dataset.state = st.status; ls.lastChild.textContent = st.status === "live" ? "Live run" : st.status === "ended" ? "Run ended" : st.status === "disconnected" ? "Runner silent" : "No live run";
+  } catch (e) {
+    if (gen !== liveGen || !$("#live")) return;
+    $("#live-badge").textContent = "disconnected"; $("#live-badge").className = "badge bad";
+    $("#live-err").innerHTML = errorBox({ payload: { summary: "Lost contact with the HoloEnergy server: the values below are from the last successful update.", fix: "Check that holoenergy-dashboard is still running, then reload the page.", technical: e.payload?.technical || e.message } });
+    const ls = $("#live-status"); ls.dataset.state = "disconnected"; ls.lastChild.textContent = "Server unreachable";
+  }
+  if (gen === liveGen && $("#live")) liveTimer = setTimeout(() => pollLive(gen), 1000);
 }
 
 /* Results */
@@ -476,7 +571,7 @@ views.results = async () => {
   }
   const run = S.lastRun;
   if (!run) return `<div class="page-head"><h1>Results</h1></div><div class="empty">No saved run yet. Define a robot and a mission, then run it.</div>`;
-  const picker = saved.length > 1 ? `<div class="field" style="max-width:420px"><label for="res-pick">Saved run</label><select id="res-pick">${saved.map((r) => `<option value="${esc(r.file)}" ${r.file.replace(".json", "") === run.run_id ? "selected" : ""}>${esc(r.file.replace(".json", ""))} · ${fmt(r.terminal_energy_Wh)} Wh</option>`).join("")}</select></div>` : "";
+  const picker = saved.length > 1 ? `<div class="field" style="max-width:420px"><label for="res-pick">Saved run</label><select id="res-pick">${saved.map((r) => `<option value="${esc(r.file)}" ${r.file.replace(".json", "") === run.run_id ? "selected" : ""}>${fmt(r.terminal_energy_Wh)} Wh · ${esc(r.file.replace(".json", ""))}</option>`).join("")}</select></div>` : "";
   const r = run.report, sr = run.series;
   const cat = Object.entries(r.category_energy_Wh || {}).filter(([, v]) => v > 1e-12).sort((a, b) => b[1] - a[1]).map(([k, v]) => [k.replace(/_/g, " "), v]);
   const phases = Object.entries(r.phases || {}).map(([k, v]) => [k, v.terminal_energy_Wh, `${fmt(v.duration_s)} s`]);
@@ -487,7 +582,7 @@ views.results = async () => {
   return `<div class="page-head"><h1>Results</h1><p>${esc(r.label || run.run_id)} · ${esc(r.mode || "energy-only")}</p>
     <div class="row"><button id="dl-report">Report JSON</button><button id="dl-robot">Robot YAML</button><button id="dl-mission">Mission YAML</button></div></div>
   ${picker}
-  ${kpis(r)}
+  ${kpis(run)}
   <div class="grid cols-2" style="margin-top:12px">
     <section class="block"><h2>Power</h2>${lineChart(sr, ["power_total_W", "power_propulsion_W", "power_payload_W"], ["Total", "Propulsion", "Payload"], "W", "Power over the mission")}</section>
     <section class="block"><h2>State of charge and voltage</h2>${lineChart({ time_s: sr.time_s, soc: sr.soc.map((v) => (v === null ? null : 100 * v)) }, ["soc"], ["SOC (%)"], "%", "State of charge", false)}${lineChart({ time_s: sr.time_s, v: sr.voltage_V }, ["v"], ["Voltage (V)"], "V", "Battery voltage", false)}</section>
@@ -507,15 +602,16 @@ views.results = async () => {
 function bindResults() {
   $("#res-pick")?.addEventListener("change", (e) => { S.resultFile = e.target.value; route(); });
   const r = S.lastRun; if (!r) return;
-  $("#dl-report")?.addEventListener("click", () => download(`${r.run_id}.json`, JSON.stringify(r.report, null, 1), "application/json"));
-  $("#dl-robot")?.addEventListener("click", async () => download("robot.yaml", (await api("/api/export", { kind: "robot", document: r.report.robot })).yaml));
-  $("#dl-mission")?.addEventListener("click", async () => download("mission.yaml", (await api("/api/export", { kind: "mission", document: r.report.mission })).yaml));
+  const guard = (fn) => async () => { try { await fn(); } catch (e) { pageError(e); } };
+  $("#dl-report")?.addEventListener("click", guard(() => download(`${r.run_id}.json`, JSON.stringify(r.report, null, 1), "application/json")));
+  $("#dl-robot")?.addEventListener("click", guard(async () => download("robot.yaml", (await api("/api/export", { kind: "robot", document: r.report.robot })).yaml)));
+  $("#dl-mission")?.addEventListener("click", guard(async () => download("mission.yaml", (await api("/api/export", { kind: "mission", document: r.report.mission })).yaml)));
 }
 
 /* Compare */
 views.compare = async () => {
   S.runs = (await api("/api/runs")).runs;
-  const opts = (sel) => S.runs.map((r) => `<option value="${esc(r.file)}" ${r.file === sel ? "selected" : ""}>${esc(r.file.replace(".json", ""))} · ${fmt(r.terminal_energy_Wh)} Wh</option>`).join("");
+  const opts = (sel) => S.runs.map((r) => `<option value="${esc(r.file)}" ${r.file === sel ? "selected" : ""}>${fmt(r.terminal_energy_Wh)} Wh · ${esc(r.file.replace(".json", ""))}</option>`).join("");
   if (S.runs.length < 2) return `<div class="page-head"><h1>Compare</h1></div><div class="empty">Two saved runs are needed (${S.runs.length} available). Run two configurations of the same mission.</div>`;
   const a = S.cmpA || S.runs[S.runs.length - 2].file, b = S.cmpB || S.runs[S.runs.length - 1].file;
   return `<div class="page-head"><h1>Compare</h1><p>Paired comparison on the bus side</p></div>
@@ -549,17 +645,22 @@ function bindCompare() {
 views.library = async () => {
   const cards = S.catalog.cards, f = S.libFilter;
   const uniq = (k) => [...new Set(cards.map((c) => c[k]).filter(Boolean))].sort();
-  const shown = cards.filter((c) => (!f.q || `${c.model} ${c.manufacturer} ${c.type} ${c.id}`.toLowerCase().includes(f.q.toLowerCase()))
+  const base = cards.filter((c) => (!f.q || `${c.model} ${c.manufacturer} ${c.type} ${c.id}`.toLowerCase().includes(f.q.toLowerCase()))
     && (!f.type || c.type === f.type) && (!f.maker || c.manufacturer === f.maker) && (!f.grade || c.grade === f.grade)
-    && (!f.sim || (f.sim === "mapped" ? c.simulation && c.kind === "component" : !c.simulation)) && (!f.kind || c.kind === f.kind)
-    && (!f.volt || !c.supply_V || (c.supply_V[0] <= Number(f.volt) && Number(f.volt) <= c.supply_V[1])));
+    && (!f.sim || (f.sim === "mapped" ? c.simulation && c.kind === "component" : !c.simulation)) && (!f.kind || c.kind === f.kind));
+  const volt = f.volt ? Number(f.volt) : null;
+  // A supply filter keeps only items whose recorded supply range contains the voltage.
+  const shown = volt === null ? base : base.filter((c) => c.supply_V && c.supply_V[0] <= volt && volt <= c.supply_V[1]);
+  const unrecorded = volt === null ? 0 : base.filter((c) => !c.supply_V).length;
+  const voltNote = volt !== null && Number.isNaN(volt) ? `<p class="hint" role="alert">Enter the supply as a number of volts, for example 16.</p>`
+    : unrecorded ? `<p class="hint" id="volt-note">${unrecorded} items with supply not recorded are hidden by this filter.</p>` : "";
   const sel = (id, label, key, values) => `<div class="field"><label for="${id}">${label}</label><select id="${id}" data-f="${key}"><option value="">All</option>${values.map((v) => `<option ${f[key] === v ? "selected" : ""}>${esc(v)}</option>`).join("")}</select></div>`;
   return `<div class="page-head"><h1>Hardware</h1><p>${shown.length} of ${cards.length} items · every number from the evidence registry</p></div>
   <section class="block"><div class="field"><label for="f-q">Search</label><input id="f-q" type="search" data-f="q" value="${esc(f.q || "")}" placeholder="model, maker, type"></div>
     <details ${Object.entries(f).some(([k, v]) => k !== "q" && v) || window.innerWidth >= 1024 ? "open" : ""}><summary>Filters <span class="badge info">${Object.entries(f).filter(([k, v]) => k !== "q" && v).length} active</span></summary><div class="fields three">
     ${sel("f-kind", "Kind", "kind", uniq("kind"))}${sel("f-type", "Type", "type", uniq("type"))}${sel("f-maker", "Manufacturer", "maker", uniq("manufacturer"))}${sel("f-grade", "Evidence grade", "grade", ["A", "B", "C", "D"])}
     <div class="field"><label for="f-sim">HoloOcean mapping</label><select id="f-sim" data-f="sim"><option value="">All</option><option value="mapped" ${f.sim === "mapped" ? "selected" : ""}>mapped</option><option value="none" ${f.sim === "none" ? "selected" : ""}>not mapped</option></select></div>
-    <div class="field"><label for="f-volt">Runs from supply (V)</label><input id="f-volt" inputmode="decimal" data-f="volt" value="${esc(f.volt || "")}" placeholder="e.g. 16"></div></div></details></section>
+    <div class="field"><label for="f-volt">Runs from supply (V)</label><input id="f-volt" inputmode="decimal" data-f="volt" value="${esc(f.volt || "")}" placeholder="e.g. 16">${voltNote}</div></div></details></section>
   <div class="items cards" style="margin-top:12px">${shown.map(hwCard).join("") || `<div class="empty">No hardware matches.</div>`}</div>`;
 };
 /* Generic hardware glyphs (own drawings; no manufacturer imagery, no external requests). */
@@ -585,7 +686,7 @@ function hwCard(c) {
   const src = c.sources?.[0]?.kind || (c.kind === "actuator" ? "Manufacturer dataset / literature" : "");
   return `<article class="item"><div class="item-head"><div class="hw-title">${glyph(c)}<div><h3 class="item-title">${esc(c.model)}</h3><p class="small muted">${esc(c.manufacturer || "")} · ${esc(c.type)}</p></div></div>${gradeBadge(c.grade)}</div>
     <div class="item-meta">${power ? `<span>Power <b>${esc(power)}</b>${c.upper_bound ? " <span class=\"badge warn\">max used</span>" : ""}</span>` : ""}
-      ${c.supply_V ? `<span>Supply <b>${fmt(c.supply_V[0])}–${fmt(c.supply_V[1])} V</b></span>` : c.kind === "component" ? `<span>Supply <b>not recorded</b></span>` : ""}
+      ${c.supply_V ? `<span>Supply <b>${fmt(c.supply_V[0])}–${fmt(c.supply_V[1])} V</b></span>` : c.kind !== "battery" ? `<span>Supply <b>not recorded</b></span>` : ""}
       <span>Energy model <b>${c.energy_model === "available" ? "available" : "unknown power"}</b></span>
       <span>HoloOcean <b>${esc(c.kind === "component" ? (c.simulation || "not mapped") : (c.simulation || "—"))}</b></span>
       ${src ? `<span>${esc(src)}</span>` : ""}</div>
@@ -643,19 +744,46 @@ views.evidence = async () => {
 
 /* ---------- router ---------- */
 const binders = { robot: bindRobot, mission: bindMission, run: bindRun, results: bindResults, compare: bindCompare, library: bindLibrary };
+/* Tab bar: keep the current tab visible and fade the edge that has more tabs beyond it. */
+function updateTabCue() {
+  const nav = $("nav.tabs"); if (!nav) return;
+  nav.classList.toggle("more-right", nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 2);
+  nav.classList.toggle("more-left", nav.scrollLeft > 2);
+}
+function showCurrentTab() {
+  const nav = $("nav.tabs"), a = nav?.querySelector("a[aria-current='page']");
+  if (a) {
+    const left = a.offsetLeft - 24, right = a.offsetLeft + a.offsetWidth + 24;
+    if (left < nav.scrollLeft) nav.scrollLeft = Math.max(0, left);
+    else if (right > nav.scrollLeft + nav.clientWidth) nav.scrollLeft = right - nav.clientWidth;
+  }
+  updateTabCue();
+}
 async function route() {
+  const seq = (route.seq = (route.seq || 0) + 1);
+  const fresh = () => seq === route.seq; // a later navigation supersedes this render
+  stopLive();
   const name = (location.hash.replace(/^#\/?/, "") || "overview").split("?")[0];
   const view = views[name] ? name : "overview";
   document.querySelectorAll("nav.tabs a").forEach((a) => a.setAttribute("aria-current", a.getAttribute("href") === `#/${view}` ? "page" : "false"));
+  showCurrentTab();
   const y = window.scrollY;
-  if (["overview", "robot", "mission"].includes(view)) { await refreshSummary(); }
-  if (view === "overview" || view === "mission") await refreshPreflight();
+  if (["overview", "robot", "mission", "run"].includes(view)) { await refreshSummary(); if (!fresh()) return; }
+  if (view === "overview" || view === "mission") { await refreshPreflight(); if (!fresh()) return; }
   const main = $("#main");
-  try { main.innerHTML = await views[view](); } catch (e) { main.innerHTML = errorBox(e); }
+  let html;
+  try { html = await views[view](); } catch (e) { html = errorBox(e); }
+  if (!fresh()) return;
+  const same = route.last === view;
+  const focus = same ? captureFocus() : null;
+  const opened = same ? [...main.querySelectorAll("details")].map((d) => d.open) : null;
+  main.innerHTML = html;
+  // Same page re-rendered after an edit: expanded sections stay expanded.
+  if (opened) { const now = main.querySelectorAll("details"); if (now.length === opened.length) now.forEach((d, i) => { if (opened[i]) d.open = true; }); }
   document.title = `${view[0].toUpperCase()}${view.slice(1)} · HoloEnergy`;
   binders[view]?.();
   // Move focus to the new content on navigation, but not on the first load (keeps the skip link first).
-  if (route.last === undefined) { /* initial load */ } else if (route.last !== view) { main.focus({ preventScroll: true }); window.scrollTo(0, 0); } else window.scrollTo(0, y);
+  if (route.last === undefined) { /* initial load */ } else if (!same) { main.focus({ preventScroll: true }); window.scrollTo(0, 0); } else { window.scrollTo(0, y); restoreFocus(focus); }
   route.last = view;
 }
 
@@ -665,6 +793,8 @@ async function init() {
   S.robot = load("he.robot") || clone(S.templates.robots[S.templateKey].robot);
   S.mission = load("he.mission") || clone(S.templates.mission);
   window.addEventListener("hashchange", route);
+  $("nav.tabs")?.addEventListener("scroll", updateTabCue, { passive: true });
+  window.addEventListener("resize", updateTabCue);
   await route();
 }
 init().catch((e) => { $("#main").innerHTML = errorBox(e); });

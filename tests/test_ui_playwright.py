@@ -255,3 +255,189 @@ def test_large_robot_with_long_names_does_not_break_the_layout(browser, server):
     assert page.locator("[data-del-comp]").count() == 23 or route != "robot"
     assert errors == []
     page.close()
+
+
+# ---------- regression tests for the reviewer findings ----------
+
+
+def test_bluerov2_template_with_default_mission_gets_eight_thrust_fields(browser, server):
+    blue = copy.deepcopy(TEMPLATES["bluerov2-heavy"]["robot"])
+    page, errors = _page(browser, server, robot=blue, mission=copy.deepcopy(DEFAULT_MISSION))
+    _go(page, "mission")
+    assert page.locator("[data-ph='1'][data-prop='thrust_N']").count() == 8
+    stored = page.evaluate("JSON.parse(localStorage.getItem('he.mission'))")
+    assert all(len(p["propulsion"]["thrust_N"]) == 8 for p in stored["phases"] if "propulsion" in p)
+    page.locator("#ph-p-1-7").evaluate("e => { e.closest('details').open = true; }")
+    page.fill("#ph-p-1-7", "4")
+    page.press("#ph-p-1-7", "Tab")
+    page.wait_for_function(
+        "JSON.parse(localStorage.getItem('he.mission')).phases[1].propulsion.thrust_N[7] === 4"
+    )
+    _go(page, "run")
+    page.wait_for_selector("text=runnable")
+    assert page.locator("#run-btn").is_enabled()
+    assert errors == []
+    page.close()
+
+
+def test_slow_page_render_does_not_overwrite_a_later_navigation(browser, server):
+    import time as _time
+
+    page, errors = _page(browser, server)
+
+    def slow(route):
+        _time.sleep(1.0)
+        route.continue_()
+
+    page.route("**/api/preflight", slow)
+    page.evaluate("location.hash = '#/run'; setTimeout(() => { location.hash = '#/robot'; }, 50)")
+    page.wait_for_timeout(2500)
+    assert page.inner_text("h1") == "Robot"
+    assert page.title().startswith("Robot")
+    page.unroute("**/api/preflight")
+    assert errors == []
+    page.close()
+
+
+def test_focus_stays_on_the_next_field_after_an_edit(browser, server):
+    page, _ = _page(browser, server)
+    _go(page, "mission")
+    page.fill("#ph-dur-0", "35")
+    page.press("#ph-dur-0", "Tab")
+    page.wait_for_function("document.querySelector('#ph-dur-0').value === '35'")
+    page.wait_for_timeout(500)
+    assert page.evaluate("document.activeElement.id") == "ph-act-0"
+    # A field without an id (actuator xyz inputs) is found again by its data attributes.
+    _go(page, "robot")
+    page.locator("[data-act='0'][data-k='id']").evaluate(
+        "e => { e.closest('details').open = true; }"
+    )
+    page.fill("[data-act='0'][data-k='position_m'][data-j='0']", "0.3")
+    page.press("[data-act='0'][data-k='position_m'][data-j='0']", "Tab")
+    page.wait_for_timeout(800)
+    assert page.evaluate("document.activeElement.dataset.j") == "1"
+    page.close()
+
+
+def test_mode_switches_keep_a_single_live_poller(browser, server):
+    page, _ = _page(browser, server)
+    _go(page, "run")
+    for mode in ("holoocean", "energy-only", "holoocean", "energy-only"):
+        page.check(f"input[name=mode][value='{mode}']")
+        page.wait_for_timeout(300)
+    hits = []
+    page.on("request", lambda r: hits.append(r.url) if r.url.endswith("/api/state") else None)
+    page.wait_for_timeout(3200)
+    assert 2 <= len(hits) <= 5, len(hits)
+    _go(page, "robot")
+    page.wait_for_timeout(300)
+    hits.clear()
+    page.wait_for_timeout(2500)
+    assert hits == []
+    page.close()
+
+
+def test_failed_live_poll_shows_disconnected(browser, server):
+    page, _ = _page(browser, server)
+    page.route("**/api/state", lambda route: route.fulfill(status=500, body="boom"))
+    _go(page, "run")
+    page.wait_for_function("document.querySelector('#live-badge').textContent === 'disconnected'")
+    assert "Lost contact" in page.inner_text("#live-err")
+    page.close()
+
+
+def test_mission_total_comes_from_the_api_and_is_blank_when_invalid(browser, server):
+    page, _ = _page(browser, server)
+    _go(page, "mission")
+    assert "570 s" in page.inner_text(".page-head")
+    page.fill("#ph-dur-0", "abc")
+    page.press("#ph-dur-0", "Tab")
+    page.wait_for_function("document.querySelector('.page-head p').textContent.includes('— s')")
+    page.close()
+
+
+def test_supply_filter_hides_items_without_a_recorded_supply(browser, server):
+    page, _ = _page(browser, server)
+    _go(page, "library")
+    page.fill("#f-volt", "24")
+    page.press("#f-volt", "Tab")
+    page.wait_for_selector("#volt-note")
+    cards = page.locator("article.item")
+    assert cards.count() > 0
+    assert "not recorded" not in page.inner_text(".items.cards")
+    assert "supply not recorded are hidden" in page.inner_text("#volt-note")
+    page.close()
+
+
+def test_import_control_shows_a_focus_ring(browser, server):
+    page, _ = _page(browser, server)
+    _go(page, "robot")
+    page.focus("#import-file")
+    style = page.evaluate(
+        "getComputedStyle(document.querySelector('label[for=import-file]')).outlineStyle"
+    )
+    assert style == "solid"
+    page.close()
+
+
+def test_errors_replace_each_other_and_export_failures_are_shown(browser, server):
+    page, _ = _page(browser, server)
+    _go(page, "robot")
+    for _ in range(2):
+        page.set_input_files(
+            "#import-file",
+            files=[{"name": "bad.yaml", "mimeType": "text/yaml", "buffer": b"a: [1, 2"}],
+        )
+        page.wait_for_selector("#page-error .issue.error")
+        page.wait_for_timeout(200)
+    assert page.locator("#main .issue.error").count() == 1
+    page.route(
+        "**/api/export",
+        lambda route: route.fulfill(
+            status=422,
+            content_type="application/json",
+            body=json.dumps({"error": {"summary": "Export refused for test.", "fix": None}}),
+        ),
+    )
+    page.click("#export-robot")
+    page.wait_for_selector("text=Export refused for test.")
+    assert page.locator("#main .issue.error").count() == 1
+    page.close()
+
+
+def test_narrow_screen_keeps_values_and_current_tab_visible(browser, tmp_path):
+    for name, wh in (("000-a.json", 12.345), ("000-b.json", 11.5)):
+        report = {"run_id": name[:-5], "terminal_energy_Wh": wh, "evidence": {}}
+        (tmp_path / name).write_text(json.dumps(report), encoding="utf-8")
+    with DashboardServer(0, 0, runs_dir=tmp_path) as srv:
+        page, _ = _page(browser, srv, width=320)
+        assert page.evaluate("document.querySelector('nav.tabs').classList.contains('more-right')")
+        _go(page, "compare")
+        options = page.locator("#cmp-a option").all_inner_texts()
+        assert options[0].startswith("12.3 Wh")
+        nav = page.locator("nav.tabs").bounding_box()
+        tab = page.locator("nav.tabs a[href='#/compare']").bounding_box()
+        assert nav["x"] <= tab["x"] and tab["x"] + tab["width"] <= nav["x"] + nav["width"] + 1
+        _go(page, "robot")
+        selected = page.evaluate("document.querySelector('#tpl').selectedOptions[0].textContent")
+        assert page.inner_text("#tpl-full") == selected
+        assert page.evaluate(OVERFLOW_JS) <= 0
+        page.close()
+
+
+def test_custom_datasheet_needs_doi_or_url_in_the_form(browser, server):
+    page, _ = _page(browser, server)
+    _go(page, "robot")
+    page.click("#add-custom")
+    page.fill("#c-name", "pinger")
+    page.fill("#c-power", "2.5")
+    page.select_option("#c-src", "datasheet")
+    page.fill("#c-cite", "Pinger datasheet rev B")
+    assert page.locator("#c-ref").is_visible()
+    page.click("#c-ok")
+    page.wait_for_selector("#c-err .issue.error")
+    assert "DOI or URL" in page.inner_text("#c-err")
+    page.fill("#c-ref", "https://example.org/pinger.pdf")
+    page.click("#c-ok")
+    page.wait_for_selector("text=Added pinger (grade A)")
+    page.close()

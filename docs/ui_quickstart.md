@@ -21,7 +21,10 @@ or enter your own (chemistry is metadata only; supply an OCV curve and a source 
 ## 2. Add real hardware
 
 **Hardware** lists 44 packaged items (components, modems, actuators, batteries). Every card shows
-power, supply range, evidence grade and whether HoloOcean has a matching sensor. *Energy model:
+power, evidence grade and whether HoloOcean has a matching sensor, and the supply range where the
+source records one (otherwise *Supply: not recorded*). The *Runs from supply (V)* filter keeps only
+items whose recorded range contains that voltage; items without a recorded supply are hidden and
+counted below the filter. *Energy model:
 available* and *HoloOcean: not mapped* is a valid combination: the consumption is modelled even
 when the measurement is not simulated. **Evidence** opens the records behind each number.
 
@@ -29,7 +32,9 @@ when the measurement is not simulated. **Evidence** opens the records behind eac
 
 Your own device: **Robot → Custom hardware**. State a power per state and where it comes from. The
 grade follows the source type (datasheet or own measurement A, paper or dataset B, assumption D);
-an unknown source leaves the component unconfigured and excluded from the bus.
+a datasheet, paper or dataset needs a citation and a DOI or URL. Powers must be finite, not
+negative and at most 1 MW; an unknown source leaves the component unconfigured and excluded from
+the bus.
 
 Put a component behind a converter by creating a rail (**Robot → Rails**) and choosing it for the
 component. A rail without an efficiency is charged at 1.0 and reported as a lower bound.
@@ -46,7 +51,9 @@ quantity is applied by HoloEnergy, applied by HoloOcean, or descriptive only.
 
 **Run** shows a pre-flight check before anything starts: what needs attention (for example a
 device outside its supply range) and what affects interpretation (placeholder battery curve, upper
-bounds, unverified converters). Exploratory runs are always allowed.
+bounds, unverified converters). Exploratory runs are always allowed. An energy-only run executes
+on the server in the background; the page shows the elapsed time and the share of mission time
+simulated so far, and opens **Results** when it finishes.
 
 | Mode | Establishes | Does not establish |
 | --- | --- | --- |

@@ -248,3 +248,15 @@ dialog::backdrop { background: rgba(20, 22, 24, 0.45); }
 .glyph { flex: 0 0 auto; color: var(--primary); margin-top: 2px; }
 
 .dialog-body a { display: inline-block; padding: 4px 2px; }
+
+/* Import: the file input sits inside its label, so the label shows the keyboard focus ring. */
+.button:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* Tab bar scroll cue: the edge with more tabs beyond it fades out. */
+nav.tabs.more-right { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
+nav.tabs.more-left { -webkit-mask-image: linear-gradient(to right, transparent, #000 40px); mask-image: linear-gradient(to right, transparent, #000 40px); }
+nav.tabs.more-left.more-right { -webkit-mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
+
+/* Full text of a select's choice, which a narrow select truncates. */
+.select-full { overflow-wrap: anywhere; }
+progress { width: 100%; height: 10px; margin-top: 6px; accent-color: var(--primary); }
