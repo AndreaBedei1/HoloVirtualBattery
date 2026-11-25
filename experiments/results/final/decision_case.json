@@ -15,7 +15,7 @@
   },
   "provenance": {
     "git": {
-      "commit": "c27880e4a0678a5556d7585bf335bc9ca27c516c",
+      "commit": "0c134b45a50373532c1b8c9ef3786825f3ab6c7b",
       "dirty": false
     },
     "inputs": {
@@ -393,6 +393,7 @@
           ]
         ],
         "assumptions": [
+          "same battery voltage model in both runs (OCV grade D): voltage-dependent actuator differences are conditional on it",
           "rails without converter evidence in both runs (hotel, payload): the same converter, with a load-independent efficiency, is assumed in both"
         ],
         "verdict": "RANKING_NOT_SUPPORTED",
@@ -443,10 +444,11 @@
           ]
         ],
         "assumptions": [
+          "same battery voltage model in both runs (OCV grade D): voltage-dependent actuator differences are conditional on it",
           "rails without converter evidence in both runs (hotel, payload): the same converter, with a load-independent efficiency, is assumed in both"
         ],
         "verdict": "B_LOWER_SUPPORTED",
-        "verdict_min_grade_A": "B_LOWER_SUPPORTED"
+        "verdict_min_grade_A": "RANKING_NOT_SUPPORTED"
       },
       {
         "a": "Oculus M750d (multibeam)",
@@ -485,6 +487,7 @@
           ]
         ],
         "assumptions": [
+          "same battery voltage model in both runs (OCV grade D): voltage-dependent actuator differences are conditional on it",
           "rails without converter evidence in both runs (hotel, payload): the same converter, with a load-independent efficiency, is assumed in both"
         ],
         "verdict": "B_LOWER_SUPPORTED",
