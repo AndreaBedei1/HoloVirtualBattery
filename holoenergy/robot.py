@@ -34,6 +34,7 @@ SOURCE_KINDS = {
     "dataset": "dataset",
     "measurement": "user",
     "assumption": "user",
+    "user_supplied": "user",
     "simulator": "simulator_source",
     "standard": "standard",
 }
@@ -544,12 +545,16 @@ class RobotEnergyProfile:
 # A manufacturer datasheet or the user's own measurement of the same device is first-hand
 # evidence (A); a peer-reviewed paper or an experimental dataset about it is B; an engineering
 # assumption is D; an unknown source gives no value (the component is unconfigured).
+# "user_supplied" (the application's default for the user's own hardware) is a value the user
+# states without documenting it: grade D, relation "user", no citation required - it is never
+# reported as measured. Documented sources keep the stricter rules below.
 USER_SOURCE_GRADES = {
     "datasheet": "A",
     "measurement": "A",
     "paper": "B",
     "dataset": "B",
     "assumption": "D",
+    "user_supplied": "D",
     "unknown": None,
 }
 
@@ -577,7 +582,9 @@ def user_component(
     "records", "grade"}`` ready for the configuration's ``components`` and
     ``evidence.sources/records``.
 
-    Rules (round-3 review B-7): the grade is the source-type grade capped by ``relation``; a
+    ``source_type="user_supplied"`` records the user's own undocumented values: grade D, relation
+    ``user``, no citation needed (the application default). Rules for documented sources (round-3
+    review B-7): the grade is the source-type grade capped by ``relation``; a
     datasheet, paper or dataset needs a DOI or URL; a measurement without a stated range is a
     nominal value whose uncertainty stays open (it is never a zero-width interval); powers must
     be finite and non-negative, state names non-empty.
@@ -588,6 +595,8 @@ def user_component(
 
     if source_type not in USER_SOURCE_GRADES:
         raise ConfigurationError(f"source_type must be one of {sorted(USER_SOURCE_GRADES)}")
+    if source_type == "user_supplied":
+        relation = "user"
     if not isinstance(name, str) or not name.strip() or not name.replace("_", "").isalnum():
         raise ConfigurationError("component name: letters, digits and underscores only")
     if relation not in RELATION_MAX_GRADE:

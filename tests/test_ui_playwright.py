@@ -1,13 +1,16 @@
 """Browser tests of the web application (Playwright, headless Chromium).
 
-They drive the real server and the real Python API. They are skipped when Playwright or its
-browser is not installed (``pip install playwright && python -m playwright install chromium``).
-The GUI-API consistency test checks that a run launched from the browser saves exactly the
-report the Python API produces for the same robot and mission documents.
+They drive the real server and the real Python API with the Content-Security-Policy enforced
+(no bypass): any CSP violation or script error fails a test. The GUI-API consistency test
+checks that an offline run launched from the browser saves exactly the report the Python API
+produces for the same robot and mission. HoloOcean is never started: the simulation seam is
+given an in-process fake launcher. Skipped only when Playwright or Chromium is missing
+(``pip install playwright && python -m playwright install chromium``).
 """
 
-import copy
 import json
+import socket
+import time
 import urllib.request
 
 import pytest
@@ -15,17 +18,51 @@ import pytest
 playwright = pytest.importorskip("playwright.sync_api")
 
 from holoenergy.config import load_config  # noqa: E402
-from holoenergy.dashboard.api import DEFAULT_MISSION, TEMPLATES  # noqa: E402
+from holoenergy.dashboard.api import missions  # noqa: E402
 from holoenergy.dashboard.server import DashboardServer  # noqa: E402
-from holoenergy.mission import Mission, run_scenario  # noqa: E402
+from holoenergy.mission import run_scenario  # noqa: E402
 
-ROUTES = ("overview", "robot", "mission", "run", "results", "compare", "library", "evidence")
+STAGES = ("robot", "equipment", "mission", "simulation", "results")
 OVERFLOW_JS = "document.documentElement.scrollWidth - document.documentElement.clientWidth"
+GAMEPAD_JS = """
+window.__pad = {axes: [0, 0, 0, 0], buttons: [], connected: true, id: 'Synthetic pad (STANDARD GAMEPAD)', mapping: 'standard', index: 0};
+navigator.getGamepads = () => [window.__pad];
+"""
+
+
+class FakeHandle:
+    def __init__(self):
+        self.run_id, self.sent, self.state = "fake-run", [], "running"
+
+    def status(self):
+        return {"state": self.state, "phase": "manual", "sim_time_s": 2.0}
+
+    def send(self, command):
+        self.sent.append(command)
+
+    def stop(self, timeout=60):
+        self.state = "stopped"
+
+
+class FakeLauncher:
+    handles = []
+
+    def __init__(self, settings):
+        pass
+
+    def validate(self, job):
+        return {}
+
+    def start(self, job):
+        FakeLauncher.handles.append(FakeHandle())
+        return FakeLauncher.handles[-1]
 
 
 @pytest.fixture(scope="module")
 def server(tmp_path_factory):
-    with DashboardServer(0, 0, runs_dir=tmp_path_factory.mktemp("runs")) as srv:
+    with DashboardServer(
+        0, 0, workspace=tmp_path_factory.mktemp("ws"), native_launcher=FakeLauncher
+    ) as srv:
         yield srv
 
 
@@ -40,404 +77,436 @@ def browser():
         b.close()
 
 
-def _page(browser, server, width=1280, robot=None, mission=None):
-    page = browser.new_page(viewport={"width": width, "height": 900}, bypass_csp=True)
+def api(server, path, body=None):
+    data = None if body is None else json.dumps(body).encode()
+    req = urllib.request.Request(
+        server.url + path.lstrip("/"), data=data, headers={"Content-Type": "application/json"}
+    )
+    with urllib.request.urlopen(req, timeout=120) as r:
+        return json.load(r)
+
+
+def project(server, robot="bluerov2-heavy", name="UI test"):
+    return api(server, "/api/projects", {"name": name, "robot": robot})["project"]["id"]
+
+
+def apply(server, pid, op, **args):
+    return api(server, f"/api/projects/{pid}/op", {"op": op, "args": args})
+
+
+def open_page(browser, server, pid, stage, width=1280, init=None):
+    page = browser.new_page(viewport={"width": width, "height": 900})
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.goto(server.url)
-    page.evaluate("localStorage.clear()")
-    if robot is not None:
-        page.evaluate("r => localStorage.setItem('he.robot', JSON.stringify(r))", robot)
-    if mission is not None:
-        page.evaluate("m => localStorage.setItem('he.mission', JSON.stringify(m))", mission)
-    page.goto(server.url + "#/overview")
-    page.wait_for_selector("h1:has-text('Overview')")
+    page.on(
+        "console",
+        lambda m: (
+            errors.append(m.text)
+            if m.type == "error" and "Content Security Policy" in m.text
+            else None
+        ),
+    )
+    if init:
+        page.add_init_script(init)
+    page.goto(f"{server.url}#/p/{pid}/{stage}")
+    try:
+        page.wait_for_selector("#page-h")
+    except Exception:
+        raise AssertionError(page.inner_text("main") + " | " + "; ".join(errors)) from None
+    until(page, "document.title.includes('HoloEnergy')")
     return page, errors
 
 
-def _go(page, route):
-    page.click(f"nav.tabs a[href='#/{route}']")
-    page.wait_for_function(f"document.title.startsWith('{route[0].upper() + route[1:]}')")
+def until(page, expression, timeout=None):
+    """Poll a JavaScript expression (page.wait_for_function would need 'unsafe-eval', which
+    the enforced CSP forbids)."""
+    deadline = time.monotonic() + (timeout or 15_000) / 1000
+    while not page.evaluate(expression):
+        if time.monotonic() > deadline:
+            raise AssertionError(f"timed out waiting for {expression}")
+        page.wait_for_timeout(50)
 
 
-def test_every_section_renders_without_script_errors(browser, server):
-    page, errors = _page(browser, server)
-    for route in ROUTES:
-        _go(page, route)
+def wait_saved(page):
+    until(page, "document.querySelector('#save-state').textContent === 'Saved'")
+    page.wait_for_timeout(150)
+
+
+# ---------------------------------------------------------------- shell, routing
+
+
+def test_every_stage_renders_without_errors_and_with_csp(browser, server):
+    pid = project(server)
+    page, errors = open_page(browser, server, pid, "robot")
+    for stage in STAGES:
+        page.click(f"#rail a[href='#/p/{pid}/{stage}']")
+        until(page, f"document.title.toLowerCase().startsWith('{stage}')")
+        assert page.locator(f"#rail a[href='#/p/{pid}/{stage}'][aria-current='step']").count() == 1
         assert page.locator("h1").first.is_visible()
-        assert page.locator(f"nav.tabs a[href='#/{route}'][aria-current='page']").count() == 1
+    page.go_back()
+    until(page, "document.title.toLowerCase().startsWith('simulation')")
+    page.go_forward()
+    until(page, "document.title.toLowerCase().startsWith('results')")
     assert errors == []
     page.close()
 
 
-def test_robot_builder_adds_library_and_custom_hardware_with_provenance(browser, server):
-    page, errors = _page(browser, server)
-    _go(page, "robot")
-    before = page.locator("[data-del-comp]").count()
-    page.select_option("#add-comp", "blueprint-oculus-m750d")
-    page.wait_for_function(f"document.querySelectorAll('[data-del-comp]').length === {before + 1}")
-    assert page.get_by_text("Blueprint Subsea Oculus M750d", exact=True).is_visible()
-    page.click("#add-custom")
-    page.fill("#c-name", "lab_winch")
-    page.select_option("#c-cat", "auxiliaries")
-    page.fill("#c-power", "12.5")
-    page.select_option("#c-src", "measurement")
-    page.fill("#c-cite", "Bench notebook 7, p. 3")
-    page.click("#c-ok")
-    page.wait_for_selector("text=Added lab_winch (grade A)")
-    robot = page.evaluate("JSON.parse(localStorage.getItem('he.robot'))")
-    names = [c["name"] for c in robot["components"]]
-    assert "lab_winch" in names and "imaging_sonar_oculus" in names
-    assert robot["evidence"]["records"][-1]["grade"] == "A"
-    assert robot["evidence"]["sources"][-1]["type"] == "user"
-    load_config(data=robot)  # the browser document is a valid configuration
+def test_project_name_is_rendered_as_text_not_html(browser, server):
+    pid = project(server, name="<img src=x onerror=window.__xss=1>")
+    page, errors = open_page(browser, server, pid, "robot")
+    assert page.inner_text("#project-name") == "<img src=x onerror=window.__xss=1>"
+    assert page.evaluate("window.__xss") is None
     assert errors == []
     page.close()
 
 
-def test_custom_hardware_without_citation_is_refused_in_plain_language(browser, server):
-    page, _ = _page(browser, server)
-    _go(page, "robot")
-    page.click("#add-custom")
-    page.fill("#c-name", "mystery")
-    page.fill("#c-power", "3")
-    page.select_option("#c-src", "datasheet")
-    page.click("#c-ok")
-    page.wait_for_selector("#c-err .issue.error")
-    assert "needs a citation" in page.inner_text("#c-err")
+def test_rail_shows_status_and_next_action(browser, server):
+    pid = project(server)
+    page, _ = open_page(browser, server, pid, "robot")
+    assert "No HoloOcean scenario yet" in page.inner_text("#rail")
+    page.click(".next-action a")
+    until(page, "document.title.startsWith('Mission')")
     page.close()
 
 
-def test_mission_builder_edits_phases(browser, server):
-    page, _ = _page(browser, server)
-    _go(page, "mission")
-    n = page.locator("[data-del-ph]").count()
-    page.click("#add-phase")
-    page.wait_for_function(f"document.querySelectorAll('[data-del-ph]').length === {n + 1}")
-    page.fill(f"#ph-dur-{n}", "45")
-    page.press(f"#ph-dur-{n}", "Tab")
-    page.wait_for_timeout(300)
-    mission = page.evaluate("JSON.parse(localStorage.getItem('he.mission'))")
-    assert mission["phases"][-1]["duration_s"] == 45
-    Mission.from_mapping(mission)
-    page.close()
+# ---------------------------------------------------------------- robot
 
 
-def test_mission_phases_move_up_and_down(browser, server):
-    page, errors = _page(browser, server)
-    _go(page, "mission")
-
-    def names():
-        mission = page.evaluate("JSON.parse(localStorage.getItem('he.mission'))")
-        return [p["name"] for p in mission["phases"]]
-
-    page.click("#add-phase")
-    page.wait_for_timeout(200)
-    before = names()
-    assert len(before) >= 2
-    assert page.locator("[data-down]").last.is_disabled()
-    page.click("[data-down='0']")
-    page.wait_for_timeout(200)
-    assert names() == [before[1], before[0], *before[2:]]
-    page.click("[data-up='1']")
-    page.wait_for_timeout(200)
-    assert names() == before
+def test_predefined_robot_is_read_only_and_customize_creates_a_derived_copy(browser, server):
+    pid = project(server)
+    page, errors = open_page(browser, server, pid, "robot")
+    assert page.locator(".robot-card").count() >= 3
+    assert page.locator("#robot-config table tbody tr").count() == 8
+    page.click("[data-action=customize]")
+    page.wait_for_selector("text=derived from BlueROV2 Heavy")
+    assert page.locator(".act-row").count() == 8
+    page.fill("#act-yaw-4", "90")
+    page.press("#act-yaw-4", "Tab")
+    until(page, "document.querySelector('#act-dir-4').textContent === '(0, 1, 0)'")
+    assert page.locator("#schematic svg .act").count() == 16  # top + side views
     assert errors == []
     page.close()
 
 
-def test_gui_run_matches_the_python_api_and_compare_reports_a_verdict(browser, server, tmp_path):
-    robot = copy.deepcopy(TEMPLATES["four-thruster-rov"]["robot"])
-    mission = copy.deepcopy(DEFAULT_MISSION)
-    page, errors = _page(browser, server, robot=robot, mission=mission)
-    _go(page, "run")
-    page.fill("#run-label", "gui-a")
-    page.click("#run-btn")
-    page.wait_for_selector("h2:has-text('By category')", timeout=120_000)
-    assert page.get_by_text("Terminal energy").first.is_visible()
-    with urllib.request.urlopen(server.url + "api/runs", timeout=10) as r:
-        runs = json.load(r)["runs"]
-    saved = runs[-1]
-    expected = run_scenario(load_config(data=robot), Mission.from_mapping(mission), tmp_path / "py")
-    assert saved["terminal_energy_Wh"] == pytest.approx(expected.terminal_energy_Wh, rel=1e-12)
-    assert saved["category_energy_Wh"] == pytest.approx(expected.category_energy_Wh, rel=1e-12)
-    # A second configuration (no DVL), then the comparison view.
-    without = copy.deepcopy(robot)
-    without["components"] = [c for c in robot["components"] if c["name"] != "dvl"]
-    page.evaluate("r => localStorage.setItem('he.robot', JSON.stringify(r))", without)
-    page.goto(server.url + "#/run")
-    page.reload()  # a hash change alone keeps the in-memory robot
-    page.wait_for_selector("#run-btn")
-    page.fill("#run-label", "gui-b")
-    page.click("#run-btn")
-    page.wait_for_selector("h2:has-text('By category')", timeout=120_000)
-    _go(page, "compare")
-    page.click("#cmp-go")
-    page.wait_for_selector("#cmp-out .kpis")
-    text = page.inner_text("#cmp-out")
-    assert "evidence-aware" in text and "strict" in text
-    with urllib.request.urlopen(server.url + "api/runs", timeout=10) as r:
-        runs = json.load(r)["runs"]
-    a, b = runs[-2], runs[-1]
-    # The DVL is the only difference: the sensor energy difference matches the terminal one
-    # within the small voltage coupling of actuator power.
-    assert a["terminal_energy_Wh"] - b["terminal_energy_Wh"] == pytest.approx(
-        a["category_energy_Wh"]["sensors"] - b["category_energy_Wh"]["sensors"], rel=0.05
+@pytest.mark.parametrize("count", [5, 12])
+def test_actuator_editor_handles_5_and_12_actuators(browser, server, count):
+    pid = project(server, robot="custom")
+    page, errors = open_page(browser, server, pid, "robot", width=1440)
+    page.select_option("#add-preset", "up")
+    for n in range(5, count + 1):
+        page.click("[data-action=add-act]")
+        until(page, f"document.querySelectorAll('.act-row').length === {n}")
+    wait_saved(page)
+    labels = page.evaluate(
+        "[...document.querySelectorAll('#schematic .act-num')].map((t) => t.dataset.nums)"
     )
-    assert "Ranking not supported" in text
+    numbers = sorted({int(x) for label in labels for x in label.split(",")})
+    assert numbers == list(range(1, count + 1))
+    document = api(server, f"/api/projects/{pid}")["project"]["robot"]["document"]
+    load_config(data=document)
+    assert page.evaluate(OVERFLOW_JS) <= 0 and errors == []
+    page.close()
+
+
+def test_selecting_another_robot_asks_first(browser, server):
+    pid = project(server)
+    page, _ = open_page(browser, server, pid, "robot")
+    page.click("[data-action=select][data-key=bluerov2-standard]")
+    page.click("dialog[open] button[type=submit]")
+    page.wait_for_selector("[data-key=bluerov2-standard][aria-pressed=true]")
+    assert "wrench-equivalent" in page.inner_text("#dynamics")
+    page.close()
+
+
+# ---------------------------------------------------------------- equipment
+
+
+def test_catalogue_search_add_source_and_instances(browser, server):
+    pid = project(server)
+    page, errors = open_page(browser, server, pid, "equipment")
+    page.fill("#cat-q", "Lumen")
+    until(page, "document.querySelectorAll('.cat-item').length === 1")
+    page.click(".cat-item [data-action=add]")
+    page.wait_for_selector("#equipment-light")
+    page.click("[data-cat=dvl]")
+    page.fill("#cat-q", "")
+    page.dispatch_event("#cat-q", "input")
+    assert all("DVL" in t for t in page.locator(".cat-meta").all_inner_texts())
+    page.locator(".cat-item [data-action=source]").first.click()
+    page.wait_for_selector("#drawer[open] .record")
+    page.keyboard.press("Escape")
+    options = page.locator("#st-light option").all_inner_texts()
+    assert options == ["ACTIVE", "OFF"]  # only the profile's states
     assert errors == []
     page.close()
 
 
-def test_preflight_shows_evidence_warnings_before_a_run(browser, server):
-    page, _ = _page(browser, server)
-    _go(page, "run")
-    page.click("text=Affects interpretation")
-    body = page.inner_text("main")
-    assert "5V rail converter efficiency is unknown" in body
-    assert "proxy (grade C)" in body
+def test_custom_hardware_without_citation_and_compatible_rail(browser, server):
+    pid = project(server)
+    page, errors = open_page(browser, server, pid, "equipment")
+    page.click("[data-action=custom]")
+    page.fill("#cu-name", "lab_sensor")
+    page.fill("#cu-vlo", "5")
+    page.fill("#cs-p-0", "2.5")
+    page.click("#custom-form button[type=submit]")
+    page.wait_for_selector("#equipment-lab_sensor")
+    row = page.inner_text("#equipment-lab_sensor")
+    assert "User supplied" in row and "Needs 5 V" in row
+    assert page.locator("#equipment-lab_sensor .grade-D").count() == 1
+    page.click("#equipment-lab_sensor [data-action=create-rail]")
+    page.click("dialog[open] button[type=submit]")
+    page.wait_for_selector("#equipment-lab_sensor .compat.ok")
+    assert "rail_5V" in page.inner_text("#rails")
+    assert errors == []
     page.close()
+
+
+def test_documented_datasheet_needs_a_link_in_the_dialog(browser, server):
+    pid = project(server)
+    page, _ = open_page(browser, server, pid, "equipment")
+    page.click("[data-action=custom]")
+    page.fill("#cu-name", "pinger")
+    page.fill("#cs-p-0", "2")
+    page.check("input[name=prov][value=documented]")
+    page.fill("#cu-cite", "Pinger datasheet rev B")
+    page.click("#custom-form button[type=submit]")
+    page.wait_for_selector("dialog[open] .issue.error")
+    assert "DOI or URL" in page.inner_text("dialog[open] [data-dialog-error]")
+    page.close()
+
+
+# ---------------------------------------------------------------- mission
+
+
+def test_mission_scenario_phases_and_equipment_states(browser, server):
+    pid = project(server)
+    page, errors = open_page(browser, server, pid, "mission")
+    page.fill("#sc-world", "SimpleUnderwater") if page.locator(
+        "input#sc-world"
+    ).count() else page.select_option("#sc-world", index=0)
+    page.click("#scenario-create button[type=submit]")
+    page.wait_for_selector("text=Export scenario JSON")
+    n = page.locator(".phase").count()
+    page.click("[data-action=add-phase]")
+    until(page, f"document.querySelectorAll('.phase').length === {n + 1}")
+    page.select_option(f"#ph-obj-{n}", "waypoint")
+    page.wait_for_selector(f"#ph-{n}-x_m")
+    page.locator(f"#phase-{n} details.phase-eq").evaluate("e => e.open = true")
+    page.select_option(f"#ph-eq-{n}-light_1", "ACTIVE")
+    wait_saved(page)
+    mission = api(server, f"/api/projects/{pid}")["project"]["mission"]
+    assert mission["phases"][-1]["objective"]["type"] == "waypoint"
+    assert mission["phases"][-1]["equipment"] == {"light_1": "ACTIVE"}
+    labels = page.inner_text("#environment")
+    assert "applied by HoloOcean" in labels and "recorded only" in labels
+    assert errors == []
+    page.close()
+
+
+# ---------------------------------------------------------------- simulation
+
+
+def _with_scenario(server, robot="bluerov2-heavy"):
+    pid = project(server, robot=robot)
+    fields = {"world": "SimpleUnderwater", "agent_type": "BlueROV2", "location": [0, 0, -5]}
+    apply(server, pid, "mission.scenario", action="create", fields=fields)
+    return pid
+
+
+def test_manual_piloting_with_a_synthetic_gamepad_forwards_axes(browser, server):
+    pid = _with_scenario(server)
+    page, errors = open_page(browser, server, pid, "simulation", init=GAMEPAD_JS)
+    page.wait_for_selector("text=Ready to run in HoloOcean")
+    page.click("[data-action=run-manual]")
+    page.wait_for_selector("#pilot")
+    assert "only the simulated vehicle" in page.inner_text("#pilot")
+    page.evaluate("window.__pad.axes = [0, -1, 0, 0]")  # left stick fully forward
+    until(page, "document.querySelector('[data-axis=surge] output').textContent === '1.00'")
+    page.wait_for_timeout(400)
+    sent = [c for c in FakeLauncher.handles[-1].sent if c["type"] == "manual"]
+    assert sent and sent[-1]["axes"]["surge"] == 1.0 and sent[-1]["axes"]["sway"] == 0.0
+    page.evaluate("window.__pad.axes = [0, 0, 0, 0]")
+    page.keyboard.down("a")  # keyboard fallback: sway left
+    until(page, "document.querySelector('[data-axis=sway] output').textContent === '1.00'")
+    page.keyboard.up("a")
+    page.evaluate("window.__pad.connected = false; navigator.getGamepads = () => [];")
+    page.evaluate("window.dispatchEvent(new Event('gamepaddisconnected'))")
+    page.wait_for_timeout(300)
+    last = [c for c in FakeLauncher.handles[-1].sent if c["type"] == "manual"][-1]
+    assert last["axes"] == {"surge": 0.0, "sway": 0.0, "heave": 0.0, "yaw": 0.0}
+    page.click("#pilot [data-action=stop]")
+    until(page, "!document.querySelector('#pilot [data-action=stop]')")
+    assert FakeLauncher.handles[-1].sent[-1] == {"type": "stop"} or any(
+        c == {"type": "stop"} for c in FakeLauncher.handles[-1].sent
+    )
+    assert errors == []
+    page.close()
+
+
+def test_live_view_renders_native_telemetry(browser, server):
+    pid = _with_scenario(server)
+    page, errors = open_page(browser, server, pid, "simulation")
+    sample = {
+        "schema_version": 1,
+        "event": "sample",
+        "energy": {
+            "time_s": 12.5,
+            "soc": 0.873,
+            "voltage_V": 16.1,
+            "current_A": 2.2,
+            "power_total_W": 35.4,
+            "power_propulsion_W": 20.0,
+            "power_sensors_W": 5,
+            "power_compute_W": 4,
+            "power_auxiliary_W": 6.4,
+            "power_communications_W": 0.0,
+            "run_id": "ui",
+            "episode": 0,
+        },
+        "native": {
+            "phase": "transit",
+            "phase_index": 1,
+            "phases_total": 4,
+            "sim_time_s": 12.5,
+            "actuators": {"H1": {"command_N": 8.0, "applied_N": 7.5, "power_W": 10.0}},
+            "components": {"light_1": {"state": "ACTIVE", "power_W": 15.0}},
+        },
+    }
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        for t in (12.0, 12.5):
+            sample["energy"]["time_s"] = t
+            sock.sendto(json.dumps(sample).encode(), ("127.0.0.1", server.telemetry_port))
+            time.sleep(0.05)
+    page.wait_for_selector("text=transit (2 of 4)")
+    live = page.inner_text("#live-body")
+    assert "87.3 %" in live and "35.4 W" in live and "15.4 W" in live and "12.5 s" in live
+    assert "light_1" in live and page.locator("#live-body svg.effort rect.eff-app").count() == 1
+    assert errors == []
+    page.close()
+
+
+def test_blocking_error_links_to_the_control_that_fixes_it(browser, server):
+    pid = project(server)  # no scenario
+    page, _ = open_page(browser, server, pid, "simulation")
+    page.wait_for_selector("#readiness .issue.error")
+    assert page.locator("[data-action=run-auto]").is_disabled()
+    page.click("#readiness .fix-link >> nth=0")
+    until(page, "document.title.startsWith('Mission')")
+    page.close()
+
+
+# ---------------------------------------------------------------- offline, results, comparison
+
+
+def test_gui_offline_run_matches_python_and_results_render(browser, server, tmp_path):
+    pid = project(server, robot="custom")
+    view = api(server, f"/api/projects/{pid}")
+    mission = view["project"]["mission"]
+    mission["phases"] = [
+        {
+            "name": "hold",
+            "objective": {"type": "hold"},
+            "transition": {"type": "time", "duration_s": 20},
+            "equipment": {},
+            "offline": {"thrust_N": [10, 10, 2, 2]},
+        },
+        {
+            "name": "drift",
+            "objective": {"type": "drift"},
+            "transition": {"type": "time", "duration_s": 10},
+            "equipment": {"dvl": "OFF"},
+        },
+    ]
+    project_doc = apply(server, pid, "mission.update", mission=mission)["project"]
+    page, errors = open_page(browser, server, pid, "simulation", width=1440)
+    page.click("#offline summary")
+    page.fill("#off-label", "gui-a")
+    page.click("[data-action=offline]")
+    page.wait_for_selector("#offline-status a", timeout=120_000)
+    page.click("#offline-status a")
+    page.wait_for_selector(".tiles")
+    expected = run_scenario(
+        load_config(data=project_doc["robot"]["document"]),
+        missions.offline_mission(project_doc["mission"], "thrusters", 4),
+        tmp_path / "py",
+    )
+    saved = api(server, f"/api/projects/{pid}")["runs"][-1]
+    assert saved["terminal_energy_Wh"] == pytest.approx(expected.terminal_energy_Wh, rel=1e-12)
+    text = page.inner_text("main")
+    assert "offline (no HoloOcean dynamics)" in text and "e-1" not in text
+    widths = [
+        page.locator(f"#{c} svg.chart").bounding_box()
+        for c in ("ch-power", "ch-energy", "ch-soc", "ch-volt")
+    ]
+    assert (
+        len({round(w["width"]) for w in widths}) == 1 and len({round(w["x"]) for w in widths}) == 1
+    )
+    page.click("[data-table=ch-power]")
+    assert page.locator("#ch-power-table tbody tr").count() > 10
+    assert page.locator("#br-act .bar-row").count() == 4
+    # Comparison with a variant (no DVL), both runs of the same project family.
+    variant = api(server, f"/api/projects/{pid}/duplicate", {"name": "no dvl"})["project"]["id"]
+    apply(server, variant, "equipment.remove", name="dvl")
+    job = api(server, f"/api/projects/{variant}/offline", {"label": "gui-b"})
+    while job["status"] == "running":
+        time.sleep(0.2)
+        job = api(server, f"/api/job/{job['job_id']}")
+    page.reload()
+    page.wait_for_selector("#cmp-form")
+    page.click("#cmp-form button[type=submit]")
+    page.wait_for_selector("#cmp-out .conclusion")
+    out = page.inner_text("#cmp-out")
+    assert "Feasibility" in out and ("Ranking not supported" in out or "uses less energy" in out)
+    assert errors == []
+    page.close()
+
+
+def test_results_empty_state(browser, server):
+    pid = project(server)
+    page, _ = open_page(browser, server, pid, "results")
+    assert "No run of this project yet" in page.inner_text("main")
+    page.close()
+
+
+# ---------------------------------------------------------------- responsive, keyboard
 
 
 @pytest.mark.parametrize("width", [320, 390, 768])
 def test_no_horizontal_overflow_on_small_screens(browser, server, width):
-    page, _ = _page(browser, server, width=width)
-    for route in ROUTES:
-        _go(page, route)
+    pid = _with_scenario(server)
+    page, errors = open_page(browser, server, pid, "robot", width=width)
+    for stage in STAGES:
+        page.goto(f"{server.url}#/p/{pid}/{stage}")
+        until(page, f"document.title.toLowerCase().startsWith('{stage}')")
         page.wait_for_timeout(300)
-        assert page.evaluate(OVERFLOW_JS) <= 0, route
+        assert page.evaluate(OVERFLOW_JS) <= 0, stage
+    assert errors == []
     page.close()
 
 
-def test_keyboard_reaches_skip_link_and_navigation(browser, server):
-    page, _ = _page(browser, server)
+def test_keyboard_skip_link_rail_and_visible_focus(browser, server):
+    pid = project(server)
+    page, _ = open_page(browser, server, pid, "robot")
     page.keyboard.press("Tab")
     assert page.evaluate("document.activeElement.className") == "skip"
     for _ in range(3):
         page.keyboard.press("Tab")
-    assert page.evaluate("document.activeElement.getAttribute('href')") == "#/robot"
+    assert page.evaluate("document.activeElement.getAttribute('href')").endswith("/robot")
+    page.keyboard.press("Tab")
+    outline = page.evaluate("getComputedStyle(document.activeElement).outlineStyle")
+    assert outline == "solid"
     page.keyboard.press("Enter")
-    page.wait_for_function("document.title.startsWith('Robot')")
+    until(page, "document.title.startsWith('Equipment')")
     page.close()
 
 
-def test_large_robot_with_long_names_does_not_break_the_layout(browser, server):
-    robot = copy.deepcopy(TEMPLATES["four-thruster-rov"]["robot"])
-    robot["actuators"] = [
-        {
-            "id": f"T{i:02d}",
-            "position_m": [0.3 * ((i % 4) - 1.5), 0.2 * (i // 4 - 1), 0],
-            "direction": [1, 0, 0] if i % 2 else [0, 0, 1],
-            "profile": "package:actuators/bluerobotics_t200.yaml",
-        }
-        for i in range(12)
-    ]
-    robot["actuation"]["backend"]["backend_index"] = list(range(12))
-    robot["components"] = robot["components"] + [
-        {
-            "name": f"extremely_long_research_payload_device_name_number_{i:02d}_with_suffix",
-            "category": "sensors",
-            "states": {"ACTIVE": {"power_W": 1.0 + i}},
-            "initial_state": "ACTIVE",
-        }
-        for i in range(20)
-    ]
-    mission = copy.deepcopy(DEFAULT_MISSION)
-    mission["phases"] = [
-        {"name": f"phase_{i:02d}_with_a_rather_long_descriptive_name", "duration_s": 10}
-        for i in range(15)
-    ]
-    page, errors = _page(browser, server, width=320, robot=robot, mission=mission)
-    for route in ("overview", "robot", "mission", "run"):
-        _go(page, route)
-        page.wait_for_timeout(400)
-        assert page.evaluate(OVERFLOW_JS) <= 0, route
-    assert page.locator("[data-del-comp]").count() == 23 or route != "robot"
-    assert errors == []
-    page.close()
-
-
-# ---------- regression tests for the reviewer findings ----------
-
-
-def test_bluerov2_template_with_default_mission_gets_eight_thrust_fields(browser, server):
-    blue = copy.deepcopy(TEMPLATES["bluerov2-heavy"]["robot"])
-    page, errors = _page(browser, server, robot=blue, mission=copy.deepcopy(DEFAULT_MISSION))
-    _go(page, "mission")
-    assert page.locator("[data-ph='1'][data-prop='thrust_N']").count() == 8
-    stored = page.evaluate("JSON.parse(localStorage.getItem('he.mission'))")
-    assert all(len(p["propulsion"]["thrust_N"]) == 8 for p in stored["phases"] if "propulsion" in p)
-    page.locator("#ph-p-1-7").evaluate("e => { e.closest('details').open = true; }")
-    page.fill("#ph-p-1-7", "4")
-    page.press("#ph-p-1-7", "Tab")
-    page.wait_for_function(
-        "JSON.parse(localStorage.getItem('he.mission')).phases[1].propulsion.thrust_N[7] === 4"
-    )
-    _go(page, "run")
-    page.wait_for_selector("text=runnable")
-    assert page.locator("#run-btn").is_enabled()
-    assert errors == []
-    page.close()
-
-
-def test_slow_page_render_does_not_overwrite_a_later_navigation(browser, server):
-    import time as _time
-
-    page, errors = _page(browser, server)
-
-    def slow(route):
-        _time.sleep(1.0)
-        route.continue_()
-
-    page.route("**/api/preflight", slow)
-    page.evaluate("location.hash = '#/run'; setTimeout(() => { location.hash = '#/robot'; }, 50)")
-    page.wait_for_timeout(2500)
-    assert page.inner_text("h1") == "Robot"
-    assert page.title().startswith("Robot")
-    page.unroute("**/api/preflight")
-    assert errors == []
-    page.close()
-
-
-def test_focus_stays_on_the_next_field_after_an_edit(browser, server):
-    page, _ = _page(browser, server)
-    _go(page, "mission")
-    page.fill("#ph-dur-0", "35")
-    page.press("#ph-dur-0", "Tab")
-    page.wait_for_function("document.querySelector('#ph-dur-0').value === '35'")
-    page.wait_for_timeout(500)
-    assert page.evaluate("document.activeElement.id") == "ph-act-0"
-    # A field without an id (actuator xyz inputs) is found again by its data attributes.
-    _go(page, "robot")
-    page.locator("[data-act='0'][data-k='id']").evaluate(
-        "e => { e.closest('details').open = true; }"
-    )
-    page.fill("[data-act='0'][data-k='position_m'][data-j='0']", "0.3")
-    page.press("[data-act='0'][data-k='position_m'][data-j='0']", "Tab")
-    page.wait_for_timeout(800)
-    assert page.evaluate("document.activeElement.dataset.j") == "1"
-    page.close()
-
-
-def test_mode_switches_keep_a_single_live_poller(browser, server):
-    page, _ = _page(browser, server)
-    _go(page, "run")
-    for mode in ("holoocean", "energy-only", "holoocean", "energy-only"):
-        page.check(f"input[name=mode][value='{mode}']")
-        page.wait_for_timeout(300)
-    hits = []
-    page.on("request", lambda r: hits.append(r.url) if r.url.endswith("/api/state") else None)
-    page.wait_for_timeout(3200)
-    assert 2 <= len(hits) <= 5, len(hits)
-    _go(page, "robot")
-    page.wait_for_timeout(300)
-    hits.clear()
-    page.wait_for_timeout(2500)
-    assert hits == []
-    page.close()
-
-
-def test_failed_live_poll_shows_disconnected(browser, server):
-    page, _ = _page(browser, server)
-    page.route("**/api/state", lambda route: route.fulfill(status=500, body="boom"))
-    _go(page, "run")
-    page.wait_for_function("document.querySelector('#live-badge').textContent === 'disconnected'")
-    assert "Lost contact" in page.inner_text("#live-err")
-    page.close()
-
-
-def test_mission_total_comes_from_the_api_and_is_blank_when_invalid(browser, server):
-    page, _ = _page(browser, server)
-    _go(page, "mission")
-    assert "570 s" in page.inner_text(".page-head")
-    page.fill("#ph-dur-0", "abc")
-    page.press("#ph-dur-0", "Tab")
-    page.wait_for_function("document.querySelector('.page-head p').textContent.includes('— s')")
-    page.close()
-
-
-def test_supply_filter_hides_items_without_a_recorded_supply(browser, server):
-    page, _ = _page(browser, server)
-    _go(page, "library")
-    page.fill("#f-volt", "24")
-    page.press("#f-volt", "Tab")
-    page.wait_for_selector("#volt-note")
-    cards = page.locator("article.item")
-    assert cards.count() > 0
-    assert "not recorded" not in page.inner_text(".items.cards")
-    assert "supply not recorded are hidden" in page.inner_text("#volt-note")
-    page.close()
-
-
-def test_import_control_shows_a_focus_ring(browser, server):
-    page, _ = _page(browser, server)
-    _go(page, "robot")
-    page.focus("#import-file")
-    style = page.evaluate(
-        "getComputedStyle(document.querySelector('label[for=import-file]')).outlineStyle"
-    )
-    assert style == "solid"
-    page.close()
-
-
-def test_errors_replace_each_other_and_export_failures_are_shown(browser, server):
-    page, _ = _page(browser, server)
-    _go(page, "robot")
-    for _ in range(2):
-        page.set_input_files(
-            "#import-file",
-            files=[{"name": "bad.yaml", "mimeType": "text/yaml", "buffer": b"a: [1, 2"}],
-        )
-        page.wait_for_selector("#page-error .issue.error")
-        page.wait_for_timeout(200)
-    assert page.locator("#main .issue.error").count() == 1
-    page.route(
-        "**/api/export",
-        lambda route: route.fulfill(
-            status=422,
-            content_type="application/json",
-            body=json.dumps({"error": {"summary": "Export refused for test.", "fix": None}}),
-        ),
-    )
-    page.click("#export-robot")
-    page.wait_for_selector("text=Export refused for test.")
-    assert page.locator("#main .issue.error").count() == 1
-    page.close()
-
-
-def test_narrow_screen_keeps_values_and_current_tab_visible(browser, tmp_path):
-    for name, wh in (("000-a.json", 12.345), ("000-b.json", 11.5)):
-        report = {"run_id": name[:-5], "terminal_energy_Wh": wh, "evidence": {}}
-        (tmp_path / name).write_text(json.dumps(report), encoding="utf-8")
-    with DashboardServer(0, 0, runs_dir=tmp_path) as srv:
-        page, _ = _page(browser, srv, width=320)
-        assert page.evaluate("document.querySelector('nav.tabs').classList.contains('more-right')")
-        _go(page, "compare")
-        options = page.locator("#cmp-a option").all_inner_texts()
-        assert options[0].startswith("12.3 Wh")
-        nav = page.locator("nav.tabs").bounding_box()
-        tab = page.locator("nav.tabs a[href='#/compare']").bounding_box()
-        assert nav["x"] <= tab["x"] and tab["x"] + tab["width"] <= nav["x"] + nav["width"] + 1
-        _go(page, "robot")
-        selected = page.evaluate("document.querySelector('#tpl').selectedOptions[0].textContent")
-        assert page.inner_text("#tpl-full") == selected
-        assert page.evaluate(OVERFLOW_JS) <= 0
-        page.close()
-
-
-def test_custom_datasheet_needs_doi_or_url_in_the_form(browser, server):
-    page, _ = _page(browser, server)
-    _go(page, "robot")
-    page.click("#add-custom")
-    page.fill("#c-name", "pinger")
-    page.fill("#c-power", "2.5")
-    page.select_option("#c-src", "datasheet")
-    page.fill("#c-cite", "Pinger datasheet rev B")
-    assert page.locator("#c-ref").is_visible()
-    page.click("#c-ok")
-    page.wait_for_selector("#c-err .issue.error")
-    assert "DOI or URL" in page.inner_text("#c-err")
-    page.fill("#c-ref", "https://example.org/pinger.pdf")
-    page.click("#c-ok")
-    page.wait_for_selector("text=Added pinger (grade A)")
+def test_project_menu_dialog_is_accessible_and_closes_with_escape(browser, server):
+    pid = project(server)
+    page, _ = open_page(browser, server, pid, "robot")
+    page.click("#project-btn")
+    page.wait_for_selector("#dialog[open]")
+    assert page.evaluate("document.querySelector('#dialog').contains(document.activeElement)")
+    page.keyboard.press("Escape")
+    until(page, "!document.querySelector('#dialog').open")
+    assert page.evaluate("document.activeElement.id") == "project-btn"
     page.close()

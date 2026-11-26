@@ -104,6 +104,40 @@ def _saturation_issues(env, commands, voltage):
     return issues
 
 
+# Presentation only (application redesign): how each finding is shown and which stage holds
+# the control that changes it. ``action`` needs the user (amber), ``limit`` affects how a
+# result may be read (neutral, collapsed), ``detail`` is technical background.
+CATEGORY_OF_SEVERITY = {"attention": "action", "interpretation": "limit", "info": "detail"}
+STAGE_OF_KIND = {
+    "battery": "robot",
+    "actuator_range": "robot",
+    "dynamics": "robot",
+    "stale_link": "robot",
+    "thrust_saturation": "simulation",
+    "converter": "equipment",
+    "supply_voltage": "equipment",
+    "double_counting": "equipment",
+}
+_ERROR_STAGES = (
+    (re.compile(r"rail '|rail .* not configured|null power|has no value"), "equipment"),
+    (re.compile(r"thrust_N|wrench_N|phase "), "simulation"),
+)
+
+
+def present(result):
+    """Adds ``category`` and ``stage`` to every error and issue (no check is removed)."""
+    for item in result.get("errors", []):
+        text = str(item.get("technical", ""))
+        stage = next((s for pattern, s in _ERROR_STAGES if pattern.search(text)), "robot")
+        item.update(category="blocking", stage=stage)
+    for item in result.get("issues", []):
+        item.update(
+            category=CATEGORY_OF_SEVERITY.get(item.get("severity"), "detail"),
+            stage=STAGE_OF_KIND.get(item.get("kind"), "equipment"),
+        )
+    return result
+
+
 def humanize(exc):
     """Plain-language error with a suggested fix; the technical message stays available."""
     text = str(exc)
@@ -329,4 +363,4 @@ def preflight(config, *, mission=None, mode="energy-only"):
         "attention": sum(i["severity"] == "attention" for i in result["issues"]),
         "interpretation": sum(i["severity"] == "interpretation" for i in result["issues"]),
     }
-    return result
+    return present(result)

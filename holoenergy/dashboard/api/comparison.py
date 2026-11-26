@@ -1,0 +1,179 @@
+"""Comparison of two runs: numeric differences, feasibility against the battery's rated
+energy (:func:`holoenergy.decision.assess_energy_requirement`) and the evidence-supported
+conclusion (:func:`holoenergy.decision.compare_energy`)."""
+
+from __future__ import annotations
+
+from .errors import CONFIG_ERRORS, error, is_number, plain
+from .results import SUBSYSTEMS, clean
+
+VERDICTS = {
+    "A_LOWER_SUPPORTED": "{a} uses less energy; the evidence supports this ranking.",
+    "B_LOWER_SUPPORTED": "{b} uses less energy; the evidence supports this ranking.",
+    "RANKING_NOT_SUPPORTED": "Ranking not supported: the evidence intervals overlap.",
+    "NO_DIFFERENCE": "No difference: every contribution is identical.",
+}
+
+
+FEASIBILITY = {
+    "SUPPORTED_PASS": "Fits the battery's rated energy (supported by the evidence)",
+    "SUPPORTED_FAIL": "Exceeds the battery's rated energy (supported by the evidence)",
+    "INDETERMINATE": "Undetermined: the evidence interval straddles the rated energy",
+}
+
+
+def _rated_energy(report):
+    from ...config import load_config
+
+    try:
+        battery = load_config(data=report["robot"])["battery"]
+    except (KeyError, TypeError) + CONFIG_ERRORS:
+        return None
+    if is_number(battery.get("capacity_Wh")):
+        return battery["capacity_Wh"]
+    if is_number(battery.get("capacity_Ah")) and is_number(battery.get("nominal_voltage_V")):
+        return battery["capacity_Ah"] * battery["nominal_voltage_V"]
+    return None
+
+
+def feasibility(report, min_grade=None, dynamics_policy="conditional"):
+    from ...decision import assess_energy_requirement
+
+    rated = _rated_energy(report)
+    if rated is None:
+        return {"verdict": None, "text": "unavailable: the battery's rated energy is not known"}
+    try:
+        outcome = assess_energy_requirement(
+            report, rated, min_grade=min_grade, dynamics_policy=dynamics_policy
+        )
+    except CONFIG_ERRORS as exc:
+        return {"verdict": None, "text": f"unavailable: {exc}"}
+    data = outcome.to_dict()
+    return {
+        "verdict": data["verdict"],
+        "text": FEASIBILITY.get(data["verdict"], data["verdict"]),
+        "rated_Wh": rated,
+        "supported_low_Wh": clean(data.get("supported_low_Wh")),
+        "supported_high_Wh": clean(data.get("supported_high_Wh")),
+        "dynamics": data.get("dynamics"),
+    }
+
+
+def compare_runs(a, b, *, min_grade=None, dynamics_policy="conditional"):
+    """Numeric differences, feasibility and the evidence-supported conclusion (A vs B)."""
+    from ...decision import compare_energy
+
+    if min_grade not in (None, "A", "B", "C", "D"):
+        raise error(422, "The minimum grade is A, B, C or D.")
+    if dynamics_policy not in ("conditional", "strict"):
+        raise error(422, "The dynamics policy is conditional or strict.")
+    try:
+        outcome = compare_energy(a, b, min_grade=min_grade).to_dict()
+    except (KeyError, TypeError, ValueError, AttributeError) + CONFIG_ERRORS as exc:
+        raise error(
+            422,
+            "These runs cannot be compared: a saved report lacks the evidence intervals.",
+            "Compare runs saved by this version of HoloEnergy, or run the missions again.",
+            f"{type(exc).__name__}: {exc}",
+        ) from exc
+    la, lb = a.get("label") or "A", b.get("label") or "B"
+    rows = []
+    for key, label, unit in (
+        ("terminal_energy_Wh", "Total energy", "Wh"),
+        ("soc_final", "Remaining SOC", "%"),
+        ("minimum_voltage_V", "Minimum voltage", "V"),
+        ("peak_current_A", "Peak current", "A"),
+        ("duration_s", "Duration", "s"),
+    ):
+        va, vb = a.get(key), b.get(key)
+        if unit == "%":
+            va = 100 * va if is_number(va) else None
+            vb = 100 * vb if is_number(vb) else None
+        rows.append(_difference(label, unit, va, vb))
+    ca, cb = a.get("category_energy_Wh") or {}, b.get("category_energy_Wh") or {}
+    for key, label in SUBSYSTEMS:
+        rows.append(_difference(label, "Wh", ca.get(key), cb.get(key)))
+    verdict = outcome["verdict"]
+    return plain(
+        {
+            "a": {
+                "label": la,
+                "source": a.get("source", "offline"),
+                "completed": a.get("completed", True),
+            },
+            "b": {
+                "label": lb,
+                "source": b.get("source", "offline"),
+                "completed": b.get("completed", True),
+            },
+            "rows": rows,
+            "verdict": verdict,
+            "conclusion": VERDICTS.get(verdict, verdict).format(a=la, b=lb),
+            "interval_Wh": [
+                clean(outcome.get("difference_low_Wh")),
+                clean(outcome.get("difference_high_Wh")),
+            ],
+            "assumptions": outcome.get("assumptions") or [],
+            "feasibility": {
+                "a": feasibility(a, min_grade, dynamics_policy),
+                "b": feasibility(b, min_grade, dynamics_policy),
+            },
+            "same_mission": a.get("mission") == b.get("mission"),
+            "policy": {"min_grade": min_grade, "dynamics_policy": dynamics_policy},
+        }
+    )
+
+
+def _difference(label, unit, va, vb):
+    scale = max(abs(va) if is_number(va) else 0, abs(vb) if is_number(vb) else 0)
+    diff = va - vb if is_number(va) and is_number(vb) else None
+    return {
+        "label": label,
+        "unit": unit,
+        "a": clean(va, scale),
+        "b": clean(vb, scale),
+        "difference": clean(diff, scale),
+        "percent": clean(100 * diff / vb, 100) if diff is not None and vb else None,
+    }
+
+
+def legacy_compare(a, b):
+    """``POST /api/compare`` (kept): nominal, evidence-aware and strict policies."""
+    from ...decision import compare_energy
+
+    rows = []
+    try:
+        for label, min_grade in (("evidence-aware", None), ("strict (grade A or B only)", "B")):
+            rows.append(
+                {"policy": label, **plain(compare_energy(a, b, min_grade=min_grade).to_dict())}
+            )
+    except (KeyError, TypeError, ValueError, AttributeError) + CONFIG_ERRORS as exc:
+        raise error(
+            422,
+            "These runs cannot be compared: a saved report lacks the evidence intervals.",
+            "Compare runs saved by this version of HoloEnergy, or run the missions again.",
+            f"{type(exc).__name__}: {exc}",
+        ) from exc
+    na, nb = a["terminal_energy_Wh"], b["terminal_energy_Wh"]
+
+    def side(r):
+        return {
+            "label": r.get("label"),
+            "terminal_energy_Wh": r["terminal_energy_Wh"],
+            "soc_final": r.get("soc_final"),
+            "evidence": (r.get("evidence") or {}).get("share_percent"),
+        }
+
+    return plain(
+        {
+            "a": side(a),
+            "b": side(b),
+            "nominal": {
+                "difference_Wh": na - nb,
+                "difference_percent": 100 * (na - nb) / nb if nb else None,
+                "lower": "a" if na < nb else "b" if nb < na else "tie",
+            },
+            "policies": rows,
+            "same_mission": a.get("mission") == b.get("mission"),
+        }
+    )

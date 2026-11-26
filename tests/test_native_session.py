@@ -173,6 +173,8 @@ def test_manual_session_over_udp_with_watchdog(tmp_path):
     lost = [r for r in rows if r["manual_status"] == "input_lost"]
     assert max(r["requested_wrench"][0] for r in active) > 10
     assert all(r["requested_wrench"] == [0.0] * 6 for r in lost)
-    assert 0.35 < lost[0]["time_s"] < 0.75  # watchdog 0.5 s of wall time (paced run)
+    # The watchdog counts 0.5 s of wall time from the datagram's arrival, which precedes the
+    # session start by the set-up time, so only the upper bound is deterministic.
+    assert 0.0 < lost[0]["time_s"] < 0.75
     assert rows[-1]["component_states"]["light_1"] == "ACTIVE"
     assert fake.p[0] > fake.start[0]

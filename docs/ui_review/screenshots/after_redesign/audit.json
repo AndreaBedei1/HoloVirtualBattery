@@ -1,0 +1,1198 @@
+{
+ "manual_pilot_320": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "manual_pilot_360": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "manual_pilot_390": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "manual_pilot_768": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "manual_pilot_1024": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "manual_pilot_1440": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": [
+   "Failed to load resource: the server responded with a status of 409 (Conflict)",
+   "Failed to load resource: the server responded with a status of 409 (Conflict)",
+   "Failed to load resource: the server responded with a status of 409 (Conflict)",
+   "Failed to load resource: the server responded with a status of 409 (Conflict)",
+   "Failed to load resource: the server responded with a status of 409 (Conflict)"
+  ]
+ },
+ "manual_pilot_1920": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "results_320": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "results_360": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "results_390": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "results_768": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "results_1024": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "results_1440": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "results_1920": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "comparison_320": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "comparison_360": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "comparison_390": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "comparison_768": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "comparison_1024": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "comparison_1440": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "comparison_1920": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "results_empty_320": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "results_empty_360": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "results_empty_390": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "results_empty_768": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "results_empty_1024": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "results_empty_1440": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "results_empty_1920": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "projects_320": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "projects_360": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "projects_390": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "projects_768": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "projects_1024": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "projects_1440": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "projects_1920": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "robot_selection_320": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "robot_selection_360": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "robot_selection_390": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "robot_selection_768": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "robot_selection_1024": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "robot_selection_1440": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "robot_selection_1920": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "robot_custom_320": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "robot_custom_360": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "robot_custom_390": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "robot_custom_768": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "robot_custom_1024": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "robot_custom_1440": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "robot_custom_1920": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "actuators_5_320": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "actuators_5_360": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "actuators_5_390": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "actuators_5_768": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "actuators_5_1024": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "actuators_5_1440": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "actuators_5_1920": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "actuators_12_320": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "actuators_12_360": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "actuators_12_390": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "actuators_12_768": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "actuators_12_1024": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "actuators_12_1440": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "actuators_12_1920": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "hardware_320": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "hardware_360": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "hardware_390": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "hardware_768": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "hardware_1024": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "hardware_1440": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "hardware_1920": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "custom_hardware_320": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "custom_hardware_360": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "custom_hardware_390": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "custom_hardware_768": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "custom_hardware_1024": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "custom_hardware_1440": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "custom_hardware_1920": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "battery_rails_320": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "battery_rails_360": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "battery_rails_390": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "battery_rails_768": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "battery_rails_1024": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "battery_rails_1440": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "battery_rails_1920": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "mission_320": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "mission_360": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "mission_390": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "mission_768": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "mission_1024": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "mission_1440": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "mission_1920": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "environment_320": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "environment_360": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "environment_390": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "environment_768": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "environment_1024": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "environment_1440": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "environment_1920": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "readiness_320": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "readiness_360": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "readiness_390": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "readiness_768": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "readiness_1024": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "readiness_1440": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "readiness_1920": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "blocked_320": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "blocked_360": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "blocked_390": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "blocked_768": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "blocked_1024": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "blocked_1440": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "blocked_1920": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "live_320": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "live_360": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "live_390": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "live_768": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "live_1024": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "live_1440": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ },
+ "live_1920": {
+  "overflow_px": 0,
+  "clipped": [],
+  "small_text": [],
+  "low_contrast": [],
+  "small_targets": [],
+  "unnamed_inputs": [],
+  "unnamed_buttons": [],
+  "errors": []
+ }
+}

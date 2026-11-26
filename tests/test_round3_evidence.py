@@ -261,6 +261,27 @@ def test_b7_user_component_rules():
             user_component("x", "sensors", bad, source_type="measurement", citation="n")
 
 
+def test_user_supplied_hardware_needs_no_citation_and_is_grade_d_user():
+    made = user_component("winch", "auxiliaries", {"ACTIVE": 12.5}, source_type="user_supplied")
+    assert made["grade"] == "D"
+    assert made["sources"] == []  # nothing is presented as a published or measured source
+    record = made["records"][0]
+    assert record["grade"] == "D" and record["relation"] == "user"
+    assert record["bound"] == "nominal"
+    assert made["component"]["relation"] == "user"
+    # Even a stated stricter relation cannot lift a user-supplied value above D.
+    forced = user_component(
+        "winch", "auxiliaries", {"ACTIVE": 1.0}, source_type="user_supplied", relation="exact"
+    )
+    assert forced["grade"] == "D" and forced["component"]["relation"] == "user"
+    config = {
+        "profile": "package:vehicles/bluerov2_heavy_holoocean.yaml",
+        "components": [made["component"]],
+        "evidence": {"records": made["records"]},
+    }
+    load_config(data=config)  # a valid configuration without any citation
+
+
 def test_b8_ocv_temperature_curves_make_the_ocv_link_stale():
     from holoenergy.analysis.replay import ReplayBackend
     from holoenergy.catalog import vehicle_config

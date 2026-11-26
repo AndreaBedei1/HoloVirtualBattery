@@ -1,0 +1,282 @@
+"""HoloOcean session: the seam to ``holoenergy.native``.
+
+:class:`SimulationManager` builds the job :func:`holoenergy.native.launcher.prepare_job` reads
+(mode ``automatic``/``manual``, scenario, agent, robot, mission plan, environment, telemetry
+port, label, project id) and calls ``factory(settings).start(job)``; the handle has ``run_id``,
+``status()``, ``send(command)`` and ``stop()``. Commands: ``{"type": "manual", "axes":
+{surge, sway, heave, yaw}}``, ``{"type": "state", "component", "state"}``, ``{"type": "stop"}``.
+The factory is injectable (tests use a fake); without ``holoenergy.native`` the HoloOcean
+actions report that the runner is missing and the offline analysis stays available.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import threading
+import time
+from pathlib import Path
+
+from . import missions, scenarios
+from .errors import SAFE_NAME, error, plain, require_text
+from .projects import equipment_states
+
+AXES = ("surge", "sway", "heave", "yaw")
+MAX_COMMANDS_PER_S = 60
+FINAL = ("completed", "stopped", "failed")
+NATIVE_MODE = {"auto": "automatic", "manual": "manual"}
+
+
+def default_launcher_factory():
+    """``settings -> launcher`` for the installed native package, or ``None``."""
+    try:
+        from ...native.launcher import LauncherSettings, NativeLauncher
+    except ImportError:
+        return None
+
+    def make(settings):
+        return NativeLauncher(LauncherSettings(runs_dir=str(settings["runs_dir"])))
+
+    return make
+
+
+class SimulationManager:
+    """At most one HoloOcean session at a time (isolation rule)."""
+
+    def __init__(self, runs_dir, telemetry_port, launcher_factory=None, settings=None):
+        self.runs_dir = Path(runs_dir)
+        self.telemetry_port = telemetry_port
+        self.factory = (
+            launcher_factory if launcher_factory is not None else default_launcher_factory()
+        )
+        self.settings = {"runs_dir": self.runs_dir, **(settings or {})}
+        self.lock = threading.Lock()
+        self.session = None
+        self.sent = []  # recent manual command times (rate limit)
+
+    @property
+    def available(self):
+        return self.factory is not None
+
+    def _require(self):
+        if self.factory is None:
+            raise error(
+                503,
+                "The HoloOcean runner is not installed in this build.",
+                "Use 'Advanced: offline energy analysis' meanwhile, or install holoenergy.native.",
+                "holoenergy.native.launcher not importable",
+            )
+
+    def build_job(self, project, mode, label=None):
+        mission = project["mission"]
+        scenario = mission.get("scenario")
+        if not scenario:
+            raise error(
+                409, "The mission has no HoloOcean scenario.", "Create or import one in Mission."
+            )
+        suffix = "manual" if mode == "manual" else "auto"
+        text = label or f"{mission['name']}-{suffix}"
+        # The launcher accepts letters, digits, '-' and '_' in labels (no dots).
+        run_label = SAFE_NAME.sub("-", require_text(text, "Run label", max_length=60)).replace(
+            ".", "-"
+        )
+        plan = missions.native_plan(mission)
+        job = {
+            "mode": NATIVE_MODE[mode],
+            "scenario": without_sonar(scenarios.export_scenario(scenario)),
+            "agent_name": scenario.get("agent_name"),
+            "robot": project["robot"]["document"],
+            "telemetry_port": self.telemetry_port,
+            "label": run_label,
+            "project_id": project["id"],
+        }
+        if mode == "auto":
+            job["mission"] = plan
+        else:
+            if plan["environment"]:
+                job["environment"] = plan["environment"]
+            manual = (project.get("simulation") or {}).get("manual") or {}
+            if manual.get("dead_zone") is not None:
+                job["manual_options"] = {"dead_zone": manual["dead_zone"]}
+        return job
+
+    def validate(self, project):
+        """Offline check of the automatic job by the native launcher (no process started):
+        ``None`` when it passes or cannot be checked here, else the refusal text."""
+        if self.factory is None or not project["mission"].get("scenario"):
+            return None
+        launcher = self.factory(self.settings)
+        if not hasattr(launcher, "validate"):
+            return None
+        try:
+            launcher.validate(self.build_job(project, "auto"))
+        except Exception as exc:  # noqa: BLE001 - JobError and its causes, reported verbatim
+            return str(exc) or type(exc).__name__
+        return None
+
+    def start(self, project, mode, label=None):
+        self._require()
+        if mode not in NATIVE_MODE:
+            raise error(400, "Choose the automatic mission or manual piloting.", None, repr(mode))
+        job = self.build_job(project, mode, label)
+        with self.lock:
+            if self.session and self.session["state"] not in FINAL:
+                raise error(409, "A HoloOcean session is already running.", "Stop it first.")
+            self.runs_dir.mkdir(parents=True, exist_ok=True)
+            try:
+                handle = self.factory(self.settings).start(job)
+            except Exception as exc:  # noqa: BLE001 - reported without a stack trace
+                raise error(
+                    422 if type(exc).__name__ == "JobError" else 502,
+                    "HoloOcean could not be started.",
+                    str(exc)[:300] or "Check the HoloOcean installation.",
+                    type(exc).__name__,
+                ) from exc
+            self.session = {
+                "state": "starting",
+                "mode": mode,
+                "job": job,
+                "handle": handle,
+                "run_id": getattr(handle, "run_id", None),
+                "started": time.monotonic(),
+                "saved": None,
+                "states": equipment_states(project),
+            }
+        return self.status()
+
+    def status(self):
+        with self.lock:
+            session = self.session
+            if session is None:
+                return {"state": "idle", "available": self.available}
+            try:
+                detail = session["handle"].status() or {}
+            except Exception as exc:  # noqa: BLE001
+                detail = {"state": "failed", "last_error": type(exc).__name__}
+            state = detail.get("state") or session["state"]
+            if session["state"] == "stopping" and state not in FINAL:
+                state = "stopping"
+            session["state"] = state
+            if state in FINAL and session["saved"] is None:
+                session["saved"] = index_native_run(self.runs_dir, session, detail)
+            keys = (
+                "phase",
+                "sim_time_s",
+                "manual_status",
+                "last_error",
+                "partial",
+                "outcome",
+                "killed",
+            )
+            return plain(
+                {
+                    "state": state,
+                    "available": self.available,
+                    "mode": session["mode"],
+                    "run_id": session["run_id"],
+                    "project_id": session["job"]["project_id"],
+                    "elapsed_s": round(time.monotonic() - session["started"], 1),
+                    "detail": {k: detail.get(k) for k in keys},
+                    "saved": session["saved"],
+                }
+            )
+
+    def command(self, body):
+        with self.lock:
+            session = self.session
+            if session is None or session["state"] not in ("running", "starting"):
+                raise error(409, "No HoloOcean session is running.", "Start a run first.")
+            now = time.monotonic()
+            self.sent = [t for t in self.sent if now - t < 1.0]
+            if len(self.sent) >= MAX_COMMANDS_PER_S and body.get("type") != "stop":
+                raise error(429, "Too many commands.", "Send at most 20 commands per second.")
+            self.sent.append(now)
+            command = validate_command(body, session)
+            try:
+                session["handle"].send(command)
+            except RuntimeError as exc:
+                raise error(409, "The command was not delivered.", str(exc)[:200]) from exc
+        return {"sent": command}
+
+    def stop(self):
+        """Stop and save: the runner writes a partial run; waiting happens in the background."""
+        with self.lock:
+            session = self.session
+            if session is None or session["state"] not in ("running", "starting"):
+                raise error(409, "No HoloOcean session is running.", None)
+            handle = session["handle"]
+            session["state"] = "stopping"
+        try:
+            handle.send({"type": "stop"})
+        except Exception:  # noqa: BLE001 - handle.stop below still ends the run
+            pass
+        threading.Thread(target=handle.stop, daemon=True).start()
+        return self.status()
+
+
+def _axis(value, axis):
+    """A finite number in [-1, 1] (clipped); huge integers, strings and NaN are refused."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise error(422, f"Axis {axis} must be a number between -1 and 1.")
+    try:
+        number = float(value)
+    except (OverflowError, TypeError, ValueError) as exc:
+        raise error(422, f"Axis {axis} must be a number between -1 and 1.") from exc
+    if not math.isfinite(number):
+        raise error(422, f"Axis {axis} must be a number between -1 and 1.")
+    return max(-1.0, min(1.0, number))
+
+
+def validate_command(body, session):
+    """Only the command keys the runner accepts, each checked here first."""
+    kind = body.get("type")
+    if kind == "manual":
+        if session["mode"] != "manual":
+            raise error(409, "Manual commands are only accepted in manual piloting.")
+        axes = body.get("axes") if isinstance(body.get("axes"), dict) else {}
+        return {"type": "manual", "axes": {a: _axis(axes.get(a, 0.0), a) for a in AXES}}
+    if kind == "state":
+        component, state = body.get("component"), body.get("state")
+        if not isinstance(component, str) or not isinstance(state, str):
+            raise error(422, "A state command names a device and a state.")
+        if len(component) > 64 or len(state) > 40:
+            raise error(422, "Device or state name too long.")
+        allowed = session.get("states") or {}
+        if component not in allowed:
+            raise error(422, f"Unknown device {component!r}.", None)
+        if state not in allowed[component]:
+            raise error(422, f"{component} has no state {state!r}.", "Choose a listed state.")
+        return {"type": "state", "component": component, "state": state}
+    if kind == "stop":
+        return {"type": "stop"}
+    raise error(400, "Unknown command.", None, repr(kind)[:40])
+
+
+def without_sonar(document):
+    """The scenario sent to HoloOcean: sonar sensors removed (isolation rule)."""
+    document = json.loads(json.dumps(document))
+    for agent in document.get("agents") or []:
+        if isinstance(agent, dict) and isinstance(agent.get("sensors"), list):
+            agent["sensors"] = [
+                s for s in agent["sensors"] if "Sonar" not in str((s or {}).get("sensor_type", ""))
+            ]
+    return document
+
+
+def index_native_run(runs_dir, session, detail):
+    """Add project id and source to the report the runner saved (partial when stopped)."""
+    run_id = session["run_id"]
+    target = Path(runs_dir) / f"{run_id}.json" if run_id else None
+    if target is None or not target.is_file():
+        message = detail.get("last_error") or "The runner saved no report."
+        return {"run_id": run_id, "file": None, "message": message}
+    try:
+        report = json.loads(target.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {"run_id": run_id, "file": None, "message": "The runner's report is not readable."}
+    report.setdefault("project_id", session["job"]["project_id"])
+    report.setdefault("label", session["job"]["label"])
+    report["source"] = "native"
+    report["completed"] = not report.get("partial", detail.get("state") != "completed")
+    target.write_text(json.dumps(plain(report), default=str, allow_nan=False), encoding="utf-8")
+    return {"run_id": run_id, "file": target.name, "partial": not report["completed"]}

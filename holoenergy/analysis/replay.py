@@ -18,11 +18,19 @@ class ReplayBackend:
 
     def __init__(self, config):
         sim, propulsion = config["simulation"], config["propulsion"]
+        backend = (config.get("actuation") or {}).get("backend") or {}
+        # A wrench-equivalent layout drives the native actuator set: the backend (and its
+        # contract) receives one value per native actuator, not per virtual actuator.
+        count = (
+            len(backend["native_geometry"])
+            if backend.get("mapping") == "wrench_equivalent" and backend.get("native_geometry")
+            else propulsion["thruster_count"]
+        )
         self.energy_action_contract = {
             "agent_type": sim.get("expected_agent_type", "explicit_replay"),
             "control_scheme": sim.get("control_scheme", 0),
             "action_units": propulsion["action_units"],
-            "thruster_count": propulsion["thruster_count"],
+            "thruster_count": count,
             "dt_s": sim["dt_s"],
         }
         if "agent_name" in sim:

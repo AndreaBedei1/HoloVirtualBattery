@@ -1,0 +1,392 @@
+"""Mission stage: objective-based phases, environment and communications.
+
+A project mission is ``{"name", "scenario", "environment", "phases", "communications"}``. Each
+phase has an objective (hold, waypoint, depth, transit, return, drift, manual), a transition
+(fixed duration, or on arrival with a timeout) and the equipment states it sets. Two outputs:
+
+* :func:`native_plan` - the phases for the HoloOcean runner (``holoenergy.native.plan``);
+* :func:`offline_mission` - a :class:`holoenergy.mission.Mission` for the energy-only offline
+  analysis, where propulsion is the user's prescribed thrust (no dynamics).
+"""
+
+from __future__ import annotations
+
+import copy
+import math
+
+from ...mission import ENVIRONMENT_STATUS
+from .errors import CONFIG_ERRORS, config_failure, error, require_number, require_text
+
+OBJECTIVES = {
+    "hold": ("Hold position", ("heading_deg",)),
+    "waypoint": ("Go to waypoint", ("x_m", "y_m", "z_m", "speed_m_s", "heading_deg")),
+    "depth": ("Change depth", ("depth_m", "depth_change_m", "speed_m_s")),
+    "transit": ("Transit", ("heading_deg", "distance_m", "speed_m_s")),
+    "return": ("Return to start", ("speed_m_s", "heading_deg")),
+    "drift": ("Drift", ()),
+    "manual": ("Manual", ()),
+}
+ARRIVAL = ("waypoint", "depth", "transit", "return")
+# (label, unit, min, max, required). Limits follow holoenergy.native.plan_schema (speed <= 2).
+PARAMS = {
+    "x_m": ("World x", "m", -5000, 5000, True),
+    "y_m": ("World y", "m", -5000, 5000, True),
+    "z_m": ("World z (0 = surface)", "m", -2000, 0, True),
+    "depth_m": ("Target depth", "m", 0, 2000, False),
+    "depth_change_m": ("Depth change, + down", "m", -2000, 2000, False),
+    "distance_m": ("Distance", "m", 0.01, 10000, True),
+    "speed_m_s": ("Speed", "m/s", 0.01, 2, True),
+    "heading_deg": ("Heading", "deg", -360, 360, False),
+}
+NATIVE_TYPE = {"waypoint": "goto"}
+MAX_PHASES = 50
+MAX_DURATION_S = 24 * 3600
+TICKS_PER_SEC = 100
+
+
+def objective_catalog():
+    return [
+        {
+            "type": key,
+            "label": label,
+            "arrival": key in ARRIVAL,
+            "params": [
+                {"key": p, "label": PARAMS[p][0], "unit": PARAMS[p][1], "required": PARAMS[p][4]}
+                for p in params
+            ],
+        }
+        for key, (label, params) in OBJECTIVES.items()
+    ]
+
+
+def default_mission(name="inspection"):
+    """Descend, transit, inspect while holding station, return (relative moves: they need no
+    knowledge of the start position)."""
+    arrival = {"type": "arrival", "timeout_s": 90, "tolerance_m": 0.3}
+    return {
+        "schema_version": 1,
+        "name": name,
+        "scenario": None,
+        "environment": {},
+        "communications": {"enabled": False},
+        "phases": [
+            _phase("descend", {"type": "depth", "depth_change_m": 2, "speed_m_s": 0.2}, arrival),
+            _phase(
+                "transit",
+                {"type": "transit", "heading_deg": 0, "distance_m": 4, "speed_m_s": 0.25},
+                arrival,
+            ),
+            _phase("inspection", {"type": "hold"}, {"type": "time", "duration_s": 60}),
+            _phase("return", {"type": "return", "speed_m_s": 0.25}, {**arrival, "timeout_s": 120}),
+        ],
+    }
+
+
+def _phase(name, objective, transition):
+    return {
+        "name": name,
+        "objective": objective,
+        "transition": transition,
+        "equipment": {},
+        "offline": None,
+    }
+
+
+# ---------------------------------------------------------------- validation
+
+
+def clean_objective(value):
+    if not isinstance(value, dict) or value.get("type") not in OBJECTIVES:
+        raise error(422, "Choose an objective type for the phase.", None, repr(value)[:80])
+    kind = value["type"]
+    out = {"type": kind}
+    for key in OBJECTIVES[kind][1]:
+        label, unit, lo, hi, required = PARAMS[key]
+        number = require_number(
+            value.get(key), f"{label} ({unit})", minimum=lo, maximum=hi, allow_none=not required
+        )
+        if number is not None:
+            out[key] = number
+    if kind == "transit" and "heading_deg" not in out:
+        raise error(422, "A transit needs a heading.", "Enter the heading in degrees.")
+    if kind == "depth" and ("depth_m" in out) == ("depth_change_m" in out):
+        raise error(
+            422,
+            "Give either a target depth or a depth change, not both.",
+            "Fill exactly one of the two depth fields.",
+        )
+    return out
+
+
+def clean_transition(value, kind):
+    if not isinstance(value, dict):
+        raise error(422, "Choose how the phase ends.", None, repr(value)[:80])
+    if value.get("type") == "arrival":
+        if kind not in ARRIVAL:
+            raise error(
+                422,
+                f"'{OBJECTIVES[kind][0]}' has no arrival point.",
+                "End this phase after a fixed duration.",
+            )
+        timeout = require_number(
+            value.get("timeout_s"), "Timeout (s)", positive=True, maximum=MAX_DURATION_S
+        )
+        tolerance = require_number(
+            value.get("tolerance_m"),
+            "Arrival tolerance (m)",
+            positive=True,
+            maximum=100,
+            allow_none=True,
+        )
+        out = {"type": "arrival", "timeout_s": timeout}
+        if tolerance is not None:
+            out["tolerance_m"] = tolerance
+        return out
+    duration = require_number(
+        value.get("duration_s"), "Duration (s)", positive=True, maximum=MAX_DURATION_S
+    )
+    return {"type": "time", "duration_s": duration}
+
+
+def clean_phase(value, equipment_states):
+    if not isinstance(value, dict):
+        raise error(422, "Each phase must be a group of settings.")
+    name = require_text(value.get("name"), "Phase name", max_length=60)
+    objective = clean_objective(value.get("objective"))
+    transition = clean_transition(value.get("transition") or {}, objective["type"])
+    states = {}
+    for device, state in (value.get("equipment") or {}).items():
+        if state in (None, "", "keep"):
+            continue
+        supported = equipment_states.get(device)
+        if supported is None:
+            continue  # the device was removed: its setting is dropped
+        if state not in supported:
+            raise error(
+                422,
+                f"Phase {name}: {device} has no state {state!r}.",
+                "Choose one of the listed states.",
+            )
+        states[device] = state
+    return {
+        "name": name,
+        "objective": objective,
+        "transition": transition,
+        "equipment": states,
+        "offline": clean_offline(value.get("offline")),
+    }
+
+
+def clean_offline(value):
+    if not value:
+        return None
+    if not isinstance(value, dict) or len(value) != 1:
+        raise error(422, "Prescribed propulsion is thrust_N or wrench_N.", None, repr(value)[:80])
+    ((kind, values),) = value.items()
+    if kind not in ("thrust_N", "wrench_N") or not isinstance(values, list) or not values:
+        raise error(422, "Prescribed propulsion is thrust_N or wrench_N.", None, repr(value)[:80])
+    return {
+        kind: [require_number(v, "Prescribed force (N)", minimum=-1e5, maximum=1e5) for v in values]
+    }
+
+
+def clean_environment(value):
+    value = value if isinstance(value, dict) else {}
+    out = {}
+    speed = require_number(
+        value.get("current_speed_m_s"),
+        "Current speed (m/s)",
+        minimum=0,
+        maximum=10,
+        allow_none=True,
+    )
+    direction = require_number(
+        value.get("current_direction_deg"),
+        "Current direction (deg)",
+        minimum=-360,
+        maximum=360,
+        allow_none=True,
+    )
+    if speed is not None:
+        out["current_speed_m_s"] = speed
+        out["current_direction_deg"] = direction if direction is not None else 0.0
+    temperature = require_number(
+        value.get("water_temperature_C"),
+        "Water temperature (degC)",
+        minimum=-5,
+        maximum=40,
+        allow_none=True,
+    )
+    if temperature is not None:
+        out["water_temperature_C"] = temperature
+    density = require_number(
+        value.get("water_density_kg_m3"),
+        "Water density (kg/m3)",
+        minimum=900,
+        maximum=1100,
+        allow_none=True,
+    )
+    if density is not None:
+        out["water_density_kg_m3"] = density
+    return out
+
+
+def clean_communications(value, modems):
+    value = value if isinstance(value, dict) else {}
+    if not value.get("enabled") or not modems:
+        return {"enabled": False}
+    modem = value.get("modem") if value.get("modem") in modems else modems[0]
+    port = int(require_number(value.get("port", 5571), "DESERT port", minimum=1024, maximum=65535))
+    period = require_number(
+        value.get("period_s"), "Message period (s)", positive=True, maximum=3600, allow_none=True
+    )
+    size = require_number(
+        value.get("payload_bytes"),
+        "Message size (bytes)",
+        positive=True,
+        maximum=65536,
+        allow_none=True,
+    )
+    out = {"enabled": True, "modem": modem, "host": "127.0.0.1", "port": port}
+    if period is not None:
+        out["period_s"] = period
+    if size is not None:
+        out["payload_bytes"] = int(size)
+    return out
+
+
+def clean_mission(value, equipment_states, modems):
+    if not isinstance(value, dict):
+        raise error(422, "The mission must be a group of settings.")
+    phases = value.get("phases")
+    if not isinstance(phases, list) or not phases:
+        raise error(422, "A mission needs at least one phase.", "Add a phase.")
+    if len(phases) > MAX_PHASES:
+        raise error(422, f"A mission can have at most {MAX_PHASES} phases.")
+    cleaned = [clean_phase(p, equipment_states) for p in phases]
+    names = [p["name"] for p in cleaned]
+    if len(set(names)) != len(names):
+        raise error(422, "Two phases have the same name.", "Give every phase its own name.")
+    from .scenarios import clean_scenario
+
+    return {
+        "schema_version": 1,
+        "name": require_text(value.get("name") or "mission", "Mission name", max_length=60),
+        "scenario": clean_scenario(value.get("scenario")),
+        "environment": clean_environment(value.get("environment")),
+        "communications": clean_communications(value.get("communications"), modems),
+        "phases": cleaned,
+    }
+
+
+# ---------------------------------------------------------------- outputs
+
+
+def current_vector(environment):
+    speed = environment.get("current_speed_m_s")
+    if speed is None:
+        return None
+    angle = math.radians(environment.get("current_direction_deg") or 0.0)
+    return [round(speed * math.cos(angle), 12) + 0.0, round(speed * math.sin(angle), 12) + 0.0, 0.0]
+
+
+def phase_duration(phase):
+    t = phase["transition"]
+    return t["duration_s"] if t["type"] == "time" else t["timeout_s"]
+
+
+def _native_objective(objective):
+    kind = objective["type"]
+    out = {"type": NATIVE_TYPE.get(kind, kind)}
+    if kind == "waypoint":
+        out["target"] = [objective["x_m"], objective["y_m"], objective["z_m"]]
+    for key in ("depth_m", "depth_change_m", "distance_m", "speed_m_s"):
+        if key in objective:
+            out[key] = objective[key]
+    if "heading_deg" in objective:
+        out["heading_deg" if kind == "transit" else "yaw_deg"] = objective["heading_deg"]
+    return out
+
+
+def native_plan(mission):
+    """The plan :func:`holoenergy.native.plan.validate_plan` reads: world-frame waypoints,
+    time / arrival transitions, component states per phase, current and temperature."""
+    environment = mission.get("environment") or {}
+    current = current_vector(environment)
+    env = {}
+    if current is not None:
+        env["current_m_s"] = current
+    if environment.get("water_temperature_C") is not None:
+        env["water_temperature_C"] = environment["water_temperature_C"]
+    return {
+        "name": mission["name"],
+        "environment": env,
+        "phases": [
+            {
+                "name": p["name"],
+                "objective": _native_objective(p["objective"]),
+                "transition": dict(p["transition"]),
+                "component_states": dict(p["equipment"]),
+            }
+            for p in mission["phases"]
+        ],
+    }
+
+
+def offline_mission(mission, action_mode="thrusters", actuator_count=0):
+    """Energy-only mission (prescribed propulsion; arrival phases last their timeout)."""
+    from ...mission import Mission
+
+    environment = mission.get("environment") or {}
+    current = current_vector(environment)
+    phases = []
+    for p in mission["phases"]:
+        item = {"name": p["name"], "duration_s": phase_duration(p)}
+        if p["equipment"]:
+            item["component_states"] = dict(p["equipment"])
+        offline = p.get("offline")
+        key = "wrench_N" if action_mode == "wrench" else "thrust_N"
+        if offline and key in offline:
+            item["propulsion"] = {key: list(offline[key])}
+        for field in ("water_temperature_C", "water_density_kg_m3"):
+            if environment.get(field) is not None:
+                item[field] = environment[field]
+        if current is not None:
+            item["current_m_s"] = current
+        item["action"] = OBJECTIVES[p["objective"]["type"]][0]
+        phases.append(item)
+    document = {"schema_version": 1, "name": mission["name"], "phases": phases}
+    try:
+        return Mission.from_mapping(copy.deepcopy(document))
+    except CONFIG_ERRORS as exc:
+        raise config_failure(exc) from exc
+
+
+def _short(text):
+    if "applied by HoloEnergy" in text:
+        return "applied by HoloEnergy"
+    if "applied by HoloOcean" in text:
+        return "applied by HoloOcean"
+    return "recorded only"
+
+
+def environment_labels():
+    """How each quantity is used, from :data:`holoenergy.mission.ENVIRONMENT_STATUS`."""
+    out = {}
+    for key, modes in ENVIRONMENT_STATUS.items():
+        out[key] = {
+            "native": {"label": _short(modes["holoocean"]), "detail": modes["holoocean"]},
+            "offline": {"label": _short(modes["energy-only"]), "detail": modes["energy-only"]},
+        }
+    return out
+
+
+def mission_summary(mission):
+    total = sum(phase_duration(p) for p in mission["phases"])
+    arrival = any(p["transition"]["type"] == "arrival" for p in mission["phases"])
+    return {
+        "phase_count": len(mission["phases"]),
+        "max_duration_s": total,
+        "duration_is_upper_bound": arrival,
+        "ticks_per_sec": ((mission.get("scenario") or {}).get("ticks_per_sec")) or TICKS_PER_SEC,
+    }
