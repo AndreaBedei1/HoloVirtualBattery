@@ -24,7 +24,11 @@ def main():
     assert not installed.is_relative_to(source_root / "holoenergy"), installed
     package = importlib.resources.files("holoenergy")
     assert json.loads(package.joinpath("profiles/registry.json").read_text())
-    assert "<html" in package.joinpath("dashboard/index.html").read_text().lower()
+    assert "<html" in package.joinpath("dashboard/static/index.html").read_text().lower()
+    # The web application's ES modules ship with the wheel (static/js/*).
+    for name in ("main", "core", "state", "robot", "equipment", "mission", "simulation", "results"):
+        assert package.joinpath(f"dashboard/static/js/{name}.js").is_file(), name
+    assert package.joinpath("dashboard/static/app.css").is_file()
     for name in ("bluerov2_heavy", "generic_lightweight_rov", "generic_auv"):
         config = load_config(data={"profile": f"package:vehicles/{name}.yaml"})
         with EnergyAwareEnv(ReplayBackend(config), config=config) as env:

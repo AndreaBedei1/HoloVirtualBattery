@@ -424,3 +424,124 @@ sources:
     doi: 10.3390/electronics9091425
     notes: Local PDF electronics-09-01425.pdf (not redistributed); note docs/literature/lv2020_aukf.md.
 
+
+  # --- catalogue expansion verified on 2026-11-26 (parameters/catalogue_2026_11c.yaml) ---
+  - id: DS-WL-DVLA125-ELEC
+    type: official_documentation
+    title: 'Water Linked DVL documentation - Electrical connection (specification table lists DVL A50 and A125)'
+    publisher: Water Linked AS
+    url: https://docs.waterlinked.com/dvl/electrical/
+    accessed: '2026-11-26'
+    revision: 'not shown'
+  - id: DS-WL-UGPS-POWER
+    type: official_documentation
+    title: 'Water Linked Underwater GPS documentation - Power supply'
+    publisher: Water Linked AS
+    url: https://docs.waterlinked.com/underwater-gps/power-supply/
+    accessed: '2026-11-26'
+    revision: 'not shown'
+  - id: DS-NK-DVL1000-300M
+    type: manufacturer_datasheet
+    title: 'Nortek DVL 1000 (300 m, Generation 3) product datasheet PDF'
+    publisher: Nortek AS
+    url: https://www.nortekgroup.com/products/dvl-1000-300m/pdf
+    accessed: '2026-11-26'
+    revision: 'PDF generated on access (dated 11/26/2026); no revision number printed'
+  - id: DS-NK-NUCLEUS1000
+    type: manufacturer_datasheet
+    title: 'Nortek Nucleus 1000 (1000 m) product datasheet PDF'
+    publisher: Nortek AS
+    url: https://www.nortekgroup.com/products/nucleus1000-1000m/pdf
+    accessed: '2026-11-26'
+    revision: 'PDF generated on access (dated 11/26/2026); no revision number printed'
+  - id: DS-TD-PATHFINDER
+    type: manufacturer_datasheet
+    title: 'Teledyne RD Instruments Pathfinder Phased-Array DVL product datasheet (copy hosted by BlueZone Group)'
+    publisher: Teledyne Marine
+    url: https://bluezonegroup.com.au/wp-content/uploads/2022/03/pathfinder_datasheet_lr.pdf
+    accessed: '2026-11-26'
+    revision: 'Rev. Feb 2022'
+  - id: DS-CS-TRACKER650
+    type: manufacturer_webpage
+    title: 'Cerulean Sonar Tracker 650 product page (specifications table)'
+    publisher: Cerulean Sonar
+    url: https://ceruleansonar.com/products/tracker-650
+    accessed: '2026-11-26'
+    revision: 'not shown'
+  - id: DS-BR-OMNISCAN450SS
+    type: manufacturer_webpage
+    title: 'Cerulean Omniscan 450 SS (BR-102105) product page, Blue Robotics (Electrical table)'
+    publisher: Blue Robotics
+    url: https://bluerobotics.com/store/the-reef/cerulean-sidescan-sonar/
+    accessed: '2026-11-26'
+    revision: 'not shown'
+  - id: DS-BP-OCULUS-04
+    type: manufacturer_datasheet
+    title: 'Oculus M-Series Datasheet DA-148-P01443-04 (M370s, M750d, M1200d; copy hosted by VideoRay)'
+    publisher: Blueprint Subsea
+    url: https://download.videoray.com/documentation/mss/pdf/blueprint_subsea/oculus/Oculus_M-Series_Datasheet_EN.pdf
+    accessed: '2026-11-26'
+    revision: 'DA-148-P01443-04 (older than the Rev 10 cited by DS-BP-OCULUS)'
+  - id: DS-TD-BLUEVIEW-M900-2250
+    type: manufacturer_datasheet
+    title: 'Teledyne BlueView M900-2250-130 Series dual-frequency sonar datasheet (copy hosted by Unique Group)'
+    publisher: Teledyne BlueView
+    url: https://www.uniquegroup.com/wp-content/uploads/2022/10/Teledyne_BlueView_M900_2250_130.pdf
+    accessed: '2026-11-26'
+    revision: '(c) 2015 Teledyne BlueView; subject to change without notice'
+  - id: DS-IMX-852
+    type: manufacturer_webpage
+    title: 'Imagenex 852 Ultra-Miniature Imaging sonar product page (Underwater Hardware Specifications)'
+    publisher: Imagenex Technology Corp.
+    url: https://imagenex.com/products/852-ultra-miniature-imaging
+    accessed: '2026-11-26'
+    revision: 'page links 852 Spec Sheet rev8'
+  - id: DS-XS-MTI600
+    type: manufacturer_datasheet
+    title: 'MTi 600-series Datasheet, document MT1603P'
+    publisher: Xsens Technologies B.V.
+    url: https://www.xsens.com/hubfs/Downloads/Leaflets/MTi%20600-series%20Datasheet.pdf
+    accessed: '2026-11-26'
+    revision: 'MT1603P Revision 2020.B, Jun 2020'
+  - id: DS-AN-CERTUS-OEM
+    type: official_documentation
+    title: 'Certus OEM documentation - Hardware Specifications'
+    publisher: Advanced Navigation
+    url: https://docs.advancednavigation.com/certus-oem/OEM/HardwareSpecs.htm
+    accessed: '2026-11-26'
+    revision: 'not shown'
+  - id: DS-UB-NEOM8-R14
+    type: manufacturer_datasheet
+    title: 'NEO-M8 series data sheet UBX-15031086'
+    publisher: u-blox
+    url: https://content.u-blox.com/sites/default/files/NEO-M8-FW3_DataSheet_UBX-15031086.pdf
+    accessed: '2026-11-26'
+    revision: 'UBX-15031086 R14'
+  - id: DS-BR-BAR30
+    type: manufacturer_webpage
+    title: 'Bar30 High-Resolution 300m Depth/Pressure Sensor product page (Specifications)'
+    publisher: Blue Robotics
+    url: https://bluerobotics.com/store/sensors-sonars-cameras/sensors/bar30-sensor-r1/
+    accessed: '2026-11-26'
+    revision: 'not shown'
+  - id: DS-BR-CELSIUS
+    type: manufacturer_webpage
+    title: 'Celsius Fast-Response Temperature Sensor product page (Technical Details)'
+    publisher: Blue Robotics
+    url: https://bluerobotics.com/store/sensors-sonars-cameras/sensors/celsius-sensor-r1/
+    accessed: '2026-11-26'
+    revision: 'not shown'
+  - id: DS-BR-NEWTON
+    type: manufacturer_webpage
+    title: 'Newton Subsea Gripper product page (Specifications)'
+    publisher: Blue Robotics
+    url: https://bluerobotics.com/store/thrusters/grippers/newton-gripper-asm-r2-rp/
+    accessed: '2026-11-26'
+    revision: 'not shown'
+  - id: DS-BR-FATHOMX
+    type: manufacturer_webpage
+    title: 'Fathom-X Tether Interface Board (FATHOM-X-VP) product page (Electrical)'
+    publisher: Blue Robotics
+    url: https://bluerobotics.com/store/comm-control-power/tether-interface/fathom-x/
+    accessed: '2026-11-26'
+    revision: 'not shown'

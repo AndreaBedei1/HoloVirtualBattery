@@ -59,12 +59,38 @@ def test_detail_carries_source_location_and_conditions():
 
 def test_counts_add_up():
     counts = library_counts()
-    assert counts["total"] == sum(counts["by_kind"].values()) == 44
+    assert counts["total"] == sum(counts["by_kind"].values()) == 63
     assert counts["unconfigured"] >= 1
 
 
-def test_counts_match_the_published_claim_c32():
+def test_counts_match_the_catalogue_inventory():
+    # The 44-item library behind the published claim C32 (20 components, 13 modems, 7 actuators,
+    # 4 batteries; paper 6, datasheet 29, upper-bound/proxy 22, unconfigured 1) was extended on
+    # 2026-11-26 by 19 datasheet-backed components (docs/app/HARDWARE_CATALOGUE.md). The paper
+    # still describes the original 44; these are the counts of the extended library.
     counts = library_counts()
+    assert counts["by_kind"] == {"component": 39, "modem": 13, "actuator": 7, "battery": 4}
+    assert (counts["paper"], counts["datasheet"]) == (8, 43)
+    assert (counts["upper_bound_or_proxy"], counts["unconfigured"]) == (31, 1)
+
+
+# Items added on 2026-11-26 (docs/app/HARDWARE_CATALOGUE.md), after the published claim C32.
+ADDED_2026_11_26 = frozenset(
+    "advancednavigation-certus-oem blueprint-oculus-m1200d bluerobotics-bar30 bluerobotics-celsius "
+    "bluerobotics-fathom-x bluerobotics-newton-gripper cerulean-omniscan-450-ss "
+    "cerulean-tracker-650 imagenex-852 jetson-orin-nano nortek-dvl1000-300m nortek-nucleus1000 "
+    "raspberry-pi-5 teledyne-blueview-m900-2250 teledyne-pathfinder-600khz ublox-neo-m8n "
+    "waterlinked-dvl-a125 waterlinked-ugps-g2 xsens-mti-630".split()
+)
+
+
+def test_original_library_still_matches_the_published_claim_c32():
+    """The 44 items behind C32 keep their published counts; the extension only adds items."""
+    from holoenergy.hardware import hardware_library
+
+    original = [card for card in hardware_library() if card["id"] not in ADDED_2026_11_26]
+    counts = library_counts(original)
+    assert counts["total"] == 44
     assert counts["by_kind"] == {"component": 20, "modem": 13, "actuator": 7, "battery": 4}
     assert (counts["paper"], counts["datasheet"]) == (6, 29)
     assert (counts["upper_bound_or_proxy"], counts["unconfigured"]) == (22, 1)

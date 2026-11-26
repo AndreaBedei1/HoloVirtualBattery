@@ -21,6 +21,25 @@ components:
   ublox-zed-f9p: {manufacturer: u-blox, model: ZED-F9P, type: GNSS}
   vectornav-vn100-rugged: {manufacturer: VectorNav, model: VN-100 Rugged, type: IMU / AHRS}
   waterlinked-dvl-a50: {manufacturer: Water Linked, model: DVL A50, type: DVL}
+  advancednavigation-certus-oem: {manufacturer: Advanced Navigation, model: Certus OEM, type: GNSS-aided INS}
+  blueprint-oculus-m1200d: {manufacturer: Blueprint Subsea, model: Oculus M1200d, type: Imaging sonar}
+  bluerobotics-bar30: {manufacturer: Blue Robotics, model: Bar30 pressure sensor, type: Depth sensor}
+  bluerobotics-celsius: {manufacturer: Blue Robotics, model: Celsius temperature sensor, type: Temperature sensor}
+  bluerobotics-fathom-x: {manufacturer: Blue Robotics, model: Fathom-X tether interface board, type: Tether interface}
+  bluerobotics-newton-gripper: {manufacturer: Blue Robotics, model: Newton subsea gripper, type: Gripper}
+  cerulean-omniscan-450-ss: {manufacturer: Cerulean Sonar, model: Omniscan 450 SS, type: Side-scan sonar}
+  cerulean-tracker-650: {manufacturer: Cerulean Sonar, model: Tracker 650, type: DVL}
+  imagenex-852: {manufacturer: Imagenex, model: 852 Ultra-Miniature, type: Scanning sonar}
+  jetson-orin-nano: {manufacturer: NVIDIA, model: Jetson Orin Nano, type: Computer}
+  nortek-dvl1000-300m: {manufacturer: Nortek, model: DVL1000 (300 m), type: DVL}
+  nortek-nucleus1000: {manufacturer: Nortek, model: Nucleus1000, type: DVL + AHRS}
+  raspberry-pi-5: {manufacturer: Raspberry Pi, model: Raspberry Pi 5, type: Computer}
+  teledyne-blueview-m900-2250: {manufacturer: Teledyne BlueView, model: M900-2250-130, type: Imaging sonar}
+  teledyne-pathfinder-600khz: {manufacturer: Teledyne RDI, model: Pathfinder 600 kHz, type: DVL}
+  ublox-neo-m8n: {manufacturer: u-blox, model: NEO-M8N, type: GNSS}
+  waterlinked-dvl-a125: {manufacturer: Water Linked, model: DVL A125, type: DVL}
+  waterlinked-ugps-g2: {manufacturer: Water Linked, model: Underwater GPS G2 (topside), type: Acoustic positioning}
+  xsens-mti-630: {manufacturer: Xsens, model: MTi-630, type: IMU / AHRS}
 actuators:
   bluerobotics-t200: {manufacturer: Blue Robotics, model: T200, type: Thruster, evidence: bluerobotics_t200.static_force_power_curve}
   demo-auv-propulsor: {manufacturer: demonstration, model: AUV propulsor (user numbers), type: Propulsor}
