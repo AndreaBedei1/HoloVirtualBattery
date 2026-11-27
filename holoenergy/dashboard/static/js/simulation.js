@@ -69,7 +69,7 @@ function liveView(state, session) {
       <span>Phase: <strong>${phase || "unavailable"}</strong></span>
       <span>Sim time: <strong>${typeof simTime === "number" ? `${num(simTime, 4)} s` : "unavailable"}</strong></span>
       ${nat?.manual_status ? html`<span>Input: <strong>${nat.manual_status.replaceAll("_", " ")}</strong></span>` : ""}
-      ${nat?.position_m ? html`<span class="muted">Position ${nat.position_m.map((v) => num(v, 3)).join(", ")} m</span>` : ""}
+      ${nat?.position_m ? html`<span class="muted">Position ${nat.position_m.map((v) => (Math.abs(v) < 0.005 ? 0 : v).toFixed(2)).join(", ")} m</span>` : ""}
       ${nat?.current_m_s ? html`<span class="muted">Current ${nat.current_m_s.map((v) => num(v, 2)).join(", ")} m/s</span>` : ""}
       ${session?.state === "running" ? html`<button type="button" class="btn stop" data-action="stop">${icon("stop")} Stop and save</button>` : ""}</div>
     <dl class="tiles live-tiles">

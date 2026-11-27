@@ -702,3 +702,14 @@ def test_results_show_missing_values_as_unavailable_and_break_gaps():
     assert (
         series["gaps"] == 1 and None in series["time_s"] and series["power_equipment_W"][0] is None
     )
+
+
+def test_default_mission_turns_lights_and_camera_on_for_inspection_and_lights_off_after(server):
+    status, view = post(server, "/api/projects", {"name": "states", "robot": "bluerov2-heavy"})
+    assert status == 200
+    phases = {p["name"]: p for p in view["project"]["mission"]["phases"]}
+    on = phases["inspection"]["equipment"]
+    assert any(n.startswith("light") for n in on) and any("camera" in n for n in on)
+    assert set(on.values()) == {"ACTIVE"}
+    off = phases["return"]["equipment"]
+    assert off and all(n.startswith("light") and v == "OFF" for n, v in off.items())

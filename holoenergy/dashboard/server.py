@@ -79,6 +79,9 @@ def _make_handler(app, static_root):
 
     class Handler(BaseHTTPRequestHandler):
         timeout = 30  # seconds per socket operation: a stalled client frees its thread
+        # Keep-alive: the live view polls twice a second, and one new connection per request
+        # exhausts Windows socket buffers (ERR_NO_BUFFER_SPACE) during long runs.
+        protocol_version = "HTTP/1.1"
 
         def _send(self, status, content, kind):
             try:

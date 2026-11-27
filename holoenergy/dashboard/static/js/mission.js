@@ -17,7 +17,7 @@ function scenarioCreateForm(sc) {
   const loc = sc?.location || [0, 0, -2], rot = sc?.rotation || [0, 0, 0];
   return html`<form id="scenario-create" class="grid-3">
     <div class="field">${worlds.length
-      ? html`<label for="sc-world">World</label><select id="sc-world" name="world">${worlds.map((w) => html`<option ${w === (sc?.world || "PierHarbor") ? "selected" : ""}>${w}</option>`)}</select>`
+      ? html`<label for="sc-world">World</label><select id="sc-world" name="world">${worlds.map((w) => html`<option ${w === (sc?.world || (worlds.includes("SimpleUnderwater") ? "SimpleUnderwater" : worlds[0])) ? "selected" : ""}>${w}</option>`)}</select>`
       : html`<label for="sc-world">World</label><input id="sc-world" name="world" required value="${sc?.world || ""}"><span class="hint">No HoloOcean package found (${ref.worlds?.error || "not configured"}); type an installed world name.</span>`}</div>
     <div class="field"><label for="sc-agent">Vehicle agent type</label><select id="sc-agent" name="agent_type">${ref.agents.map((a) => html`<option ${a === agent ? "selected" : ""}>${a}</option>`)}</select></div>
     <div class="field"><span class="label">Frequency</span><p class="static">100 Hz</p></div>
