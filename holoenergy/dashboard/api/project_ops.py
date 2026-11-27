@@ -221,7 +221,15 @@ def apply(project, op, args):
         raise error(400, "Unknown operation.", None, repr(op)[:60])
     if not isinstance(args, dict):
         raise error(400, "Operation arguments must be an object.")
-    return handler(copy.deepcopy(project), args)
+    try:
+        return handler(copy.deepcopy(project), args)
+    except (TypeError, ValueError, AttributeError, KeyError, OverflowError, IndexError) as exc:
+        raise error(
+            422,
+            "A value of this change has the wrong type or is out of range.",
+            "Reload the page and repeat the change.",
+            f"{op}: {type(exc).__name__}",
+        ) from exc
 
 
 # ---------------------------------------------------------------- view model
@@ -274,7 +282,9 @@ def project_view(project, runs=()):
     }
     order = ("robot", "equipment", "mission", "simulation", "results")
     pending = next((s for s in order if stages[s]["status"] in ("error", "attention")), None)
-    if pending:
+    if runs and not any(stages[s]["status"] == "error" for s in order):
+        next_action = {"stage": "results", "label": "Review the results"}
+    elif pending:
         next_action = {
             "stage": pending,
             "label": {

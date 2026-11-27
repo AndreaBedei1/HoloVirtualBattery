@@ -94,6 +94,11 @@ def compare_runs(a, b, *, min_grade=None, dynamics_policy="conditional"):
     for key, label in SUBSYSTEMS:
         rows.append(_difference(label, "Wh", ca.get(key), cb.get(key)))
     verdict = outcome["verdict"]
+    caveats = comparability(a, b)
+    conclusion = VERDICTS.get(verdict, verdict).format(a=la, b=lb)
+    if caveats:
+        conclusion = "Not a like-for-like comparison (" + "; ".join(caveats) + "). " + conclusion
+    low, high = clean(outcome.get("difference_low_Wh")), clean(outcome.get("difference_high_Wh"))
     return plain(
         {
             "a": {
@@ -108,17 +113,18 @@ def compare_runs(a, b, *, min_grade=None, dynamics_policy="conditional"):
             },
             "rows": rows,
             "verdict": verdict,
-            "conclusion": VERDICTS.get(verdict, verdict).format(a=la, b=lb),
-            "interval_Wh": [
-                clean(outcome.get("difference_low_Wh")),
-                clean(outcome.get("difference_high_Wh")),
-            ],
+            "conclusion": conclusion,
+            "comparable": not caveats,
+            "caveats": caveats,
+            "interval_Wh": [low, high],
+            "interval_text": interval_text(low, high),
             "assumptions": outcome.get("assumptions") or [],
             "feasibility": {
                 "a": feasibility(a, min_grade, dynamics_policy),
                 "b": feasibility(b, min_grade, dynamics_policy),
             },
-            "same_mission": a.get("mission") == b.get("mission"),
+            "same_mission": schedule(a) == schedule(b),
+            "same_propulsion": propulsion(a) == propulsion(b),
             "policy": {"min_grade": min_grade, "dynamics_policy": dynamics_policy},
         }
     )
@@ -126,15 +132,55 @@ def compare_runs(a, b, *, min_grade=None, dynamics_policy="conditional"):
 
 def _difference(label, unit, va, vb):
     scale = max(abs(va) if is_number(va) else 0, abs(vb) if is_number(vb) else 0)
-    diff = va - vb if is_number(va) and is_number(vb) else None
+    a, b = clean(va, scale), clean(vb, scale)
+    diff = clean(a - b, scale) if a is not None and b is not None else None
     return {
         "label": label,
         "unit": unit,
-        "a": clean(va, scale),
-        "b": clean(vb, scale),
-        "difference": clean(diff, scale),
-        "percent": clean(100 * diff / vb, 100) if diff is not None and vb else None,
+        "a": a,
+        "b": b,
+        "difference": diff,
+        # no percentage of a zero (or residue) reference value
+        "percent": clean(100 * diff / b, 100) if diff is not None and b else None,
     }
+
+
+def schedule(report):
+    """The mission without its prescribed propulsion: phase names, durations, states."""
+    phases = (report.get("mission") or {}).get("phases") or []
+    return [
+        (p.get("name"), p.get("duration_s"), p.get("component_states") or {})
+        for p in phases
+        if isinstance(p, dict)
+    ]
+
+
+def propulsion(report):
+    phases = (report.get("mission") or {}).get("phases") or []
+    return [p.get("propulsion") for p in phases if isinstance(p, dict)]
+
+
+def comparability(a, b):
+    """Reasons why a ranking of A and B would compare unlike runs (stated in the verdict)."""
+    from .runs import source_of
+
+    out = []
+    if schedule(a) != schedule(b):
+        out.append("the mission schedules differ")
+    if source_of(a) != source_of(b):
+        out.append("one run is offline, the other ran in HoloOcean")
+    for side, report in (("this run", a), ("the other run", b)):
+        if report.get("partial") or report.get("completed") is False:
+            out.append(f"{side} stopped before the end")
+    return out
+
+
+def interval_text(low, high):
+    if low is None and high is None:
+        return "not bounded by the evidence: it is open below and above"
+    lo = "open below" if low is None else f"from {low:.3g} Wh"
+    hi = "open above" if high is None else f"to {high:.3g} Wh"
+    return f"{lo} {hi}"
 
 
 def legacy_compare(a, b):
@@ -174,6 +220,7 @@ def legacy_compare(a, b):
                 "lower": "a" if na < nb else "b" if nb < na else "tie",
             },
             "policies": rows,
-            "same_mission": a.get("mission") == b.get("mission"),
+            "same_mission": schedule(a) == schedule(b),
+            "same_propulsion": propulsion(a) == propulsion(b),
         }
     )

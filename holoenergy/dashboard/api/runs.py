@@ -177,7 +177,11 @@ def execute_run(prepared, runs_dir):
 
 
 def run_energy_only(body, runs_dir):
-    """Energy-only run (blocking); the report is saved next to the other runs."""
+    """Energy-only run (blocking); the report is saved next to the other runs. Refused while
+    a background job runs (one energy-only computation at a time)."""
+    with _JOBS_LOCK:
+        if any(j["status"] == "running" for j in _JOBS.values()):
+            raise error(409, "Another run is still in progress.", "Wait for it to finish.")
     return execute_run(prepare_run(body), runs_dir)
 
 
@@ -283,38 +287,60 @@ def list_runs(runs_dir, project_ids=None):
     """Saved runs, newest last (optionally only those of the given projects)."""
     folder = Path(runs_dir) if runs_dir is not None else None
     if folder is None or not folder.is_dir():
-        return {"directory": None if folder is None else str(folder), "runs": []}
+        return {"directory": None if folder is None else folder.name, "runs": []}
     runs = []
     for path in sorted(folder.glob("*.json"))[-MAX_RUNS_LISTED:]:
-        try:
-            report = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+        row = _summary(path)
+        if row is None:
             continue
-        if not isinstance(report, dict) or not is_number(report.get("terminal_energy_Wh")):
+        if project_ids is not None and row["project_id"] not in project_ids:
             continue
-        if project_ids is not None and report.get("project_id") not in project_ids:
-            continue
-        evidence = report.get("evidence") or {}
-        runs.append(
-            {
-                "file": path.name,
-                "run_id": report.get("run_id"),
-                "label": report.get("label"),
-                "project_id": report.get("project_id"),
-                "source": source_of(report),
-                "completed": not report.get("partial") and report.get("completed", True),
-                "duration_s": report.get("duration_s"),
-                "terminal_energy_Wh": report.get("terminal_energy_Wh"),
-                "soc_loss": report.get("soc_loss"),
-                "soc_final": report.get("soc_final"),
-                "peak_current_A": report.get("peak_current_A"),
-                "minimum_voltage_V": report.get("minimum_voltage_V"),
-                "category_energy_Wh": report.get("category_energy_Wh"),
-                "evidence_share_percent": evidence.get("share_percent"),
-                "upper_bound_share_percent": evidence.get("upper_bound_share_percent"),
-            }
-        )
-    return {"directory": str(folder), "runs": plain(runs)}
+        runs.append(row)
+    return {"directory": folder.name, "runs": plain(runs)}
+
+
+_SUMMARIES = {}
+_SUMMARIES_LOCK = threading.Lock()
+
+
+def _summary(path):
+    """Listing row of one saved run, cached by modification time and size."""
+    try:
+        stat = path.stat()
+    except OSError:
+        return None
+    key = (stat.st_mtime_ns, stat.st_size)
+    with _SUMMARIES_LOCK:
+        cached = _SUMMARIES.get(path)
+    if cached and cached[0] == key:
+        return cached[1]
+    try:
+        report = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, RecursionError):
+        report = None
+    row = None
+    if isinstance(report, dict) and is_number(report.get("terminal_energy_Wh")):
+        evidence = report.get("evidence") if isinstance(report.get("evidence"), dict) else {}
+        row = {
+            "file": path.name,
+            "run_id": report.get("run_id"),
+            "label": report.get("label"),
+            "project_id": report.get("project_id"),
+            "source": source_of(report),
+            "completed": not report.get("partial") and report.get("completed", True),
+            "duration_s": report.get("duration_s"),
+            "terminal_energy_Wh": report.get("terminal_energy_Wh"),
+            "soc_loss": report.get("soc_loss"),
+            "soc_final": report.get("soc_final"),
+            "peak_current_A": report.get("peak_current_A"),
+            "minimum_voltage_V": report.get("minimum_voltage_V"),
+            "category_energy_Wh": report.get("category_energy_Wh"),
+            "evidence_share_percent": evidence.get("share_percent"),
+            "upper_bound_share_percent": evidence.get("upper_bound_share_percent"),
+        }
+    with _SUMMARIES_LOCK:
+        _SUMMARIES[path] = (key, row)
+    return row
 
 
 def source_of(report):

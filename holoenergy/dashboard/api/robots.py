@@ -160,6 +160,7 @@ def new_robot(kind, key=None):
 
 _RESOLVED = {}
 _RESOLVED_MAX = 16
+_RESOLVED_LOCK = __import__("threading").Lock()
 
 
 def resolve(document):
@@ -170,12 +171,15 @@ def resolve(document):
     from ...config import load_config
 
     key = json.dumps(document, sort_keys=True, default=str)
-    if key not in _RESOLVED:
-        config = load_config(data=copy.deepcopy(document))
-        if len(_RESOLVED) >= _RESOLVED_MAX:
-            _RESOLVED.pop(next(iter(_RESOLVED)))
-        _RESOLVED[key] = config
-    return copy.deepcopy(_RESOLVED[key])
+    with _RESOLVED_LOCK:
+        cached = _RESOLVED.get(key)
+    if cached is None:
+        cached = load_config(data=copy.deepcopy(document))
+        with _RESOLVED_LOCK:
+            if len(_RESOLVED) >= _RESOLVED_MAX:
+                _RESOLVED.pop(next(iter(_RESOLVED)))
+            _RESOLVED[key] = cached
+    return copy.deepcopy(cached)
 
 
 def _battery_view(document, config):
@@ -260,6 +264,10 @@ def robot_cards():
                 **{k: view[k] for k in CARD_KEYS},
             }
         )
+    names = [c["name"] for c in cards]
+    for c in cards:
+        if names.count(c["name"]) > 1:
+            c["name"] = f"{c['name']} ({c['key']})"
     custom = robot_view(new_robot("custom"))
     cards.append(
         {

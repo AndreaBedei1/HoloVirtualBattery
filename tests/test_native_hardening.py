@@ -286,13 +286,19 @@ def test_spawn_failures_are_job_errors(tmp_path):
 
 # --------------------------------------------------------------------- isolation
 def test_forbidden_roots_and_instance_prefix():
-    for path in (
-        "F:/Andrea/holoocean_patched_root_slot0/Ocean/Windows/Holodeck/Binaries/Win64/Holodeck.exe",
-        str(
-            Path(os.environ.get("LOCALAPPDATA", "C:/x"))
-            / "holoocean/2.3.0/worlds/Ocean/Holodeck.exe"
-        ),
-    ):
+    # The forbidden roots are Windows drive paths of this machine's other projects.
+    windows_roots = (
+        (
+            "F:/Andrea/holoocean_patched_root_slot0/Ocean/Windows/Holodeck/Binaries/Win64/Holodeck.exe",
+            str(
+                Path(os.environ.get("LOCALAPPDATA", "C:/x"))
+                / "holoocean/2.3.0/worlds/Ocean/Holodeck.exe"
+            ),
+        )
+        if sys.platform == "win32"
+        else ()
+    )
+    for path in windows_roots:
         with pytest.raises(BackendError):
             check_allowed(path)
     processes = [

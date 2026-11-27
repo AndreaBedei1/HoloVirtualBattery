@@ -5,6 +5,7 @@ rules of :func:`holoenergy.robot.user_component`."""
 from __future__ import annotations
 
 import math
+import re
 
 from .equipment import CATEGORIES, PROFILE_CATEGORY, STANDARD_STATES
 from .errors import (
@@ -17,6 +18,8 @@ from .errors import (
     require_identifier,
 )
 from .rails import rails_of
+
+URL = re.compile(r"^https?://[A-Za-z0-9.-]+(:\d{1,5})?(/\S*)?$")
 
 SOURCE_TYPES = ("user_supplied", "datasheet", "measurement", "paper", "dataset", "assumption")
 
@@ -110,6 +113,19 @@ def _supply(value):
     return [low, high]
 
 
+def _url(value):
+    """``http(s)://host/...`` with a host, else a plain refusal."""
+    url = str(value or "").strip() or None
+    if url is not None and (not URL.match(url) or len(url) > 500):
+        raise error(
+            422,
+            "The source link must be a full web address (http:// or https:// and a host).",
+            "Paste the full address of the datasheet or paper, or give its DOI instead.",
+            repr(url[:200]),
+        )
+    return url
+
+
 def custom_states(rows, supply):
     """States from dialog rows ``{state, power_W | current_A}``; current x supply voltage."""
     if not isinstance(rows, list) or not rows:
@@ -134,6 +150,10 @@ def custom_states(rows, supply):
                     "Enter a single supply voltage (low = high), or enter the power in W.",
                 )
             power = amps * supply[0]
+        if state in states:
+            raise error(
+                422, f"The state {state} is given twice.", "Give each state a different name."
+            )
         states[state] = power
     return parse_states(states)
 
@@ -151,20 +171,21 @@ def custom_hardware(robot, body):
     initial = str(body.get("initial_state") or next(iter(states))).upper()
     if initial not in states and initial != "OFF":
         raise error(422, f"The initial state {initial} is not one of the device's states.", None)
+    if initial != "OFF" and states.get(initial) is None:
+        raise error(
+            422,
+            f"The initial state {initial} has no power value.",
+            "Enter its power or current, or choose another initial state.",
+        )
     source = body.get("source") or {}
+    if not isinstance(source, dict):
+        raise error(422, "The provenance must be a group of fields.", None, type(source).__name__)
     source_type = source.get("type") or "user_supplied"
     if source_type not in SOURCE_TYPES:
         raise error(
             422, "Unknown source type.", "Choose one of the listed source types.", repr(source_type)
         )
-    url = str(source.get("url") or "").strip() or None
-    if url is not None and not url.startswith(("http://", "https://")):
-        raise error(
-            422,
-            "The source link must be a web address starting with http:// or https://.",
-            "Paste the full address of the datasheet or paper, or give its DOI instead.",
-            repr(url[:200]),
-        )
+    url = _url(source.get("url"))
     rail = str(body.get("rail") or "")
     if rail and rail not in {r.get("name") for r in rails_of(robot["document"])}:
         raise error(
@@ -188,6 +209,14 @@ def custom_hardware(robot, body):
     component = dict(made["component"])
     if initial in (component.get("states") or {}) or initial == "OFF":
         component["initial_state"] = initial
+    if source_type == "user_supplied":
+        noted = [
+            f"{label}: {str(source.get(key)).strip()[:200]}"
+            for key, label in (("citation", "reference"), ("url", "link"), ("doi", "DOI"))
+            if str(source.get(key) or "").strip()
+        ]
+        if noted:  # recorded with the device; the values stay user supplied (grade D)
+            component["notes"] = "User supplied; " + "; ".join(noted)
     return {**made, "component": component}
 
 
@@ -197,14 +226,7 @@ def legacy_custom_component(body):
 
     parsed = parse_states(body.get("states"))
     supply = _supply(body.get("supply_V"))
-    url = str(body.get("url") or "").strip() or None
-    if url is not None and not url.startswith(("http://", "https://")):
-        raise error(
-            422,
-            "The source link must be a web address starting with http:// or https://.",
-            "Paste the full address of the datasheet or paper, or give its DOI instead.",
-            repr(url[:200]),
-        )
+    url = _url(body.get("url"))
     try:
         return user_component(
             str(body.get("name", "")).strip(),

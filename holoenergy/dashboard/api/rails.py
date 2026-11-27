@@ -68,6 +68,8 @@ def update_rail(robot, name, fields):
 
 
 def remove_rail(robot, name):
+    if name not in {r.get("name") for r in rails_of(robot["document"])}:
+        raise error(404, f"No rail is called {name!r}.", "Reload the page.")
     users = [c.get("name") for c in entries(robot["document"]) if c.get("rail") == name]
     if users:
         raise error(

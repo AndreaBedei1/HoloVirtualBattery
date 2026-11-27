@@ -38,8 +38,12 @@ def installed_worlds(package_dir=None):
     if module is not None and hasattr(module, "installed_worlds"):
         try:
             found = list(module.installed_worlds(None))
-            names = [w["name"] if isinstance(w, dict) else str(w) for w in found]
-            return {"worlds": names, "source": "native"}
+            names = [
+                w["name"] if isinstance(w, dict) else str(w)
+                for w in found
+                if not isinstance(w, dict) or w.get("underwater", True)
+            ]
+            return {"worlds": _ordered(names), "source": "native"}
         except Exception:  # noqa: BLE001 - fall back to the package config below
             pass
     path = package_dir or os.environ.get(PACKAGE_ENV)
@@ -57,9 +61,16 @@ def installed_worlds(package_dir=None):
     except (OSError, ValueError):
         return {"worlds": [], "source": None, "error": "HoloOcean package config not readable"}
     worlds = [
-        w.get("name") for w in data.get("worlds", []) if isinstance(w, dict) and w.get("name")
+        w.get("name")
+        for w in data.get("worlds", [])
+        if isinstance(w, dict) and w.get("name") and "env_min" in w  # underwater worlds
     ]
-    return {"worlds": worlds, "source": "package config"}
+    return {"worlds": _ordered(worlds), "source": "package config"}
+
+
+def _ordered(names):
+    """SimpleUnderwater (light) first: the default; then the others."""
+    return sorted(names, key=lambda n: (n != "SimpleUnderwater", n))
 
 
 def agent_types():
@@ -249,7 +260,7 @@ def compatibility(scenario, robot_view, document=None):
         return [
             {
                 "severity": "error",
-                "message": "No HoloOcean scenario: create or import one in Mission.",
+                "message": "No HoloOcean scenario yet: create one or import a scenario JSON.",
             }
         ]
     notes = []
@@ -287,7 +298,14 @@ def compatibility(scenario, robot_view, document=None):
             result = {"errors": [str(exc) or type(exc).__name__], "warnings": [], "notes": []}
         if agent:
             notes += [{"severity": "error", "message": m} for m in result.get("errors", [])]
-        notes += [{"severity": "info", "message": m} for m in result.get("notes", [])]
+        if result.get("mapping") == "direct":
+            notes.append(
+                {
+                    "severity": "info",
+                    "message": "The robot's thrusters are the HoloOcean "
+                    f"{scenario.get('agent_type')}'s own thrusters.",
+                }
+            )
         notes += [
             {"severity": "info", "message": m}
             for m in result.get("warnings", [])

@@ -47,7 +47,26 @@ def new_project(name="Inspection mission", robot_key=DEFAULT_ROBOT):
         "mission": default_mission(),
         "simulation": {"manual": {"dead_zone": 0.1}},
     }
-    return project
+    return with_inspection_states(project)
+
+
+def with_inspection_states(project):
+    """Inspection phase: cameras and lights ACTIVE; return phase: lights OFF (as the native
+    default mission does). Only states the profiles define are used."""
+    states = equipment_states(project)
+    on = {
+        n: "ACTIVE"
+        for n, s in states.items()
+        if ("camera" in n or n.startswith("light")) and "ACTIVE" in s
+    }
+    off = {n: "OFF" for n, s in states.items() if n.startswith("light") and "OFF" in s}
+    mission = copy.deepcopy(project["mission"])
+    for phase in mission["phases"]:
+        if phase["name"] == "inspection":
+            phase["equipment"] = {**on, **phase.get("equipment", {})}
+        if phase["name"] == "return":
+            phase["equipment"] = {**off, **phase.get("equipment", {})}
+    return {**project, "mission": mission}
 
 
 class ProjectStore:
@@ -56,6 +75,12 @@ class ProjectStore:
     def __init__(self, folder):
         self.folder = Path(folder)
         self.lock = threading.RLock()
+        self._locks = {}
+
+    def lock_for(self, project_id):
+        """One lock per project: read-modify-write and delete never interleave."""
+        with self.lock:
+            return self._locks.setdefault(project_id, threading.RLock())
 
     def _path(self, project_id):
         if not isinstance(project_id, str) or not PROJECT_ID.match(project_id):
@@ -71,21 +96,23 @@ class ProjectStore:
         for path in sorted(self.folder.glob("p-*.json"))[:MAX_PROJECTS]:
             try:
                 data = json.loads(path.read_text(encoding="utf-8"))
-            except (OSError, ValueError):
+            except (OSError, ValueError, RecursionError):
+                out.append({"id": path.stem, "name": path.name, "invalid": True})
                 continue
             if not isinstance(data, dict) or not PROJECT_ID.match(str(data.get("id", ""))):
                 continue
+            robot = data.get("robot") if isinstance(data.get("robot"), dict) else {}
+            key = robot.get("key") or robot.get("derived_from") or "custom"
             out.append(
                 {
                     "id": data["id"],
-                    "name": data.get("name"),
-                    "modified": data.get("modified"),
-                    "variant_of": data.get("variant_of"),
-                    "robot": robots.short_name(
-                        data["robot"].get("key") or data["robot"].get("derived_from") or "custom"
-                    )
-                    if isinstance(data.get("robot"), dict)
+                    "name": str(data.get("name") or "")[:80],
+                    "modified": str(data.get("modified") or ""),
+                    "variant_of": data.get("variant_of")
+                    if isinstance(data.get("variant_of"), str)
                     else None,
+                    "robot": robots.short_name(key) if isinstance(key, str) else None,
+                    "invalid": validate_project(data) is not None,
                 }
             )
         return sorted(out, key=lambda p: p.get("modified") or "", reverse=True)
@@ -110,7 +137,7 @@ class ProjectStore:
         return data
 
     def save(self, project):
-        project = {**project, "modified": _now()}
+        project = {**project, "modified": _now(), "revision": int(project.get("revision") or 0) + 1}
         path = self._path(project["id"])
         with self.lock:
             self.folder.mkdir(parents=True, exist_ok=True)
@@ -128,7 +155,7 @@ class ProjectStore:
 
     def delete(self, project_id):
         path = self._path(project_id)
-        with self.lock:
+        with self.lock_for(project_id), self.lock:
             if not path.is_file():
                 raise error(
                     404, "This project does not exist.", "Open another project.", project_id
@@ -174,9 +201,9 @@ class ProjectStore:
             "dynamics": robot.get("dynamics"),
             "document": robot["document"],
         }
-        from .errors import check_robot_shape
-
-        check_robot_shape(project["robot"]["document"])
+        problem = validate_project({**project, "mission": data.get("mission") or {}})
+        if problem:
+            raise error(422, "The project file is not valid.", problem, problem)
         project["mission"] = refit_mission(project, data.get("mission") or default_mission())
         project["simulation"] = (
             data.get("simulation")
@@ -184,6 +211,40 @@ class ProjectStore:
             else project["simulation"]
         )
         return self.save(project)
+
+
+def validate_project(data):
+    """``None`` if the project's fields have the expected types, else the first problem."""
+    from .errors import ApiError, check_robot_shape
+
+    robot = data.get("robot")
+    if not isinstance(robot, dict) or robot.get("kind") not in ("predefined", "custom"):
+        return "robot.kind must be predefined or custom"
+    for key in ("key", "derived_from"):
+        if robot.get(key) is not None and not isinstance(robot[key], str):
+            return f"robot.{key} must be a text or empty"
+    if robot["kind"] == "predefined" and robot.get("key") not in robots.vehicle_keys():
+        return "robot.key names no packaged robot"
+    if robot.get("derived_from") is not None and robot["derived_from"] not in robots.vehicle_keys():
+        return "robot.derived_from names no packaged robot"
+    dynamics = robot.get("dynamics")
+    if dynamics is not None and not (
+        isinstance(dynamics, dict)
+        and all(v is None or isinstance(v, str) for v in dynamics.values())
+    ):
+        return "robot.dynamics must map mode/agent to texts"
+    if not isinstance(robot.get("document"), dict):
+        return "robot.document must be a mapping"
+    try:
+        check_robot_shape(robot["document"])
+    except ApiError as exc:
+        return exc.payload["summary"]
+    for key in ("name", "modified"):
+        if data.get(key) is not None and not isinstance(data[key], str):
+            return f"{key} must be a text"
+    if data.get("mission") is not None and not isinstance(data["mission"], dict):
+        return "mission must be a mapping"
+    return None
 
 
 def equipment_states(project):

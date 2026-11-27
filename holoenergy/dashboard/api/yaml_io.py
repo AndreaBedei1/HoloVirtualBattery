@@ -46,6 +46,13 @@ def load_text(text):
     try:
         data = loader.get_single_data()
     except yaml.composer.ComposerError as exc:
+        if "single document" in str(exc):
+            raise error(
+                422,
+                "The file contains several YAML documents ('---' separators).",
+                "Keep one robot or mission per file.",
+                "multiple documents",
+            ) from exc
         raise error(
             422,
             "The file uses YAML anchors or aliases (&name, *name) or is too large; the importer "

@@ -23,6 +23,7 @@ STATIC = {
 }
 MODULE = re.compile(r"^/js/([a-z_]+)\.js$")
 MAX_BODY = 4_000_000
+MAX_DRAIN = 16_000_000  # a larger refused body is not read; the connection closes
 CSP = (
     "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; "
     "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
@@ -45,7 +46,7 @@ def _split_host(value):
     else:
         host, port = value, None
     if port is not None:
-        if not port.isdigit():
+        if not (port.isascii() and port.isdigit()) or len(port) > 5:
             return None, None
         port = int(port)
     return host.lower(), port
@@ -77,6 +78,8 @@ def _make_handler(app, static_root):
     from . import api
 
     class Handler(BaseHTTPRequestHandler):
+        timeout = 30  # seconds per socket operation: a stalled client frees its thread
+
         def _send(self, status, content, kind):
             try:
                 self.send_response(status)
@@ -171,11 +174,15 @@ def _make_handler(app, static_root):
         def _refuse(self, code, length):
             # Read (and discard) a bounded body first: closing with unread data makes the client
             # see a connection reset instead of the status code.
-            if 0 < length <= MAX_BODY:
-                try:
-                    self.rfile.read(length)
-                except OSError:
-                    pass
+            remaining = min(length, MAX_DRAIN) if length > 0 else 0
+            try:
+                while remaining > 0:
+                    chunk = self.rfile.read(min(remaining, 65536))
+                    if not chunk:
+                        break
+                    remaining -= len(chunk)
+            except OSError:
+                pass
             self.close_connection = True
             try:
                 self.send_error(code)
@@ -197,11 +204,11 @@ def _make_handler(app, static_root):
                 self._refuse(415, length)
                 return
             if length < 0 or length > MAX_BODY:
-                self._refuse(413, -1)
+                self._refuse(413, length)
                 return
             try:
                 body = json.loads(self.rfile.read(length) or b"{}")
-            except ValueError:
+            except (ValueError, RecursionError):
                 self._bad("Request body is not JSON.", "invalid JSON")
                 return
             if not isinstance(body, dict):
@@ -292,10 +299,12 @@ class DashboardServer:
             try:
                 data, _ = self.udp.recvfrom(65535)
                 self.store.accept(json.loads(data))
-            except (socket.timeout, ValueError, UnicodeError):
+            except (socket.timeout, ValueError, UnicodeError, RecursionError):
                 continue
             except OSError:
                 break
+            except Exception:  # noqa: BLE001 - one bad datagram never stops the receiver
+                continue
 
     def start(self):
         if self.threads:

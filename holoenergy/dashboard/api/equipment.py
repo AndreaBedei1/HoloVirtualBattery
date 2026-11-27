@@ -210,8 +210,34 @@ def rename_item(robot, name, new_name):
             422, f"Another device is already called {new_name}.", "Choose a different name."
         )
     i = _find(items, name)
-    items[i] = {**items[i], "name": new_name}
-    return _with_components(robot, items)
+    item = {**items[i], "name": new_name}
+    old_prefix, new_prefix = f"user.{name}.", f"user.{new_name}."
+    states = item.get("states")
+    if isinstance(states, dict):  # the device's own records follow its name
+        item["states"] = {
+            s: {**spec, "evidence": new_prefix + spec["evidence"][len(old_prefix) :]}
+            if isinstance(spec, dict) and str(spec.get("evidence", "")).startswith(old_prefix)
+            else spec
+            for s, spec in states.items()
+        }
+    items[i] = item
+    out = _with_components(robot, items)
+    document = copy.deepcopy(out["document"])
+    evidence = document.get("evidence")
+    if isinstance(evidence, dict):
+        evidence["records"] = [
+            {**r, "id": new_prefix + r["id"][len(old_prefix) :], "component": new_name}
+            if str(r.get("id", "")).startswith(old_prefix)
+            else r
+            for r in evidence.get("records", [])
+        ]
+        for source in evidence.get("sources", []):
+            if source.get("id") == f"USER-{name}":
+                source["id"] = f"USER-{new_name}"
+        for record in evidence.get("records", []):
+            if record.get("sources") == [f"USER-{name}"]:
+                record["sources"] = [f"USER-{new_name}"]
+    return {**out, "document": document}
 
 
 def set_initial_state(robot, name, state, supported):
@@ -275,6 +301,14 @@ def install_custom(robot, made):
     name = made["component"]["name"]
     if name in _names(robot):
         raise error(422, f"Another device is already called {name}.", "Choose a different name.")
+    known = {r.get("id") for r in (robot["document"].get("evidence") or {}).get("records", [])}
+    clash = sorted(known & {r["id"] for r in made["records"]})
+    if clash:
+        raise error(
+            422,
+            f"Evidence records {', '.join(clash)} exist already.",
+            "Choose another device name.",
+        )
     items = entries(robot["document"]) + [made["component"]]
     out = _with_components(robot, items)
     document = copy.deepcopy(out["document"])

@@ -113,8 +113,28 @@ _ROBOT_MAPPINGS = (
 _ROBOT_LISTS = ("actuators", "rails", "components")
 
 
+def check_profiles(value, where="robot"):
+    """The web application reads packaged profiles only: a file path in a document could
+    make the server read (and echo) any local file."""
+    if isinstance(value, dict):
+        ref = value.get("profile")
+        if ref is not None and not (isinstance(ref, str) and ref.startswith("package:")):
+            raise error(
+                422,
+                "Only packaged profiles (package:...) can be referenced in the web application.",
+                "Copy the profile's settings into the document, or load the file from Python.",
+                f"{where}.profile is not a package reference",
+            )
+        for key, item in value.items():
+            check_profiles(item, f"{where}.{key}")
+    elif isinstance(value, list):
+        for i, item in enumerate(value):
+            check_profiles(item, f"{where}[{i}]")
+
+
 def check_robot_shape(robot):
     """Plain-language rejection of wrongly typed top-level sections (e.g. ``battery: 5``)."""
+    check_profiles(robot)
     for key in _ROBOT_MAPPINGS:
         if key in robot and not isinstance(robot[key], dict):
             raise error(

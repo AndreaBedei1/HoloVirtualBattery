@@ -74,9 +74,18 @@ class App:
         return project_ops.project_view(project, self.project_runs(project))
 
     def op(self, project_id, body):
-        project = self.projects.get(project_id)
-        changed = project_ops.apply(project, body.get("op"), body.get("args") or {})
-        saved = self.projects.save(changed)
+        with self.projects.lock_for(project_id):
+            project = self.projects.get(project_id)
+            expected = body.get("revision")
+            if expected is not None and expected != project.get("revision", 0):
+                raise error(
+                    409,
+                    "This project was changed elsewhere (another tab or window).",
+                    "Reload the page to see the current version, then repeat the change.",
+                    f"revision {expected} != {project.get('revision', 0)}",
+                )
+            changed = project_ops.apply(project, body.get("op"), body.get("args") or {})
+            saved = self.projects.save(changed)
         return project_ops.project_view(saved, self.project_runs(saved))
 
     def create(self, body):

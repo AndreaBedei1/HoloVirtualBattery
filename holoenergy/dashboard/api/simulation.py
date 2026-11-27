@@ -25,6 +25,8 @@ AXES = ("surge", "sway", "heave", "yaw")
 MAX_COMMANDS_PER_S = 60
 FINAL = ("completed", "stopped", "failed")
 NATIVE_MODE = {"auto": "automatic", "manual": "manual"}
+STOP_GRACE_S = 90.0  # longer than the launcher's own 60 s stop timeout
+REPORT_WAIT_S = 30.0
 
 
 def default_launcher_factory():
@@ -114,24 +116,61 @@ class SimulationManager:
             return str(exc) or type(exc).__name__
         return None
 
+    def _refresh(self, session):
+        """Session state from the handle (never trusted from the cache alone)."""
+        try:
+            detail = session["handle"].status() or {}
+        except Exception as exc:  # noqa: BLE001
+            detail = {"state": "failed", "last_error": type(exc).__name__}
+        state = detail.get("state") or session["state"]
+        if session["state"] == "stopping" and state not in FINAL:
+            if time.monotonic() - session.get("stop_requested", time.monotonic()) > STOP_GRACE_S:
+                kill = getattr(session["handle"], "kill", None)  # the runner ignored the stop
+                if callable(kill):
+                    try:
+                        kill()
+                    except Exception:  # noqa: BLE001 - reported below as a failed stop
+                        pass
+                detail = {**detail, "last_error": "the runner did not stop in time"}
+                state = "failed"
+            else:
+                state = "stopping"
+        session["state"] = state
+        session["detail"] = detail
+        if state in FINAL and session["saved"] is None:
+            session["saved"] = index_native_run(self.runs_dir, session, detail)
+        return state, detail
+
     def start(self, project, mode, label=None):
         self._require()
-        if mode not in NATIVE_MODE:
-            raise error(400, "Choose the automatic mission or manual piloting.", None, repr(mode))
+        if not isinstance(mode, str) or mode not in NATIVE_MODE:
+            raise error(
+                400, "Choose the automatic mission or manual piloting.", None, repr(mode)[:40]
+            )
         job = self.build_job(project, mode, label)
         with self.lock:
-            if self.session and self.session["state"] not in FINAL:
-                raise error(409, "A HoloOcean session is already running.", "Stop it first.")
+            if self.session is not None:
+                if self.session.get("handle") is None:
+                    raise error(409, "A HoloOcean session is starting.", "Wait a moment.")
+                state, _ = self._refresh(self.session)
+                if state not in FINAL:
+                    raise error(409, "A HoloOcean session is already running.", "Stop it first.")
             self.runs_dir.mkdir(parents=True, exist_ok=True)
-            try:
-                handle = self.factory(self.settings).start(job)
-            except Exception as exc:  # noqa: BLE001 - reported without a stack trace
-                raise error(
-                    422 if type(exc).__name__ == "JobError" else 502,
-                    "HoloOcean could not be started.",
-                    str(exc)[:300] or "Check the HoloOcean installation.",
-                    type(exc).__name__,
-                ) from exc
+            placeholder = {"state": "starting", "handle": None}
+            self.session = placeholder  # reserves the slot; the start runs outside the lock
+        try:
+            handle = self.factory(self.settings).start(job)
+        except Exception as exc:  # noqa: BLE001 - JobError etc., shown to the user
+            with self.lock:
+                if self.session is placeholder:
+                    self.session = None
+            raise error(
+                422 if type(exc).__name__ == "JobError" else 502,
+                "HoloOcean could not be started.",
+                str(exc)[:300] or "Check the HoloOcean installation.",
+                type(exc).__name__,
+            ) from exc
+        with self.lock:
             self.session = {
                 "state": "starting",
                 "mode": mode,
@@ -149,16 +188,9 @@ class SimulationManager:
             session = self.session
             if session is None:
                 return {"state": "idle", "available": self.available}
-            try:
-                detail = session["handle"].status() or {}
-            except Exception as exc:  # noqa: BLE001
-                detail = {"state": "failed", "last_error": type(exc).__name__}
-            state = detail.get("state") or session["state"]
-            if session["state"] == "stopping" and state not in FINAL:
-                state = "stopping"
-            session["state"] = state
-            if state in FINAL and session["saved"] is None:
-                session["saved"] = index_native_run(self.runs_dir, session, detail)
+            if session.get("handle") is None:
+                return {"state": "starting", "available": self.available, "saved": None}
+            state, detail = self._refresh(session)
             keys = (
                 "phase",
                 "sim_time_s",
@@ -184,12 +216,19 @@ class SimulationManager:
     def command(self, body):
         with self.lock:
             session = self.session
-            if session is None or session["state"] not in ("running", "starting"):
+            if session is None or session.get("handle") is None:
+                raise error(409, "No HoloOcean session is running.", "Start a run first.")
+            state, _ = self._refresh(session)
+            if state not in ("running", "starting"):
                 raise error(409, "No HoloOcean session is running.", "Start a run first.")
             now = time.monotonic()
             self.sent = [t for t in self.sent if now - t < 1.0]
             if len(self.sent) >= MAX_COMMANDS_PER_S and body.get("type") != "stop":
-                raise error(429, "Too many commands.", "Send at most 20 commands per second.")
+                raise error(
+                    429,
+                    "Too many commands.",
+                    f"Send at most {MAX_COMMANDS_PER_S} commands per second.",
+                )
             self.sent.append(now)
             command = validate_command(body, session)
             try:
@@ -199,18 +238,30 @@ class SimulationManager:
         return {"sent": command}
 
     def stop(self):
-        """Stop and save: the runner writes a partial run; waiting happens in the background."""
+        """Stop and save: the runner writes a partial run; waiting happens in the background
+        and a runner that ignores the stop is killed after a grace period."""
         with self.lock:
             session = self.session
-            if session is None or session["state"] not in ("running", "starting"):
+            if session is None or session.get("handle") is None:
+                raise error(409, "No HoloOcean session is running.", None)
+            state, _ = self._refresh(session)
+            if state not in ("running", "starting"):
                 raise error(409, "No HoloOcean session is running.", None)
             handle = session["handle"]
             session["state"] = "stopping"
+            session["stop_requested"] = time.monotonic()
         try:
             handle.send({"type": "stop"})
         except Exception:  # noqa: BLE001 - handle.stop below still ends the run
             pass
-        threading.Thread(target=handle.stop, daemon=True).start()
+
+        def stop_quietly():
+            try:
+                handle.stop()
+            except Exception:  # noqa: BLE001 - status() reports the outcome
+                pass
+
+        threading.Thread(target=stop_quietly, daemon=True).start()
         return self.status()
 
 
@@ -233,7 +284,9 @@ def validate_command(body, session):
     if kind == "manual":
         if session["mode"] != "manual":
             raise error(409, "Manual commands are only accepted in manual piloting.")
-        axes = body.get("axes") if isinstance(body.get("axes"), dict) else {}
+        axes = body.get("axes")
+        if not isinstance(axes, dict):
+            raise error(422, "A manual command needs an 'axes' object.")
         return {"type": "manual", "axes": {a: _axis(axes.get(a, 0.0), a) for a in AXES}}
     if kind == "state":
         component, state = body.get("component"), body.get("state")
@@ -264,19 +317,33 @@ def without_sonar(document):
 
 
 def index_native_run(runs_dir, session, detail):
-    """Add project id and source to the report the runner saved (partial when stopped)."""
+    """Add project id and source to the report the runner saved (partial when stopped).
+    Returns ``None`` (retry at the next status) while the report is not on disk yet."""
+    import os
+
     run_id = session["run_id"]
     target = Path(runs_dir) / f"{run_id}.json" if run_id else None
     if target is None or not target.is_file():
+        first = session.setdefault("final_seen", time.monotonic())
+        if time.monotonic() - first < REPORT_WAIT_S:
+            return None
         message = detail.get("last_error") or "The runner saved no report."
         return {"run_id": run_id, "file": None, "message": message}
     try:
         report = json.loads(target.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {"run_id": run_id, "file": None, "message": "The runner's report is not readable."}
+    except (OSError, ValueError, RecursionError):
+        return (
+            None
+            if time.monotonic() - session.setdefault("final_seen", time.monotonic()) < REPORT_WAIT_S
+            else {"run_id": run_id, "file": None, "message": "The runner's report is not readable."}
+        )
+    if not isinstance(report, dict):
+        return {"run_id": run_id, "file": None, "message": "The runner's report is not a report."}
     report.setdefault("project_id", session["job"]["project_id"])
     report.setdefault("label", session["job"]["label"])
     report["source"] = "native"
     report["completed"] = not report.get("partial", detail.get("state") != "completed")
-    target.write_text(json.dumps(plain(report), default=str, allow_nan=False), encoding="utf-8")
+    temporary = target.with_suffix(".json.tmp")
+    temporary.write_text(json.dumps(plain(report), default=str, allow_nan=False), encoding="utf-8")
+    os.replace(temporary, target)
     return {"run_id": run_id, "file": target.name, "partial": not report["completed"]}
