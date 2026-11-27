@@ -127,30 +127,45 @@ async function refreshReadiness() {
   }, (err) => { const el = $("#readiness-body"); if (el) el.innerHTML = String(errorBox(err)); });
 }
 
+const ACTIVE = new Set(["starting", "running", "stopping"]);
+
+/* One request chain at a time (a slow server never piles requests up); 0.5 s while a session is
+   active, 2 s otherwise. When a session ends the project is reloaded so Results lists the run. */
 function startPolling() {
   if (poller) return;
   let tick = 0;
-  poller = setInterval(async () => {
-    if (S.route.stage !== "simulation") { clearInterval(poller); poller = null; return; }
+  const step = async () => {
+    if (S.route.stage !== "simulation") { poller = null; return; }
     tick += 1;
     try {
       const state = await api("/api/state");
       S.ui.sim.state = state;
       S.ui.sim.lost = false;
-      if (tick % 2 === 0 || S.ui.sim.session?.state === "running") {
-        const before = S.ui.sim.session?.state;
+      const before = S.ui.sim.session?.state;
+      if (tick % 2 === 0 || ACTIVE.has(before)) {
         S.ui.sim.session = await api("/api/sim/status");
-        if (before !== S.ui.sim.session.state) { window.dispatchEvent(new CustomEvent("he:render")); return; }
+        const after = S.ui.sim.session?.state;
+        if (before !== after) {
+          if (ACTIVE.has(before) && !ACTIVE.has(after) && S.route.stage === "simulation") {
+            const { loadProject } = await import("./state.js");
+            await loadProject(S.view.project.id);  // re-renders through the project event
+          } else {
+            window.dispatchEvent(new CustomEvent("he:render"));
+          }
+        }
       }
       const body = $("#live-body");
-      if (body && (state.latest || S.ui.sim.session?.state === "running") && !body.contains(document.activeElement)) {
+      if (body && (state.latest || ACTIVE.has(S.ui.sim.session?.state)) && !body.contains(document.activeElement)) {
         body.innerHTML = String(liveView(state, S.ui.sim.session));
         bindCharts(body);
       }
     } catch (err) {
       if (!S.ui.sim.lost) { S.ui.sim.lost = true; const body = $("#live-body"); if (body) body.insertAdjacentHTML("afterbegin", String(errorBox({ payload: { summary: "Lost contact with the HoloEnergy server.", fix: "Check that it is still running." } }))); }
     }
-  }, 500);
+    if (S.route.stage !== "simulation") { poller = null; return; }
+    poller = setTimeout(step, ACTIVE.has(S.ui.sim.session?.state) ? 500 : 2000);
+  };
+  poller = setTimeout(step, 0);
 }
 
 async function pollJob(jobId) {

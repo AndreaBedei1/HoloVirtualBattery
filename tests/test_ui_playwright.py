@@ -385,6 +385,39 @@ def test_live_view_renders_native_telemetry(browser, server):
     page.close()
 
 
+def test_polling_never_overlaps_and_a_finished_run_reloads_the_project(browser, server):
+    pid = _with_scenario(server)
+    page, errors = open_page(browser, server, pid, "simulation")
+    in_flight, peak, reloads = [0], [0], []
+
+    def started(req):
+        if req.url.endswith("/api/state"):
+            in_flight[0] += 1
+            peak[0] = max(peak[0], in_flight[0])
+        if req.url.endswith(f"/api/projects/{pid}") and req.method == "GET":
+            reloads.append(time.monotonic())
+
+    def ended(req):
+        if req.url.endswith("/api/state"):
+            in_flight[0] -= 1
+
+    page.on("request", started)
+    page.on("requestfinished", ended)
+    page.on("requestfailed", ended)
+    page.wait_for_selector("[data-action=run-auto]:not([disabled])")
+    page.click("[data-action=run-auto]")
+    page.wait_for_selector("[data-action=stop]")
+    page.wait_for_timeout(1500)
+    ended_at = time.monotonic()
+    FakeLauncher.handles[-1].state = "completed"
+    until(page, "!document.querySelector('[data-action=stop]')", timeout=10_000)
+    page.wait_for_timeout(300)
+    assert peak[0] == 1
+    assert any(t > ended_at for t in reloads), "the project was not reloaded after the run"
+    assert errors == []
+    page.close()
+
+
 def test_blocking_error_links_to_the_control_that_fixes_it(browser, server):
     pid = project(server)  # no scenario
     page, _ = open_page(browser, server, pid, "simulation")
