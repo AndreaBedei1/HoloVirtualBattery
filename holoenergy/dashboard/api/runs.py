@@ -12,6 +12,7 @@ import csv
 import json
 import math
 import secrets
+import shutil
 import threading
 import time
 from pathlib import Path
@@ -141,13 +142,36 @@ def prepare_run(body):
     }
 
 
-def execute_run(prepared, runs_dir):
-    from ...mission import run_scenario
+class Cancelled(Exception):
+    """The user cancelled an offline job (raised between two ticks)."""
 
+
+def _scenario(config, mission, out, cancel):
+    """:func:`holoenergy.mission.run_scenario`, with a cancel check before every tick."""
+    from ...analysis.replay import run_mission
+    from ...config import load_config
+    from ...mission import run_scenario
+    from ...report import EnergyReport
+
+    if cancel is None:
+        return run_scenario(config, mission, out)
+
+    def checked(action):
+        if cancel.is_set():
+            raise Cancelled
+        return action
+
+    resolved = load_config(data=copy.deepcopy(config))
+    resolved.setdefault("provenance", {})["scenario"] = f"energy-only mission {mission.name}"
+    result = run_mission(resolved, mission.commands(resolved), out, action_adapter=checked)
+    return EnergyReport.load(result["report"])
+
+
+def execute_run(prepared, runs_dir, cancel=None):
     mission, run_id = prepared["mission"], prepared["run_id"]
     out = Path(runs_dir) / run_id
     try:
-        report = run_scenario(prepared["config"], mission, out)
+        report = _scenario(prepared["config"], mission, out, cancel)
     except CONFIG_ERRORS as exc:
         raise config_failure(exc) from exc
     rows = read_rows(out)
@@ -205,11 +229,14 @@ def _progress(job):
     return None
 
 
-def _run_job(job_id, prepared, runs_dir):
+def _run_job(job_id, prepared, runs_dir, cancel):
     from .errors import ApiError
 
     try:
-        outcome = {"status": "done", "result": execute_run(prepared, runs_dir)}
+        outcome = {"status": "done", "result": execute_run(prepared, runs_dir, cancel)}
+    except Cancelled:
+        shutil.rmtree(Path(runs_dir) / prepared["run_id"], ignore_errors=True)
+        outcome = {"status": "cancelled"}
     except ApiError as exc:
         outcome = {"status": "error", "error": exc.payload}
     except Exception as exc:  # noqa: BLE001 - reported to the browser without a stack trace
@@ -244,9 +271,22 @@ def start_prepared(prepared, runs_dir):
             "runs_dir": str(runs_dir),
             "steps": prepared["steps"],
             "duration_s": prepared["mission"].duration_s,
+            "cancel": threading.Event(),
         }
+        cancel = _JOBS[job_id]["cancel"]
     Path(runs_dir).mkdir(parents=True, exist_ok=True)
-    threading.Thread(target=_run_job, args=(job_id, prepared, runs_dir), daemon=True).start()
+    threading.Thread(
+        target=_run_job, args=(job_id, prepared, runs_dir, cancel), daemon=True
+    ).start()
+    return job_status(job_id)
+
+
+def cancel_job(job_id):
+    """Ask a running offline job to stop before its next tick (nothing is saved)."""
+    with _JOBS_LOCK:
+        job = _JOBS.get(str(job_id))
+        if job is not None and job["status"] == "running":
+            job["cancel"].set()
     return job_status(job_id)
 
 
@@ -275,6 +315,9 @@ def job_status(job_id):
     if job["status"] == "running":
         fraction = _progress(job)
         out["progress_percent"] = None if fraction is None else round(100 * fraction, 1)
+        out["cancelling"] = job["cancel"].is_set()
+    elif job["status"] == "cancelled":
+        out["message"] = "Cancelled: nothing was saved."
     elif job["status"] == "done":
         out["progress_percent"] = 100.0
         out["result"] = job["result"]

@@ -1,13 +1,13 @@
 /* Simulation stage: two primary actions (automatic mission, manual piloting in HoloOcean), a
    compact readiness list, the live view (telemetry from the runner) with stop-and-save, the
    manual piloting panel, and the collapsed offline energy analysis. */
-import { $, api, errorBox, html, icon, num, raw, toast, watts } from "./core.js";
-import { S, attempt, href, op } from "./state.js";
+import { $, api, errorBox, html, icon, num, raw, watts } from "./core.js";
+import { S, attempt, href } from "./state.js";
 import { effortBars } from "./schematic.js";
 import { bindCharts, lineChart } from "./charts.js";
 import { bindPilot, pilotPanel, startPilot, stopPilot } from "./pilot.js";
+import { bindOffline, keepOfflinePanel, offlinePanel } from "./offline.js";
 
-const clone = (x) => JSON.parse(JSON.stringify(x));
 const STAGE_LABEL = { robot: "Robot", equipment: "Equipment", mission: "Mission", simulation: "Simulation" };
 let poller = null;
 
@@ -25,32 +25,6 @@ function readinessView(r) {
       <ul class="plain small">${r.limits.map((l) => html`<li>${l.message}</li>`)}</ul></details>
     <details class="sub"><summary>Technical detail</summary><ul class="plain small">${r.technical.map((l) => html`<li>${l.message}</li>`)}</ul>
       ${r.scope ? html`<p class="small"><strong>Establishes:</strong> ${r.scope.establishes.join("; ")}.</p><p class="small"><strong>Does not establish:</strong> ${r.scope.cannot_establish.join("; ")}.</p>` : ""}</details>`;
-}
-
-function offlinePanel() {
-  const m = S.view.project.mission, rv = S.view.robot;
-  const wrench = rv.action_mode === "wrench";
-  const cols = wrench ? ["Fx (N)", "Fy (N)", "Fz (N)", "Mx (N m)", "My (N m)", "Mz (N m)"] : rv.actuators.map((a) => `${a.id} (N)`);
-  const key = wrench ? "wrench_N" : "thrust_N";
-  const job = S.ui.sim.job;
-  return html`<details class="panel" id="offline" ${S.ui.sim.offlineOpen ? "open" : ""}><summary><h2>Advanced: offline energy analysis</h2></summary>
-    <p class="statement">Results are labelled <strong>offline (no HoloOcean dynamics)</strong>: no vehicle moves; propulsion is the ${wrench ? "force and moment" : "thrust per actuator"} you prescribe for each phase. Arrival phases last their timeout.</p>
-    <div class="table-wrap"><table class="data input-table"><caption>Prescribed propulsion per phase (empty = 0)</caption>
-      <thead><tr><th scope="col">Phase</th><th scope="col">Duration (s)</th>${cols.map((c) => html`<th scope="col">${c}</th>`)}</tr></thead>
-      <tbody>${m.phases.map((p, i) => {
-        const vals = p.offline?.[key] || [];
-        const dur = p.transition.type === "time" ? p.transition.duration_s : p.transition.timeout_s;
-        return html`<tr><th scope="row">${p.name}</th><td>${num(dur)}</td>${cols.map((c, j) => html`<td><label class="sr-only" for="off-${i}-${j}">${p.name} ${c}</label><input id="off-${i}-${j}" type="number" step="any" value="${vals[j] ? vals[j] : ""}" placeholder="0" data-off="${i}" data-j="${j}"></td>`)}</tr>`;
-      })}</tbody></table></div>
-    <div class="actions"><div class="field inline"><label for="off-label">Run label</label><input id="off-label" maxlength="60" value="${m.name}-offline"></div>
-      <button type="button" class="btn primary" data-action="offline" ${job?.status === "running" ? "disabled" : ""}>Run offline analysis</button></div>
-    <div id="offline-status" aria-live="polite">${job ? jobView(job) : ""}</div></details>`;
-}
-
-function jobView(job) {
-  if (job.status === "running") return html`<p class="progress">Running… ${job.progress_percent === null ? "" : `${num(job.progress_percent)} % of mission time`} · ${num(job.elapsed_s)} s elapsed</p>`;
-  if (job.status === "done") return html`<p class="ready">${icon("check", "ico tiny")} Saved as ${job.run_id}. <a href="${href("results", `${job.run_id}.json`)}">Open results</a></p>`;
-  return errorBox({ payload: job.error });
 }
 
 function liveView(state, session) {
@@ -88,23 +62,31 @@ function liveView(state, session) {
     ${hist.length > 1 ? lineChart({ id: "live-power", title: "Total power (last 2 min)", unit: "W", zero: true, x: hist.map((h) => h.time_s), domain: [hist[0].time_s, hist.at(-1).time_s], height: 160, series: [{ label: "Total", values: hist.map((h) => h.power_total_W) }] }) : ""}`;
 }
 
+function actionState() {
+  const r = S.ui.sim.readiness, session = S.ui.sim.session;
+  const busy = Boolean(session && ACTIVE.has(session.state));
+  const blocked = !r || !r.ready;
+  const hint = !r ? "Checking readiness…" : blocked ? `Blocked by ${r.blocking.length} item${r.blocking.length > 1 ? "s" : ""} below.`
+    : busy ? "A session is running." : S.ref.native_available ? "One HoloOcean instance at a time; telemetry streams to this page." : "";
+  return { disabled: blocked || busy, busy, hint: S.ui.sim.checking && r ? `${hint} Re-checking…` : hint };
+}
+
 export function renderSimulation(main) {
   S.ui.sim = S.ui.sim || {};
   const v = S.view, m = v.project.mission, sc = m.scenario;
   const r = S.ui.sim.readiness;
   const session = S.ui.sim.session;
-  const available = S.ref.native_available;
-  const blocked = !r || !r.ready;
-  const busy = session && ["running", "starting", "stopping"].includes(session.state);
+  const { disabled, busy, hint } = actionState();
+  const keep = main.querySelector("#offline");
   main.innerHTML = String(html`<section class="page" aria-labelledby="page-h">
     <header class="page-head"><h1 id="page-h">Simulation</h1><p class="lede">${v.robot.name} · ${m.name} · ${sc ? `${sc.world}, ${sc.agent_type}` : "no HoloOcean scenario"}</p></header>
     <section class="panel" id="sim-actions" aria-label="Start a simulation">
       <div class="primary-actions">
-        <button type="button" class="btn primary big" data-action="run-auto" ${blocked || busy ? "disabled" : ""}>${icon("play")} Run automatic mission in HoloOcean</button>
-        <button type="button" class="btn big" data-action="run-manual" ${blocked || busy ? "disabled" : ""}>${icon("gamepad")} Pilot manually in HoloOcean</button>
+        <button type="button" class="btn primary big" data-action="run-auto" ${disabled ? "disabled" : ""}>${icon("play")} Run automatic mission in HoloOcean</button>
+        <button type="button" class="btn big" data-action="run-manual" ${disabled ? "disabled" : ""}>${icon("gamepad")} Pilot manually in HoloOcean</button>
       </div>
-      <p class="hint">${!r ? "Checking readiness…" : blocked ? `Blocked by ${r.blocking.length} item${r.blocking.length > 1 ? "s" : ""} below.` : busy ? "A session is running." : available ? "One HoloOcean instance at a time; telemetry streams to this page." : ""}</p>
-      ${session?.saved?.file ? html`<p class="ready">${icon("check", "ico tiny")} Run saved${session.saved.partial ? " (partial: stopped before the end)" : ""}. <a href="${href("results", session.saved.file)}">Open results</a></p>` : ""}
+      <p class="hint" id="sim-hint">${hint}</p>
+      ${session?.saved?.file ? html`<p class="ready">${icon("check", "ico tiny")} Run saved${session.saved.partial ? " (partial: stopped before the end)" : ""}. <a class="btn small primary" href="${href("results", session.saved.file)}">View results</a></p>` : ""}
       ${session?.saved && !session.saved.file ? html`<p class="issue attention"><span class="issue-icon" aria-hidden="true">${icon("alert")}</span><span>The last run (${session.state}) ended without a saved result: ${session.saved.message}</span></p>` : ""}
       <div id="sim-err"></div>
     </section>
@@ -113,18 +95,47 @@ export function renderSimulation(main) {
     ${S.ui.sim.pilotOpen || (session?.mode === "manual" && busy) ? pilotPanel() : html`<p><button type="button" class="link" data-action="pilot-test">Test the gamepad or keyboard</button></p>`}
     ${offlinePanel()}
   </section>`);
+  keepOfflinePanel(keep, main);
   bindCharts(main);
   if ($("#pilot")) startPilot(); else stopPilot();
-  if (!r) refreshReadiness();
+  refreshReadiness();
   startPolling();
 }
 
-async function refreshReadiness() {
-  await attempt(async () => {
-    S.ui.sim.readiness = await api(`/api/projects/${S.view.project.id}/readiness`, {});
-    S.ui.sim.session = S.ui.sim.readiness.session;
-    if (S.route.stage === "simulation") window.dispatchEvent(new CustomEvent("he:render"));
-  }, (err) => { const el = $("#readiness-body"); if (el) el.innerHTML = String(errorBox(err)); });
+/* Readiness is fetched once per project revision (the server caches it by content as well);
+   concurrent renders share one request, and the answer only patches the readiness list and the
+   start buttons: the rest of the page, and any form field, is left alone. */
+const inflight = new Map();
+const readinessKey = () => `${S.view.project.id}:${S.view.project.revision || 0}`;
+
+function patchReadiness() {
+  const body = $("#readiness-body");
+  if (!body) return;
+  const r = S.ui.sim.readiness;
+  if (r) body.innerHTML = String(readinessView(r));
+  const { disabled, hint } = actionState();
+  document.querySelectorAll('[data-action="run-auto"], [data-action="run-manual"]').forEach((b) => { b.disabled = disabled; });
+  const h = $("#sim-hint");
+  if (h) h.textContent = hint;
+}
+
+function refreshReadiness() {
+  const key = readinessKey();
+  if (S.ui.sim.readinessKey === key || inflight.has(key)) return inflight.get(key);
+  S.ui.sim.checking = true;
+  const job = attempt(async () => {
+    const r = await api(`/api/projects/${S.view.project.id}/readiness`, {});
+    if (!S.view || readinessKey() !== key) return;  // the project changed meanwhile
+    S.ui.sim.readiness = r;
+    S.ui.sim.readinessKey = key;
+    S.ui.sim.session = r.session;
+  }, (err) => { const el = $("#readiness-body"); if (el) el.innerHTML = String(errorBox(err)); }).finally(() => {
+    inflight.delete(key);
+    S.ui.sim.checking = inflight.size > 0;
+    if (S.route.stage === "simulation") patchReadiness();
+  });
+  inflight.set(key, job);
+  return job;
 }
 
 const ACTIVE = new Set(["starting", "running", "stopping"]);
@@ -145,8 +156,8 @@ function startPolling() {
       if (tick % 2 === 0 || ACTIVE.has(before)) {
         S.ui.sim.session = await api("/api/sim/status");
         const after = S.ui.sim.session?.state;
-        if (before !== after) {
-          if (ACTIVE.has(before) && !ACTIVE.has(after) && S.route.stage === "simulation") {
+        if (before !== after && (ACTIVE.has(before) || ACTIVE.has(after)) && S.route.stage === "simulation") {
+          if (ACTIVE.has(before) && !ACTIVE.has(after)) {
             const { loadProject } = await import("./state.js");
             await loadProject(S.view.project.id);  // re-renders through the project event
           } else {
@@ -168,24 +179,10 @@ function startPolling() {
   poller = setTimeout(step, 0);
 }
 
-async function pollJob(jobId) {
-  for (;;) {
-    const job = await api(`/api/job/${jobId}`);
-    S.ui.sim.job = job;
-    const box = $("#offline-status");
-    if (box) box.innerHTML = String(jobView(job));
-    if (job.status !== "running") {
-      if (job.status === "done") { toast("Offline analysis saved"); const { loadProject } = await import("./state.js"); await loadProject(S.view.project.id); }
-      return;
-    }
-    await new Promise((res) => setTimeout(res, 400));
-  }
-}
-
 export function bindSimulation(main) {
   bindPilot(main);
+  bindOffline(main);
   const on = (type, fn) => main.addEventListener(type, (e) => { if (S.route.stage === "simulation") fn(e); });
-  main.addEventListener("toggle", (e) => { if (e.target.id === "offline") S.ui.sim.offlineOpen = e.target.open; }, true);
   on("click", async (e) => {
     const t = e.target.closest("[data-action]");
     if (!t) return;
@@ -200,30 +197,12 @@ export function bindSimulation(main) {
     }
     if (a === "stop") await attempt(async () => { S.ui.sim.session = await api("/api/sim/stop", {}); window.dispatchEvent(new CustomEvent("he:render")); }, fail);
     if (a === "pilot-test") { S.ui.sim.pilotOpen = true; window.dispatchEvent(new CustomEvent("he:render")); }
-    if (a === "offline") {
-      await attempt(async () => {
-        const job = await api(`/api/projects/${S.view.project.id}/offline`, { label: $("#off-label").value });
-        S.ui.sim.job = job;
-        $("#offline-status").innerHTML = String(jobView(job));
-        pollJob(job.job_id);
-      }, (err) => { $("#offline-status").innerHTML = String(errorBox(err)); });
-    }
   });
   on("change", async (e) => {
     const t = e.target;
-    if (t.dataset.liveState) {
-      await attempt(() => api("/api/sim/command", { type: "state", component: t.dataset.liveState, state: t.value }));
-      return;
-    }
-    if (t.dataset.off === undefined) return;
-    const m = clone(S.view.project.mission), i = Number(t.dataset.off), j = Number(t.dataset.j);
-    const wrench = S.view.robot.action_mode === "wrench";
-    const key = wrench ? "wrench_N" : "thrust_N", n = wrench ? 6 : S.view.robot.actuators.length;
-    const vals = Array.from({ length: n }, (_, k) => m.phases[i].offline?.[key]?.[k] ?? 0);
-    vals[j] = t.value === "" ? 0 : Number(t.value);
-    m.phases[i].offline = { [key]: vals };
-    await attempt(() => op("mission.update", { mission: m }), (err) => { $("#offline-status").innerHTML = String(errorBox(err)); });
+    if (t.dataset.liveState) await attempt(() => api("/api/sim/command", { type: "state", component: t.dataset.liveState, state: t.value }));
   });
 }
 
-export function resetSimulation() { if (S.ui.sim) S.ui.sim.readiness = null; }
+/* A different project was opened: nothing of the previous one's simulation state applies. */
+export function resetSimulation() { S.ui.sim = {}; }

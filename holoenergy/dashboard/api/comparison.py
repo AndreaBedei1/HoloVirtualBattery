@@ -91,8 +91,18 @@ def compare_runs(a, b, *, min_grade=None, dynamics_policy="conditional"):
             vb = 100 * vb if is_number(vb) else None
         rows.append(_difference(label, unit, va, vb))
     ca, cb = a.get("category_energy_Wh") or {}, b.get("category_energy_Wh") or {}
+    total = max(
+        (
+            abs(v)
+            for v in (a.get("terminal_energy_Wh"), b.get("terminal_energy_Wh"))
+            if is_number(v)
+        ),
+        default=0.0,
+    )
     for key, label in SUBSYSTEMS:
-        rows.append(_difference(label, "Wh", ca.get(key), cb.get(key)))
+        # Subsystem residues are judged against the run's total energy (a 1e-12 Wh converter
+        # loss is 0, and gets no percentage).
+        rows.append(_difference(label, "Wh", ca.get(key), cb.get(key), total))
     verdict = outcome["verdict"]
     caveats = comparability(a, b)
     conclusion = VERDICTS.get(verdict, verdict).format(a=la, b=lb)
@@ -123,17 +133,18 @@ def compare_runs(a, b, *, min_grade=None, dynamics_policy="conditional"):
                 "a": feasibility(a, min_grade, dynamics_policy),
                 "b": feasibility(b, min_grade, dynamics_policy),
             },
-            "same_mission": schedule(a) == schedule(b),
+            "same_mission": schedule(a) == schedule(b) and not shared_state_differences(a, b),
             "same_propulsion": propulsion(a) == propulsion(b),
             "policy": {"min_grade": min_grade, "dynamics_policy": dynamics_policy},
         }
     )
 
 
-def _difference(label, unit, va, vb):
-    scale = max(abs(va) if is_number(va) else 0, abs(vb) if is_number(vb) else 0)
+def _difference(label, unit, va, vb, reference=0.0):
+    scale = max(abs(va) if is_number(va) else 0, abs(vb) if is_number(vb) else 0, reference or 0.0)
     a, b = clean(va, scale), clean(vb, scale)
     diff = clean(a - b, scale) if a is not None and b is not None else None
+    meaningful = b is not None and abs(b) >= 1e-6 * max(scale, 1e-300)
     return {
         "label": label,
         "unit": unit,
@@ -141,18 +152,28 @@ def _difference(label, unit, va, vb):
         "b": b,
         "difference": diff,
         # no percentage of a zero (or residue) reference value
-        "percent": clean(100 * diff / b, 100) if diff is not None and b else None,
+        "percent": clean(100 * diff / b, 100) if diff is not None and meaningful else None,
     }
 
 
-def schedule(report):
-    """The mission without its prescribed propulsion: phase names, durations, states."""
+def _phases(report):
     phases = (report.get("mission") or {}).get("phases") or []
-    return [
-        (p.get("name"), p.get("duration_s"), p.get("component_states") or {})
-        for p in phases
-        if isinstance(p, dict)
-    ]
+    return [p for p in phases if isinstance(p, dict)]
+
+
+def schedule(report):
+    """The mission's timeline: phase names and durations (no propulsion, no equipment)."""
+    return [(p.get("name"), p.get("duration_s")) for p in _phases(report)]
+
+
+def shared_state_differences(a, b):
+    """Phases where a device present in both runs is switched to different states."""
+    out = []
+    for pa, pb in zip(_phases(a), _phases(b), strict=False):
+        sa, sb = pa.get("component_states") or {}, pb.get("component_states") or {}
+        if any(sa[k] != sb[k] for k in set(sa) & set(sb)):
+            out.append(str(pa.get("name")))
+    return out
 
 
 def propulsion(report):
@@ -166,7 +187,10 @@ def comparability(a, b):
 
     out = []
     if schedule(a) != schedule(b):
-        out.append("the mission schedules differ")
+        out.append("the mission timelines differ (phases or durations)")
+    states = shared_state_differences(a, b)
+    if states:
+        out.append(f"shared equipment is switched differently in phase(s) {', '.join(states)}")
     if source_of(a) != source_of(b):
         out.append("one run is offline, the other ran in HoloOcean")
     for side, report in (("this run", a), ("the other run", b)):
@@ -177,10 +201,15 @@ def comparability(a, b):
 
 def interval_text(low, high):
     if low is None and high is None:
-        return "not bounded by the evidence: it is open below and above"
-    lo = "open below" if low is None else f"from {low:.3g} Wh"
-    hi = "open above" if high is None else f"to {high:.3g} Wh"
-    return f"{lo} {hi}"
+        return (
+            "not bounded by the evidence: some contributions have no published bound "
+            "(evidence grade D or none), so the difference could take any sign and size"
+        )
+    if high is None:
+        return f"at least {low:.3g} Wh, with no upper bound (open above)"
+    if low is None:
+        return f"at most {high:.3g} Wh, with no lower bound (open below)"
+    return f"from {low:.3g} Wh to {high:.3g} Wh"
 
 
 def legacy_compare(a, b):
@@ -220,7 +249,7 @@ def legacy_compare(a, b):
                 "lower": "a" if na < nb else "b" if nb < na else "tie",
             },
             "policies": rows,
-            "same_mission": schedule(a) == schedule(b),
+            "same_mission": schedule(a) == schedule(b) and not shared_state_differences(a, b),
             "same_propulsion": propulsion(a) == propulsion(b),
         }
     )

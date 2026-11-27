@@ -6,7 +6,10 @@ transport checks (loopback host, same origin, JSON content type, size limit) bef
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
+import threading
 from pathlib import Path
 
 from . import api
@@ -42,6 +45,8 @@ class App:
         self.holoocean_package = holoocean_package
         self.reports_dir = reports_dir
         self._reference = None
+        self._readiness = {}
+        self._readiness_lock = threading.Lock()
 
     # -------------------------------------------------------------- helpers
     def reference(self):
@@ -72,6 +77,32 @@ class App:
     def view(self, project_id):
         project = self.projects.get(project_id)
         return project_ops.project_view(project, self.project_runs(project))
+
+    def readiness(self, project_id):
+        """Readiness depends only on the robot, the mission and the runner: cached by their
+        content (a visit or an op elsewhere does not rebuild the models); the session status
+        is always fresh."""
+        project = self.projects.get(project_id)
+        mission = project["mission"]
+        phases = [
+            {k: v for k, v in p.items() if k != "offline"} for p in mission.get("phases") or []
+        ]  # the prescribed offline propulsion does not enter any readiness check
+        key = hashlib.sha256(
+            json.dumps(
+                [project["robot"], {**mission, "phases": phases}, self.manager.available],
+                sort_keys=True,
+                default=str,
+            ).encode()
+        ).hexdigest()
+        with self._readiness_lock:
+            cached = self._readiness.get(key)
+        if cached is None:
+            cached = readiness.readiness(project, self.manager)
+            with self._readiness_lock:
+                if len(self._readiness) >= 32:
+                    self._readiness.pop(next(iter(self._readiness)))
+                self._readiness[key] = cached
+        return {**cached, "session": self.manager.status(), "cached": key[:12]}
 
     def op(self, project_id, body):
         with self.projects.lock_for(project_id):
@@ -205,6 +236,8 @@ class App:
         }
         if path in fixed:
             return fixed[path]
+        if path.startswith("/api/job/") and path.endswith("/cancel") and path.count("/") == 4:
+            return (lambda body: runs.cancel_job(path.split("/")[3]),)
         found = PROJECT.match(path)
         if not found or found.group(2) is None:
             return None
@@ -215,7 +248,7 @@ class App:
                 self.projects.duplicate(pid, body.get("name"))["id"]
             ),
             "delete": lambda body: self.projects.delete(pid),
-            "readiness": lambda body: readiness.readiness(self.projects.get(pid), self.manager),
+            "readiness": lambda body: self.readiness(pid),
             "offline": lambda body: readiness.start_offline(
                 self.projects.get(pid), self.runs_dir, body.get("label")
             ),

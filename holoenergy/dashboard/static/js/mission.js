@@ -1,6 +1,6 @@
 /* Mission stage: HoloOcean scenario (create or import), environment, objective phases with
    transitions and equipment states, and DESERT communications when a modem is installed. */
-import { $, api, download, errorBox, html, icon, num, readFile, toast } from "./core.js";
+import { $, api, confirmDialog, download, errorBox, html, icon, num, readFile, toast } from "./core.js";
 import { S, attempt, op } from "./state.js";
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
@@ -30,7 +30,8 @@ function scenarioCreateForm(sc) {
 function scenarioPanel() {
   const m = S.view.project.mission, sc = m.scenario;
   const ui = S.ui.mission;
-  const notes = S.view.mission.compatibility || [];
+  // Without a scenario the create/import form below is the answer: no "create one" note.
+  const notes = sc ? S.view.mission.compatibility || [] : [];
   let body;
   if (!sc || ui.replace) {
     body = html`<div class="segmented" role="group" aria-label="Scenario source">
@@ -39,7 +40,8 @@ function scenarioPanel() {
       ${ui.scMode === "import"
         ? html`<div class="field"><label for="sc-file">Scenario file (.json)</label><input id="sc-file" type="file" accept=".json,application/json"><span class="hint">World, agents, start pose and sensors are read; every other field is kept on export.</span></div>`
         : scenarioCreateForm(sc)}
-      ${sc ? html`<button type="button" class="link" data-action="sc-cancel">Keep the current scenario</button>` : ""}`;
+      ${sc ? html`<button type="button" class="link" data-action="sc-cancel">Keep the current scenario</button>` : ""}
+      ${!sc && ui.removed ? html`<p class="undo-row">Scenario removed. <button type="button" class="btn small" data-action="sc-undo">Undo remove</button></p>` : ""}`;
   } else {
     body = html`<dl class="facts cols">
         <div><dt>Source</dt><dd>${sc.mode === "import" ? "Imported scenario" : "Created here"}</dd></div>
@@ -50,7 +52,7 @@ function scenarioPanel() {
       <form id="scenario-pose" class="grid-3">
         <fieldset class="xyz span-3"><legend>Start position (m, world)</legend>${["x", "y", "z"].map((ax, j) => html`<div class="field small"><label for="sp-l${ax}">${ax}</label><input id="sp-l${ax}" name="l${j}" type="number" step="any" value="${sc.location[j]}"></div>`)}</fieldset>
         <fieldset class="xyz span-3"><legend>Start orientation (deg)</legend>${["roll", "pitch", "yaw"].map((ax, j) => html`<div class="field small"><label for="sp-r${j}">${ax}</label><input id="sp-r${j}" name="r${j}" type="number" step="any" value="${sc.rotation[j]}"></div>`)}</fieldset>
-        <div class="span-3"><button type="submit" class="btn">Apply start pose</button></div></form>
+        <p class="hint span-3" id="pose-hint">Saved as soon as you leave a field.</p></form>
       ${sc.sensors?.length ? html`<h3>Sensors in the scenario</h3><ul class="plain">${sc.sensors.map((s) => html`<li>${s.type}${s.note ? html` <span class="tag small">${s.note}</span>` : ""}</li>`)}</ul>` : ""}
       <div class="actions"><button type="button" class="btn" data-action="sc-export">Export scenario JSON</button>
         <button type="button" class="btn" data-action="sc-replace">Replace</button>
@@ -78,7 +80,7 @@ function environmentPanel() {
 function paramField(p, i, objective) {
   const spec = S.ref.objectives.find((o) => o.type === objective.type).params.find((x) => x.key === p.key);
   const required = spec.required || (objective.type === "transit" && p.key === "heading_deg");
-  const hint = objective.type === "depth" ? "one of the two" : required ? "" : "optional";
+  const hint = objective.type === "depth" ? "this or the other" : required ? "" : "optional";
   return html`<div class="field small"><label for="ph-${i}-${p.key}">${spec.label} (${spec.unit})</label>
     <input id="ph-${i}-${p.key}" type="number" step="any" value="${objective[p.key] ?? ""}" placeholder="${hint}" data-phase="${i}" data-param="${p.key}" ${required ? "required" : ""}></div>`;
 }
@@ -161,6 +163,20 @@ function defaults(type) {
   return out;
 }
 
+/* Start pose: autosaved on every committed field (no separate Apply step), checked inline. */
+async function savePose(form) {
+  const fd = new FormData(form), box = $("#scenario-err");
+  const vec3 = (p) => [0, 1, 2].map((j) => fd.get(`${p}${j}`));
+  const values = [...vec3("l"), ...vec3("r")];
+  if (values.some((v) => v === "" || !Number.isFinite(Number(v)))) {
+    box.innerHTML = String(errorBox({ payload: { summary: "Every start position and orientation field needs a number.", fix: "Type 0 for an axis you do not need." } }));
+    return;
+  }
+  box.innerHTML = "";
+  const num3 = (p) => vec3(p).map(Number);
+  await attempt(() => op("mission.scenario", { action: "update", fields: { location: num3("l"), rotation: num3("r") } }), (err) => { box.innerHTML = String(errorBox(err)); });
+}
+
 export function bindMission(main) {
   const on = (type, fn) => main.addEventListener(type, (e) => { if (S.route.stage === "mission") fn(e); });
   main.addEventListener("toggle", (e) => { if (S.route.stage === "mission" && e.target.dataset?.eq !== undefined) S.ui.mission.openEq[e.target.dataset.eq] = e.target.open; }, true);
@@ -171,7 +187,19 @@ export function bindMission(main) {
     if (a === "sc-mode") { S.ui.mission.scMode = t.dataset.mode; window.dispatchEvent(new CustomEvent("he:render")); }
     if (a === "sc-replace") { S.ui.mission.replace = true; window.dispatchEvent(new CustomEvent("he:render")); }
     if (a === "sc-cancel") { S.ui.mission.replace = false; window.dispatchEvent(new CustomEvent("he:render")); }
-    if (a === "sc-clear") await attempt(() => op("mission.scenario", { action: "clear" }));
+    if (a === "sc-clear") {
+      const sc = S.view.project.mission.scenario;
+      if (!(await confirmDialog("Remove the HoloOcean scenario", `Remove the scenario (${sc.world}, ${sc.agent_type}) from this mission? HoloOcean runs need one; you can undo right after.`, "Remove"))) return;
+      await attempt(async () => {
+        const saved = await api(`/api/projects/${S.view.project.id}/export`, { kind: "scenario" });
+        S.ui.mission.removed = JSON.stringify(saved.json);
+        await op("mission.scenario", { action: "clear" });
+      }, (err) => { $("#scenario-err").innerHTML = String(errorBox(err)); });
+    }
+    if (a === "sc-undo" && S.ui.mission.removed) {
+      await attempt(async () => { await op("mission.scenario", { action: "import", text: S.ui.mission.removed }); S.ui.mission.removed = null; toast("Scenario restored"); },
+        (err) => { $("#scenario-err").innerHTML = String(errorBox(err)); });
+    }
     if (a === "sc-export") {
       await attempt(async () => { const res = await api(`/api/projects/${S.view.project.id}/export`, { kind: "scenario" }); download(res.name, JSON.stringify(res.json, null, 2), "application/json"); });
     }
@@ -198,6 +226,7 @@ export function bindMission(main) {
         (err) => { $("#scenario-err").innerHTML = String(errorBox(err)); });
       return;
     }
+    if (t.closest("#scenario-pose")) { await savePose(t.form); return; }
     if (t.dataset.change === "agent") { await attempt(() => op("mission.scenario", { action: "update", fields: { agent_name: t.value } })); return; }
     if (t.dataset.env) {
       const env = { ...m.environment, [t.dataset.env]: t.value === "" ? null : t.value };
@@ -238,9 +267,7 @@ export function bindMission(main) {
       await attempt(async () => { await op("mission.scenario", { action: "create", fields: { world: fd.get("world"), agent_type: fd.get("agent_type"), location: vec3("l"), rotation: vec3("r") } }); S.ui.mission.replace = false; },
         (err) => { $("#scenario-err").innerHTML = String(errorBox(err)); });
     }
-    if (f.id === "scenario-pose") {
-      await attempt(() => op("mission.scenario", { action: "update", fields: { location: vec3("l"), rotation: vec3("r") } }), (err) => { $("#scenario-err").innerHTML = String(errorBox(err)); });
-    }
+    if (f.id === "scenario-pose") await savePose(f);
     if (f.id === "com-form") {
       const m = clone(S.view.project.mission);
       m.communications = { enabled: true, ...Object.fromEntries(fd) };

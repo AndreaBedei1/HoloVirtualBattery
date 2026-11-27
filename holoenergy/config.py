@@ -27,12 +27,16 @@ _ConfigLoader.add_implicit_resolver(
 
 
 def _merge(base, overlay):
-    result = copy.deepcopy(base)
+    """``overlay`` merged into an independent copy of ``base`` (neither is modified)."""
+    return _overlay(copy.deepcopy(base), overlay)
+
+
+def _overlay(result, overlay, copy_values=True):
     for key, value in overlay.items():
         if isinstance(value, dict) and isinstance(result.get(key), dict):
-            result[key] = _merge(result[key], value)
+            result[key] = _overlay(result[key], value, copy_values)
         else:
-            result[key] = copy.deepcopy(value)
+            result[key] = copy.deepcopy(value) if copy_values else value
     return result
 
 
@@ -56,12 +60,22 @@ def _builtin_models():
     return _read(files("holoenergy").joinpath("profiles", "registry.json"))
 
 
+@lru_cache(maxsize=256)
+def _read_packaged(identity):
+    """Packaged profiles are read-only package data: parsed once per process."""
+    return _read(files("holoenergy").joinpath("profiles", *identity.split("/")))
+
+
 def _resolve(data, base_dir, stack=()):
+    # Every level returns new containers (dicts and lists rebuilt below, scalars immutable),
+    # so the input and the cached packaged profiles are never mutated.
     if isinstance(data, list):
+        if not any(isinstance(item, (dict, list)) for item in data):
+            return list(data)
         return [_resolve(item, base_dir, stack) for item in data]
     if not isinstance(data, dict):
         return data
-    data = copy.deepcopy(data)
+    data = dict(data)
     if isinstance(data.get("model"), str) and not (
         {"voltage_tables", "force_power_tables", "profile"} & data.keys()
     ):
@@ -84,8 +98,10 @@ def _resolve(data, base_dir, stack=()):
         identity = str(path)
         if identity in stack:
             raise ConfigurationError(f"Cyclic profile inclusion: {identity}")
-        inherited = _resolve(_read(path), next_base, (*stack, identity))
-        data = _merge(inherited, data)
+        source = _read_packaged(relative) if name.startswith("package:") else _read(path)
+        inherited = _resolve(source, next_base, (*stack, identity))
+        # ``inherited`` is new; the merged values are rebuilt by the comprehension below.
+        data = _overlay(inherited, data, copy_values=False)
     return {k: _resolve(v, base_dir, stack) for k, v in data.items()}
 
 

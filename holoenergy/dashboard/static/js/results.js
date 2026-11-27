@@ -62,8 +62,22 @@ function disclosure(view) {
       ${p.mode ? html`<div><dt>HoloOcean mode</dt><dd>${p.mode}</dd></div>` : ""}
       ${p.world ? html`<div><dt>World</dt><dd>${p.world}</dd></div>` : ""}
       <div><dt>HoloEnergy</dt><dd>${p.holoenergy_version || "unavailable"}</dd></div>
-      <div><dt>HoloOcean</dt><dd>${p.holoocean_version || "not used"}</dd></div></dl></details>
+      <div><dt>HoloOcean</dt><dd>${p.holoocean_version || "not used"}</dd></div></dl>
+      ${prescribed(p.prescribed || [])}</details>
   </div>`;
+}
+
+const WRENCH_COLS = ["Fx (N)", "Fy (N)", "Fz (N)", "Mx (N m)", "My (N m)", "Mz (N m)"];
+
+/* Offline runs: the propulsion the user prescribed per phase, as saved with the run. */
+function prescribed(rows) {
+  if (!rows.length) return "";
+  const width = Math.max(...rows.map((r) => r.values.length));
+  const wrench = rows.some((r) => r.kind === "wrench");
+  const cols = wrench ? WRENCH_COLS : Array.from({ length: width }, (_, j) => `Actuator ${j + 1} (N)`);
+  return html`<div class="table-wrap"><table class="data"><caption>Prescribed propulsion per phase (${wrench ? "force and moment" : "thrust per actuator"}; empty = 0)</caption>
+    <thead><tr><th scope="col">Phase</th>${cols.map((c) => html`<th scope="col">${c}</th>`)}</tr></thead>
+    <tbody>${rows.map((r) => html`<tr><th scope="row">${r.phase}</th>${cols.map((_, j) => html`<td>${r.values[j] === undefined || r.values[j] === null ? "0" : num(r.values[j])}</td>`)}</tr>`)}</tbody></table></div>`;
 }
 
 function comparePanel(current, family) {
@@ -80,7 +94,7 @@ function comparePanel(current, family) {
           <option value="conditional" ${ui.policy !== "strict" ? "selected" : ""}>Conditional</option><option value="strict" ${ui.policy === "strict" ? "selected" : ""}>Strict</option></select></div>
         <p class="hint span-2">${POLICY_TEXT[ui.policy || "conditional"]}</p></div></details>
       <button type="submit" class="btn primary">Compare</button></form>
-      <div id="cmp-out" aria-live="polite"></div>`
+      <div id="cmp-out" aria-live="polite">${ui.cmp ? comparison(ui.cmp) : ""}</div>`
       : html`<p class="empty">No other run of this project or its variants yet. Run the mission again, or use <em>Duplicate as variant</em> in the project menu to try an alternative and compare it here.</p>`}
   </section>`;
 }
@@ -88,10 +102,10 @@ function comparePanel(current, family) {
 function comparison(c) {
   const cell = (v) => (v === null || v === undefined ? "unavailable" : num(v));
   return html`<p class="conclusion verdict-${c.verdict}"><strong>${c.conclusion}</strong></p>
-    <p class="small muted">Difference (this − other) supported by the evidence: ${c.interval_Wh[0] === null ? "open" : `${num(c.interval_Wh[0])} Wh`} to ${c.interval_Wh[1] === null ? "open" : `${num(c.interval_Wh[1])} Wh`}${c.same_mission ? "" : ". The missions differ: the comparison mixes mission and configuration effects."}</p>
+    <p class="small muted">Energy difference (this − other) supported by the evidence: ${c.interval_text}.${c.same_propulsion === false && c.same_mission ? " Same mission timeline; the prescribed propulsion differs, so that difference is part of what is compared." : ""}</p>
     <div class="table-wrap"><table class="data cmp-table"><caption>Numeric differences</caption>
       <thead><tr><th scope="col">Quantity</th><th scope="col">This run</th><th scope="col">Other</th><th scope="col">Difference</th><th scope="col">%</th></tr></thead>
-      <tbody>${c.rows.map((r) => html`<tr><th scope="row">${r.label} (${r.unit})</th><td>${cell(r.a)}</td><td>${cell(r.b)}</td><td>${cell(r.difference)}</td><td>${cell(r.percent)}</td></tr>`)}</tbody></table></div>
+      <tbody>${c.rows.map((r) => html`<tr><th scope="row">${r.label} (${r.unit})</th><td>${cell(r.a)}</td><td>${cell(r.b)}</td><td>${cell(r.difference)}</td><td>${r.percent === null || r.percent === undefined ? html`<span class="muted" title="No percentage of a zero reference value">—</span>` : num(r.percent)}</td></tr>`)}</tbody></table></div>
     <h3>Feasibility</h3><ul class="plain">
       <li><strong>This run:</strong> ${c.feasibility.a.text}${c.feasibility.a.rated_Wh ? ` (rated ${num(c.feasibility.a.rated_Wh)} Wh)` : ""}</li>
       <li><strong>Other run:</strong> ${c.feasibility.b.text}${c.feasibility.b.rated_Wh ? ` (rated ${num(c.feasibility.b.rated_Wh)} Wh)` : ""}</li></ul>
@@ -107,18 +121,30 @@ export async function renderResults(main) {
     return;
   }
   const file = S.route.extra && runs.some((r) => r.file === S.route.extra) ? S.route.extra : runs.at(-1).file;
-  main.innerHTML = String(html`<section class="page" aria-labelledby="page-h"><header class="page-head"><h1 id="page-h">Results</h1><p class="lede">Loading ${file}…</p></header></section>`);
+  /* Drawn again only when what it shows changes (another run picked, a run added): a project
+     reload for an unrelated reason leaves open details, scroll and a comparison alone. */
+  const key = JSON.stringify([S.view.project.id, file, runs.map((r) => r.file)]);
+  if (S.ui.results.key === key && main.querySelector("#results-page")) return;
+  const placeholder = () => { if (!main.querySelector("#results-loading")) main.innerHTML = String(html`<section class="page" id="results-loading" aria-labelledby="page-h" aria-busy="true"><header class="page-head"><h1 id="page-h">Results</h1><p class="lede">Loading ${file}…</p></header></section>`); };
+  if (S.ui.results.loading === key) { placeholder(); return; }
+  S.ui.results.loading = key;
+  if (S.ui.results.cmpFor !== file) S.ui.results.cmp = null;
+  placeholder();
   let data, family;
   try {
     [data, family] = await Promise.all([api(`/api/result/${encodeURIComponent(file)}`), api(`/api/projects/${S.view.project.id}/runs`)]);
   } catch (err) {
+    S.ui.results.loading = null;
     main.innerHTML = String(html`<section class="page"><header class="page-head"><h1>Results</h1></header>${errorBox(err)}</section>`);
     return;
   }
+  if (S.ui.results.loading !== key) return;  // a newer render took over
+  S.ui.results.loading = null;
   if (S.route.stage !== "results") return;
+  S.ui.results.key = key;
   const view = data.view, p = view.provenance;
   S.ui.results.report = data.report;
-  main.innerHTML = String(html`<section class="page" aria-labelledby="page-h">
+  main.innerHTML = String(html`<section class="page" id="results-page" aria-labelledby="page-h">
     <header class="page-head"><h1 id="page-h">Results</h1>
       <div class="run-pick"><label for="run-pick">Run</label><select id="run-pick">${[...runs].reverse().map((r) => html`<option value="${r.file}" ${r.file === file ? "selected" : ""}>${r.label || r.run_id}${r.completed === false ? " (partial)" : ""}</option>`)}</select></div></header>
     <p class="run-meta"><span class="tag ${p.source === "native" ? "" : "offline"}">${p.label}</span>${p.completed ? "" : html` <span class="tag warn">${p.partial_note}</span>`} <span class="muted small">${file}</span></p>
@@ -144,12 +170,13 @@ export function bindResults(main) {
     e.preventDefault();
     const fd = new FormData(e.target);
     Object.assign(S.ui.results, { other: fd.get("b"), min_grade: fd.get("min_grade"), policy: fd.get("dynamics_policy") });
-    const out = $("#cmp-out");
-    out.innerHTML = '<p class="muted">Comparing…</p>';
+    $("#cmp-out").innerHTML = '<p class="muted">Comparing…</p>';
+    const show = (content) => { const out = $("#cmp-out"); if (out) out.innerHTML = String(content); };
     await attempt(async () => {
       const c = await api("/api/compare/runs", { a: S.ui.results.file, b: fd.get("b"), min_grade: fd.get("min_grade") || null, dynamics_policy: fd.get("dynamics_policy") });
-      out.innerHTML = String(comparison(c));
-    }, (err) => { out.innerHTML = String(errorBox(err)); });
+      Object.assign(S.ui.results, { cmp: c, cmpFor: S.ui.results.file });
+      show(comparison(c));
+    }, (err) => show(errorBox(err)));
   });
   on("click", async (e) => {
     const b = e.target.closest("[data-dl]");

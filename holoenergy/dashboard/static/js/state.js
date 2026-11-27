@@ -34,10 +34,10 @@ export async function loadReference() {
   return S.ref;
 }
 
-export async function loadProject(id) {
+export async function loadProject(id, { quiet = false } = {}) {
   S.view = await api(`/api/projects/${id}`);
   try { localStorage.setItem("he.project", id); } catch (e) { /* storage optional */ }
-  emit("project");
+  if (!quiet) emit("project");
   return S.view;
 }
 

@@ -24,7 +24,7 @@ export function renderStage({ focusMain = false } = {}) {
   document.title = `${STAGES.find(([k]) => k === stage)[1]} · ${S.view.project.name} · HoloEnergy`;
   if (focusMain) {
     const anchor = S.route.extra && stage !== "results" ? document.getElementById(S.route.extra) : null;
-    if (anchor) { anchor.scrollIntoView({ block: "start" }); anchor.setAttribute("tabindex", "-1"); anchor.focus({ preventScroll: true }); } else main.focus({ preventScroll: true });
+    if (anchor) { anchor.scrollIntoView({ block: "start" }); anchor.setAttribute("tabindex", "-1"); anchor.focus({ preventScroll: true }); } else { window.scrollTo(0, 0); main.focus({ preventScroll: true }); }
   } else {
     restoreFocus(focus, main);
     window.scrollTo(0, y);
@@ -51,7 +51,7 @@ async function route() {
     }
     if (!S.view || S.view.project.id !== S.route.project) {
       resetSimulation();
-      await loadProject(S.route.project);
+      await loadProject(S.route.project, { quiet: true });  // rendered once, below
     }
     if (mine !== token) return;  // a later navigation won
     renderStage({ focusMain: !firstRender });
@@ -64,7 +64,7 @@ async function route() {
   }
 }
 
-onChange((kind) => { if (kind === "project") { resetSimulation(); renderStage(); } });
+onChange((kind) => { if (kind === "project") renderStage(); });
 window.addEventListener("he:render", () => renderStage());
 window.addEventListener("hashchange", route);
 $("#project-btn").addEventListener("click", () => projectMenu());

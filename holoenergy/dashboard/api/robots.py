@@ -10,6 +10,7 @@ profile it was derived from.
 from __future__ import annotations
 
 import copy
+import re
 
 from ...catalog import BATTERIES, VEHICLES, profile_reference
 from .actuators import actuator_rows, dynamics_relation, sync_actuation
@@ -264,10 +265,17 @@ def robot_cards():
                 **{k: view[k] for k in CARD_KEYS},
             }
         )
-    names = [c["name"] for c in cards]
+    # Two cards must never read the same: a bare name that another card also starts with
+    # ("BlueROV2 Heavy" next to "BlueROV2 Heavy (HoloOcean 2.3.0)") gets its profile tag.
+    bases = [c["name"].split(" (")[0] for c in cards]
     for c in cards:
-        if names.count(c["name"]) > 1:
-            c["name"] = f"{c['name']} ({c['key']})"
+        if bases.count(c["name"].split(" (")[0]) > 1 and " (" not in c["name"]:
+            version = re.search(r"-(v\d[\w.]*)$", c["key"])
+            c["name"] = (
+                f"{c['name']} ({version.group(1)} profile)"
+                if version
+                else f"{c['name']} ({c['key']})"
+            )
     custom = robot_view(new_robot("custom"))
     cards.append(
         {

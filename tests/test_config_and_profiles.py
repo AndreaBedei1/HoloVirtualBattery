@@ -97,3 +97,22 @@ def test_invalid_physical_parameters_rejected(battery_config, field, value):
     battery_config[field] = value
     with pytest.raises(ConfigurationError):
         RintBattery(battery_config)
+
+
+def test_packaged_profile_cache_is_never_mutated_by_callers():
+    """Packaged profiles are parsed once per process; a caller that edits its resolved
+    configuration (every nested table, every value) must not change the next load."""
+    path = str(files("holoenergy").joinpath("profiles", "vehicles", "bluerov2_heavy.yaml"))
+    first = load_config(path)
+    reference = load_config(path)
+
+    def wreck(node):
+        items = node.items() if isinstance(node, dict) else enumerate(node)
+        for key, value in list(items):
+            if isinstance(value, (dict, list)):
+                wreck(value)
+            else:
+                node[key] = "changed"
+
+    wreck(first)
+    assert load_config(path) == reference

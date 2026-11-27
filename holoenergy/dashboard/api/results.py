@@ -220,7 +220,29 @@ def provenance_view(report):
         "world": native.get("world"),
         "holoenergy_version": (report.get("provenance") or {}).get("holoenergy_version"),
         "holoocean_version": (report.get("provenance") or {}).get("holoocean_version"),
+        "prescribed": prescribed_propulsion(report) if source != "native" else [],
     }
+
+
+def prescribed_propulsion(report):
+    """Offline runs: the force/moment or per-actuator thrust the user prescribed per phase
+    (as recorded in the saved mission), so Results shows what was actually analysed."""
+    mission = report.get("mission") if isinstance(report.get("mission"), dict) else {}
+    out = []
+    for phase in mission.get("phases") or []:
+        if not isinstance(phase, dict):
+            continue
+        propulsion = phase.get("propulsion") if isinstance(phase.get("propulsion"), dict) else {}
+        kind = "wrench_N" if "wrench_N" in propulsion else "thrust_N"
+        values = propulsion.get(kind)
+        out.append(
+            {
+                "phase": str(phase.get("name", "")),
+                "kind": "wrench" if kind == "wrench_N" else "thrust",
+                "values": [clean(v) for v in values] if isinstance(values, list) else [],
+            }
+        )
+    return out
 
 
 def battery_view(report):

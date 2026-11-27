@@ -7,6 +7,7 @@ import { api, html, icon, num } from "./core.js";
 import { S, attempt, op } from "./state.js";
 
 export const AXES = ["surge", "sway", "heave", "yaw"];
+const AXIS_HELP = { surge: "forward (+) / back (-)", sway: "left (+) / right (-)", heave: "up (+) / down (-)", yaw: "turn left (+) / right (-)" };
 const DEFAULT_MAP = { surge: { axis: 1, invert: true }, sway: { axis: 0, invert: true }, heave: { axis: 3, invert: true }, yaw: { axis: 2, invert: true } };
 const KEYS = { w: ["surge", 1], s: ["surge", -1], a: ["sway", 1], d: ["sway", -1], r: ["heave", 1], f: ["heave", -1], q: ["yaw", 1], e: ["yaw", -1] };
 const P = { pad: null, padId: null, keys: new Set(), axes: { surge: 0, sway: 0, heave: 0, yaw: 0 }, timer: null, frame: null, sending: false, lastError: null, sent: 0 };
@@ -112,8 +113,9 @@ export function pilotPanel() {
       ${running ? html`<button type="button" class="btn stop big" data-action="stop">${icon("stop")} Stop simulation</button>` : ""}</div>
     <p class="statement">These controls move only the simulated vehicle in HoloOcean. ${running ? "Commands are sent 20 times per second." : "Test your controller here; nothing is sent until a manual session runs."}</p>
     <p id="pad-status" class="pad-status" role="status">No gamepad.</p>
+    <p class="hint">Surge: forward / back · Sway: left / right · Heave: up / down · Yaw: turn left / right. Keyboard: W/S, A/D, R/F, Q/E.</p>
     <div class="pilot-grid">
-      <div id="pilot-axes" class="axes" aria-label="Live axis values">${AXES.map((a) => html`<div class="axis-row" data-axis="${a}"><span class="axis-name">${a}</span>
+      <div id="pilot-axes" class="axes" aria-label="Live axis values">${AXES.map((a) => html`<div class="axis-row" data-axis="${a}"><span class="axis-name" title="${AXIS_HELP[a]}">${a}</span>
         <svg class="ax-track" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><rect class="ax-bg" x="0" y="0" width="100" height="10"/><rect class="ax-fill" x="50" y="1" width="0" height="8"/><line class="ax-zero" x1="50" x2="50" y1="0" y2="10"/></svg>
         <output>0.00</output></div>`)}</div>
       <div class="pilot-settings">

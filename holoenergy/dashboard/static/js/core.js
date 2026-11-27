@@ -89,6 +89,20 @@ export function readFile(file) {
   });
 }
 
+/* Inline validation instead of the browser's bubbles (forms carry novalidate): every invalid
+   field is marked aria-invalid and named in one error box; returns true when something is wrong. */
+export function invalidFields(form, box) {
+  const bad = [...form.elements].filter((el) => el.willValidate && !el.checkValidity());
+  [...form.elements].forEach((el) => { if (el.willValidate) el.setAttribute("aria-invalid", String(bad.includes(el))); });
+  if (!bad.length) { if (box) box.innerHTML = ""; return false; }
+  const name = (el) => form.querySelector(`label[for="${CSS.escape(el.id)}"]`)?.textContent.trim() || el.name;
+  const why = (el) => (el.validity.valueMissing ? "is required" : el.validity.rangeUnderflow ? `must be at least ${el.min}` : el.validity.rangeOverflow ? `must be at most ${el.max}` : "needs a number");
+  const err = { payload: { summary: bad.length === 1 ? `${name(bad[0])} ${why(bad[0])}.` : `${bad.length} fields need a value: ${bad.map(name).join(", ")}.`, fix: bad.length > 1 ? bad.map((el) => `${name(el)} ${why(el)}`).join("; ") + "." : "" } };
+  if (box) box.innerHTML = String(errorBox(err));
+  bad[0].focus();
+  return true;
+}
+
 /* ---------- dialogs (native <dialog>: focus trap, Esc closes, focus returns) ---------- */
 export function openDialog(content, { label = "Dialog", drawer = false, onSubmit = null, onOpen = null } = {}) {
   const dlg = $(drawer ? "#drawer" : "#dialog");

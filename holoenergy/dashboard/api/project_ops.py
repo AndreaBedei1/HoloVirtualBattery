@@ -271,7 +271,7 @@ def project_view(project, runs=()):
         ),
         "simulation": _stage(
             "todo" if not runs else "done",
-            f"{len(runs)} runs" if runs else "Not run yet",
+            f"{len(runs)} run{'s' if len(runs) != 1 else ''}" if runs else "Not run yet",
             "simulation",
         ),
         "results": _stage(

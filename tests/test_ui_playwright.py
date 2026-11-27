@@ -9,13 +9,21 @@ given an in-process fake launcher. Skipped only when Playwright or Chromium is m
 """
 
 import json
+import os
 import socket
 import time
 import urllib.request
 
 import pytest
 
-playwright = pytest.importorskip("playwright.sync_api")
+# HOLOENERGY_REQUIRE_BROWSER=1 (CI, release checks): a missing browser is a failure, not a skip.
+REQUIRE_BROWSER = os.environ.get("HOLOENERGY_REQUIRE_BROWSER") == "1"
+if REQUIRE_BROWSER:
+    import importlib
+
+    playwright = importlib.import_module("playwright.sync_api")  # ImportError fails collection
+else:
+    playwright = pytest.importorskip("playwright.sync_api")
 
 from holoenergy.config import load_config  # noqa: E402
 from holoenergy.dashboard.api import missions  # noqa: E402
@@ -72,6 +80,8 @@ def browser():
         try:
             b = p.chromium.launch()
         except Exception as exc:  # noqa: BLE001
+            if REQUIRE_BROWSER:
+                pytest.fail(f"Chromium for Playwright is required but not installed: {exc}")
             pytest.skip(f"Chromium for Playwright is not installed: {exc}")
         yield b
         b.close()
@@ -166,6 +176,39 @@ def test_rail_shows_status_and_next_action(browser, server):
     assert "No HoloOcean scenario yet" in page.inner_text("#rail")
     page.click(".next-action a")
     until(page, "document.title.startsWith('Mission')")
+    # C14: no circular advice: on Mission neither the rail nor the panel says "go to Mission".
+    assert page.locator(".next-action").count() == 0
+    assert "create one or import" not in page.inner_text("#scenario")
+    page.close()
+
+
+def test_start_pose_autosaves_and_scenario_remove_asks_and_can_be_undone(browser, server):
+    pid = _with_scenario(server)
+    page, errors = open_page(browser, server, pid, "mission")
+    page.fill("#sp-lz", "-7.5")
+    page.press("#sp-lz", "Tab")
+    wait_saved(page)
+    assert (
+        api(server, f"/api/projects/{pid}")["project"]["mission"]["scenario"]["location"][2] == -7.5
+    )
+    page.fill("#sp-lx", "")
+    page.press("#sp-lx", "Tab")
+    page.wait_for_selector("#scenario-err .issue")
+    page.fill("#sp-lx", "1")
+    page.press("#sp-lx", "Tab")
+    wait_saved(page)
+    page.click("[data-action=sc-clear]")
+    page.click("#dialog [data-close]")  # Cancel keeps it
+    assert api(server, f"/api/projects/{pid}")["project"]["mission"]["scenario"]
+    page.click("[data-action=sc-clear]")
+    page.click("#dialog [type=submit]")
+    page.wait_for_selector("[data-action=sc-undo]")
+    assert api(server, f"/api/projects/{pid}")["project"]["mission"]["scenario"] is None
+    page.click("[data-action=sc-undo]")
+    page.wait_for_selector("[data-action=sc-clear]")
+    restored = api(server, f"/api/projects/{pid}")["project"]["mission"]["scenario"]
+    assert restored["world"] == "SimpleUnderwater" and restored["location"] == [1, 0, -7.5]
+    assert errors == []
     page.close()
 
 
@@ -542,4 +585,103 @@ def test_project_menu_dialog_is_accessible_and_closes_with_escape(browser, serve
     page.keyboard.press("Escape")
     until(page, "!document.querySelector('#dialog').open")
     assert page.evaluate("document.activeElement.id") == "project-btn"
+    page.close()
+
+
+# ---------------------------------------------------------------- re-render regressions
+
+
+def test_typed_offline_inputs_survive_readiness_and_saves(browser, server):
+    """C1: values typed in the offline panel (not yet committed) and the run label are not
+    discarded when readiness answers or when another field's save re-renders the page."""
+    pid = _with_scenario(server, robot="custom")
+    held = []
+    page = browser.new_page(viewport={"width": 1280, "height": 900})
+    page.route("**/readiness", lambda route: held.append(route))
+    page.goto(f"{server.url}#/p/{pid}/simulation")
+    page.wait_for_selector("#offline")
+    page.click("#offline summary")
+    page.fill("#off-label", "my label")
+    page.fill("#off-0-0", "37")  # typed, no change event yet
+    deadline = time.monotonic() + 10
+    while not held and time.monotonic() < deadline:
+        page.wait_for_timeout(50)
+    assert held, "readiness was not requested"
+    for route in held:
+        route.continue_()
+    page.wait_for_selector("#readiness .ready, #readiness .issue")
+    page.wait_for_timeout(200)
+    assert page.input_value("#off-0-0") == "37" and page.input_value("#off-label") == "my label"
+    page.unroute("**/readiness")
+    page.press("#off-0-0", "Tab")  # commits 37 (mission.update), focus on the next field
+    page.keyboard.type("5")
+    wait_saved(page)
+    assert page.input_value("#off-0-1") == "5" and page.input_value("#off-label") == "my label"
+    saved = api(server, f"/api/projects/{pid}")["project"]["mission"]["phases"][0]["offline"]
+    assert saved["thrust_N"][0] == 37
+    page.close()
+
+
+def test_results_are_not_redrawn_without_a_change_and_readiness_is_fetched_once(browser, server):
+    """C2 and C3: opening Results draws it once (open details and a comparison survive a
+    project reload); Simulation asks for readiness once per project revision."""
+    pid = _with_scenario(server, robot="custom")
+    for label in ("r-a", "r-b"):
+        job = api(server, f"/api/projects/{pid}/offline", {"label": label})
+        while job["status"] == "running":
+            time.sleep(0.2)
+            job = api(server, f"/api/job/{job['job_id']}")
+    page = browser.new_page(viewport={"width": 1280, "height": 900})
+    seen = []
+    page.on(
+        "request", lambda r: seen.append(r.url.split("/api/", 1)[-1]) if "/api/" in r.url else None
+    )
+    page.goto(f"{server.url}#/p/{pid}/results")
+    page.wait_for_selector("main .tiles")
+    page.wait_for_timeout(500)
+    assert sum(u.startswith("result/") for u in seen) == 1, seen
+    page.click("main details.panel summary >> nth=0")
+    page.click("#cmp-form button[type=submit]")
+    page.wait_for_selector("#cmp-out .conclusion")
+    page.evaluate("document.querySelector('main section.page').dataset.mark = 'kept'")
+    page.evaluate("window.dispatchEvent(new CustomEvent('he:render'))")  # a project reload
+    page.wait_for_timeout(300)
+    assert page.evaluate("document.querySelector('main section.page')?.dataset.mark") == "kept"
+    assert page.locator("main details.panel[open]").count() == 1
+    assert page.locator("#cmp-out .conclusion").count() == 1
+    seen.clear()
+    page.click("#rail a[href$='/simulation']")
+    page.wait_for_selector("#readiness .ready, #readiness .issue")
+    page.click("#rail a[href$='/mission']")
+    until(page, "document.title.startsWith('Mission')")
+    page.click("#rail a[href$='/simulation']")
+    page.wait_for_selector("#readiness .ready, #readiness .issue")
+    page.wait_for_timeout(300)
+    assert sum(u.endswith("/readiness") for u in seen) == 1, seen
+    page.close()
+
+
+def test_offline_analysis_shows_progress_and_can_be_cancelled(browser, server):
+    pid = _with_scenario(server, robot="custom")
+    view = api(server, f"/api/projects/{pid}")
+    mission = view["project"]["mission"]
+    mission["phases"] = [
+        {
+            "name": "long hold",
+            "objective": {"type": "hold"},
+            "transition": {"type": "time", "duration_s": 1500},
+            "equipment": {},
+            "offline": {"thrust_N": [5, 5, 0, 0]},
+        }
+    ]
+    apply(server, pid, "mission.update", mission=mission)
+    page, errors = open_page(browser, server, pid, "simulation")
+    page.click("#offline summary")
+    page.click("[data-action=offline]")
+    page.wait_for_selector("#offline-status progress")
+    page.click("[data-action=offline-cancel]")
+    page.wait_for_selector("#offline-status >> text=Cancelled", timeout=30_000)
+    assert not page.locator("[data-action=offline]").is_disabled()
+    assert api(server, f"/api/projects/{pid}")["runs"] == []
+    assert errors == []
     page.close()

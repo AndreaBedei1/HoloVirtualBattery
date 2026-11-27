@@ -35,9 +35,9 @@ PRESETS = (
 CUSTOM_KEYS = ("model", "voltage_tables", "metadata", "force_power_tables", "voltage_policy")
 DYNAMICS_TEXT = {
     "native": "HoloOcean {agent}: native {n}-thruster geometry",
-    "wrench_equivalent": "{n}-thruster energy layout on HoloOcean {agent} via wrench-equivalent "
-    "mapping",
-    "energy_only": "No native HoloOcean vehicle: energy-only",
+    "wrench_equivalent": "{n}-thruster layout emulated on HoloOcean {agent} (wrench-equivalent: "
+    "the simulator applies the net force and moment of your thrusters)",
+    "energy_only": "No HoloOcean vehicle: offline energy analysis only",
 }
 
 

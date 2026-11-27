@@ -1,15 +1,19 @@
 /* Charts (dataviz rules): one y axis per chart, the same plot margins and time domain for
    stacked charts (aligned axes), 2 px lines, breaks at gaps (null) never interpolated, legend
    for 2+ series plus direct end labels, crosshair readout on hover/keyboard, and a table view
-   for every chart. Series colours: reference categorical palette slots 1-4, validated with
-   validate_palette.js (light, white surface; relief = labels + table view). */
+   for every chart. Series colours --s1..--s4 (app.css): each at least 5:1 against the white
+   panel (WCAG relative luminance), told apart by direct labels and the table view as well. */
 import { esc, html, icon, num, raw } from "./core.js";
 
-/* Width in user units follows the viewport so that 11 px text stays about 11 px on a phone;
+/* One user unit = one CSS pixel: the width is the panel's content width (page width minus the
+   page and panel padding), so 12 px text stays 12 px on a phone and the chart fills its card;
    every chart drawn in one render uses the same width and margins (aligned time axes). */
 function frame() {
-  const W = Math.round(Math.max(340, Math.min(720, window.innerWidth - 56)));
-  return { W, M: { l: 48, r: W < 520 ? 60 : 92, t: 12, b: 30 } };
+  const vw = document.documentElement.clientWidth || window.innerWidth;
+  const pad = vw >= 1440 ? 24 : 16;
+  const W = Math.round(Math.max(240, Math.min(1320, vw) - 2 * pad - 34));
+  // One right margin for every chart (aligned plots), wide enough for "Communications 12.3".
+  return { W, M: { l: 48, r: Math.min(Math.round(W * 0.36), 150), t: 12, b: 30 } };
 }
 
 function nice(lo, hi, count = 4) {
@@ -29,11 +33,42 @@ function tickText(v) {
   return Number(v.toPrecision(6)).toLocaleString("en-US", { maximumFractionDigits: 3 });
 }
 
-/* Line chart. ``x``: times (null = gap), ``series``: [{label, values}], ``domain``: [t0, t1]. */
+/* Direct end labels: every drawn series gets one, nudged apart (14 px) instead of dropped,
+   in the series colour next to a dot of the same colour. */
+function endLabels(ends, top, bottom) {
+  const gap = 14, out = ends.map((e) => ({ ...e, ly: e.y })).sort((a, b) => a.ly - b.ly);
+  for (let i = 1; i < out.length; i += 1) out[i].ly = Math.max(out[i].ly, out[i - 1].ly + gap);
+  const over = out.length ? out.at(-1).ly - bottom : 0;
+  if (over > 0) out.forEach((e) => { e.ly -= over; });
+  for (let i = out.length - 2; i >= 0; i -= 1) out[i].ly = Math.min(out[i].ly, out[i + 1].ly - gap);
+  out.forEach((e) => { e.ly = Math.max(top, e.ly); });
+  return out;
+}
+
+const MAX_TABLE_ROWS = 400;
+const slot = (k) => (k % 4) + 1;
+const tableToggle = (id) => html`<button type="button" class="btn small quiet table-toggle" data-table="${id}" aria-expanded="false" aria-controls="${id}-table">${icon("table")} <span>Show table</span></button>`;
+
+function lineTable(id, title, unit, x, series) {
+  const all = x.map((t, i) => [t, ...series.map((s) => s.values[i])]).filter((r) => typeof r[0] === "number");
+  const stride = Math.max(1, Math.ceil(all.length / MAX_TABLE_ROWS));
+  const rows = stride > 1 ? all.filter((_, i) => i % stride === 0 || i === all.length - 1) : all;
+  return html`<div class="table-wrap tall" id="${id}-table" hidden><table class="data"><caption>${title} (${unit})${stride > 1 ? `: one sample in ${stride} of ${all.length}; the report JSON has all of them` : ""}</caption>
+    <thead><tr><th scope="col">Time (s)</th>${series.map((s) => html`<th scope="col">${s.label} (${unit})</th>`)}</tr></thead>
+    <tbody>${rows.map((r) => html`<tr><td>${num(r[0], 4)}</td>${r.slice(1).map((v) => html`<td>${typeof v === "number" ? num(v, 4) : "unavailable"}</td>`)}</tr>`)}</tbody></table></div>`;
+}
+
+/* Line chart. ``x``: times (null = gap), ``series``: [{label, values}], ``domain``: [t0, t1].
+   A series that is zero throughout is not drawn (it would hide the axis) and is named below the
+   chart instead; series 1 (the total) is drawn last, on top. */
 export function lineChart({ id, title, unit, x, series, domain, height = 200, zero = false }) {
+  const isZero = (s) => s.values.some((v) => typeof v === "number") && s.values.every((v) => typeof v !== "number" || v === 0);
+  const flat = series.length > 1 ? series.filter(isZero) : [];
+  const drawn = series.map((s, k) => ({ ...s, k })).filter((s) => !flat.includes(series[s.k]));
+  const multi = drawn.length > 1;
   const { W, M } = frame();
   const H = height, pw = W - M.l - M.r, ph = H - M.t - M.b;
-  const vals = series.flatMap((s) => s.values.filter((v) => typeof v === "number"));
+  const vals = drawn.flatMap((s) => s.values.filter((v) => typeof v === "number"));
   const has = vals.length > 0;
   let lo = has ? Math.min(...vals) : 0, hi = has ? Math.max(...vals) : 1;
   if (zero) lo = Math.min(0, lo);
@@ -54,7 +89,7 @@ export function lineChart({ id, title, unit, x, series, domain, height = 200, ze
   svg += `<line class="baseline" x1="${M.l}" x2="${M.l + pw}" y1="${M.t + ph}" y2="${M.t + ph}"/>`;
   svg += `<text class="axis-unit" x="${M.l + pw}" y="${H - 2}" text-anchor="end">time (s)</text>`;
   const ends = [];
-  series.forEach((s, k) => {
+  [...drawn].reverse().forEach((s) => {
     let d = "", pen = false, last = null;
     s.values.forEach((v, i) => {
       const t = x[i];
@@ -62,30 +97,24 @@ export function lineChart({ id, title, unit, x, series, domain, height = 200, ze
       d += `${pen ? "L" : "M"}${sx(t).toFixed(1)} ${sy(v).toFixed(1)}`;
       pen = true; last = [sx(t), sy(v), v];
     });
-    if (d) svg += `<path class="line s${(k % 4) + 1}" d="${d}"/>`;
-    if (last) ends.push({ k, y: last[1], x: last[0], v: last[2], label: s.label });
+    if (d) svg += `<path class="line s${slot(s.k)}" d="${d}"/>`;
+    if (last) ends.push({ k: s.k, y: last[1], x: last[0], v: last[2], label: s.label });
   });
-  // Direct end labels where they do not collide (otherwise the legend and table carry them).
-  ends.sort((a, b) => a.y - b.y);
-  let prev = -Infinity;
-  for (const e of ends) {
-    if (e.y - prev < 13) continue;
-    prev = e.y;
-    svg += `<circle class="end-dot s${(e.k % 4) + 1}" cx="${e.x.toFixed(1)}" cy="${e.y.toFixed(1)}" r="4"/>`;
-    svg += `<text class="end-label" x="${(M.l + pw + 8).toFixed(1)}" y="${(e.y + 4).toFixed(1)}">${esc(series.length > 1 && W >= 520 ? `${e.label} ` : "")}${esc(num(e.v))}</text>`;
+  for (const e of endLabels(ends, M.t + 4, M.t + ph + 4)) {
+    const c = slot(e.k);
+    svg += `<circle class="end-dot s${c}" cx="${e.x.toFixed(1)}" cy="${e.y.toFixed(1)}" r="4"/>`;
+    if (Math.abs(e.ly - e.y) > 2) svg += `<line class="leader s${c}" x1="${(e.x + 5).toFixed(1)}" y1="${e.y.toFixed(1)}" x2="${(M.l + pw + 6).toFixed(1)}" y2="${e.ly.toFixed(1)}"/>`;
+    svg += `<text class="end-label t${c}" x="${(M.l + pw + 8).toFixed(1)}" y="${(e.ly + 4).toFixed(1)}">${esc(multi ? `${e.label} ` : "")}${esc(num(e.v))}</text>`;
   }
   if (!has) svg += `<text class="empty-chart" x="${M.l + pw / 2}" y="${M.t + ph / 2}" text-anchor="middle">No values recorded</text>`;
   svg += `<g class="cross off"><line class="cross-line" y1="${M.t}" y2="${M.t + ph}"/></g></svg>`;
-  const legend = series.length > 1
-    ? html`<ul class="legend">${series.map((s, k) => html`<li><svg class="key" viewBox="0 0 16 4" aria-hidden="true"><line class="s${(k % 4) + 1}" x1="0" y1="2" x2="16" y2="2"/></svg>${s.label}</li>`)}</ul>` : "";
-  const rows = x.map((t, i) => [t, ...series.map((s) => s.values[i])]).filter((r) => typeof r[0] === "number");
-  const table = html`<div class="table-wrap tall" id="${id}-table" hidden><table class="data"><caption>${title} (${unit})</caption>
-    <thead><tr><th scope="col">Time (s)</th>${series.map((s) => html`<th scope="col">${s.label} (${unit})</th>`)}</tr></thead>
-    <tbody>${rows.map((r) => html`<tr><td>${num(r[0], 4)}</td>${r.slice(1).map((v) => html`<td>${typeof v === "number" ? num(v, 4) : "unavailable"}</td>`)}</tr>`)}</tbody></table></div>`;
+  const legend = multi
+    ? html`<ul class="legend">${drawn.map((s) => html`<li><svg class="key" viewBox="0 0 16 4" aria-hidden="true"><line class="s${slot(s.k)}" x1="0" y1="2" x2="16" y2="2"/></svg>${s.label}</li>`)}</ul>` : "";
+  const flatNote = flat.length ? html`<p class="hint chart-note">${flat.map((s) => `${s.label}: 0 ${unit}`).join(" · ")} throughout (not drawn).</p>` : "";
   CHARTS.set(id, { x, series, sx, sy, domain: xd, unit, W });
   return html`<figure class="chart-fig" id="${id}"><figcaption><span id="${id}-t" class="chart-title">${title}</span><span class="chart-unit">${unit}</span>
-    <button type="button" class="btn small quiet table-toggle" data-table="${id}" aria-expanded="false" aria-controls="${id}-table">${icon("table")} Table</button></figcaption>
-    ${legend}<div class="chart-box">${raw(svg)}<div class="readout" id="${id}-readout" role="status" aria-live="off"></div></div>${table}</figure>`;
+    ${tableToggle(id)}</figcaption>
+    ${legend}<div class="chart-box">${raw(svg)}<div class="readout" id="${id}-readout" role="status" aria-live="off"></div></div>${flatNote}${lineTable(id, title, unit, x, series)}</figure>`;
 }
 
 const CHARTS = new Map();
@@ -130,6 +159,8 @@ export function bindCharts(root) {
     const t = document.getElementById(`${b.dataset.table}-table`);
     t.hidden = !t.hidden;
     b.setAttribute("aria-expanded", String(!t.hidden));
+    const label = b.querySelector("span");
+    if (label) label.textContent = t.hidden ? "Show table" : "Hide table";
   }));
 }
 
@@ -144,7 +175,7 @@ export function barChart({ id, title, data, empty = "No values" }) {
       <span class="bar-value${r.value === null || r.value === undefined ? " unavailable" : ""}">${r.text}</span></li>`;
   })}</ul>` : html`<p class="empty">${empty}</p>`;
   return html`<figure class="chart-fig bars-fig" id="${id}"><figcaption><span class="chart-title">${title}</span><span class="chart-unit">${data.unit}</span>
-    ${rows.length ? html`<button type="button" class="btn small quiet table-toggle" data-table="${id}" aria-expanded="false" aria-controls="${id}-table">${icon("table")} Table</button>` : ""}</figcaption>
+    ${rows.length ? tableToggle(id) : ""}</figcaption>
     ${body}
     ${rows.length ? html`<div class="table-wrap" id="${id}-table" hidden><table class="data"><caption>${title} (${data.unit})</caption><thead><tr><th scope="col">Item</th><th scope="col">Energy (${data.unit})</th></tr></thead>
       <tbody>${rows.map((r) => html`<tr><td>${r.label}</td><td>${r.value === null || r.value === undefined ? "unavailable" : num(r.value, 4)}</td></tr>`)}</tbody></table></div>` : ""}</figure>`;

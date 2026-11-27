@@ -12,6 +12,7 @@ from __future__ import annotations
 import copy
 import json
 import os
+import re
 from pathlib import Path
 
 from .errors import error, require_number, require_text
@@ -254,6 +255,20 @@ def export_scenario(scenario):
     }
 
 
+_MAPPING_WORDS = {
+    "wrench_equivalent": "emulated layout (net force and moment)",
+    "direct": "the vehicle's own thrusters",
+}
+
+
+def _plain_native(message):
+    """Native runner notes without internal mapping identifiers."""
+    text = str(message)
+    for word, plain_word in _MAPPING_WORDS.items():
+        text = re.sub(rf"\b{word}\b", plain_word, text)
+    return text.replace("declares mapping", "names the coupling")
+
+
 def compatibility(scenario, robot_view, document=None):
     """Plain statements on scenario/robot fit; the native checks decide when installed."""
     if not scenario:
@@ -269,8 +284,10 @@ def compatibility(scenario, robot_view, document=None):
         notes.append(
             {
                 "severity": "error",
-                "message": "The robot has no HoloOcean vehicle (energy-only). On the Robot page "
-                "choose 'Emulate on HoloOcean BlueROV2' or a predefined BlueROV2.",
+                "stage": "robot",
+                "message": "The robot has no HoloOcean vehicle (offline energy analysis only). "
+                "On the Robot page choose 'Emulate on HoloOcean BlueROV2' or a predefined "
+                "BlueROV2.",
             }
         )
     elif scenario.get("agent_type") and scenario["agent_type"] != agent:
@@ -296,7 +313,10 @@ def compatibility(scenario, robot_view, document=None):
             result = module.check_compatibility(exported, scenario.get("agent_name"), document)
         except Exception as exc:  # noqa: BLE001 - shown as a refusal, not hidden
             result = {"errors": [str(exc) or type(exc).__name__], "warnings": [], "notes": []}
-        if agent:
+        if not agent:
+            # Energy-only robot: the native coupling notes would contradict the error above.
+            result = {**result, "warnings": [], "mapping": None}
+        else:
             notes += [{"severity": "error", "message": m} for m in result.get("errors", [])]
         if result.get("mapping") == "direct":
             notes.append(
@@ -307,7 +327,7 @@ def compatibility(scenario, robot_view, document=None):
                 }
             )
         notes += [
-            {"severity": "info", "message": m}
+            {"severity": "info", "message": _plain_native(m)}
             for m in result.get("warnings", [])
             if not str(m).startswith("Uncalibrated demo parameters")  # listed under limits
         ]
@@ -315,8 +335,9 @@ def compatibility(scenario, robot_view, document=None):
             notes.append(
                 {
                     "severity": "info",
-                    "message": "Wrench-equivalent: the actuation layout is emulated on the "
-                    f"HoloOcean {scenario.get('agent_type')}; it is not a modified physical vehicle.",
+                    "message": "Emulated layout: HoloOcean moves its "
+                    f"{scenario.get('agent_type')} with the net force and moment of your "
+                    "thrusters; it is not a modified physical vehicle.",
                 }
             )
     for sensor in scenario.get("sensors") or []:

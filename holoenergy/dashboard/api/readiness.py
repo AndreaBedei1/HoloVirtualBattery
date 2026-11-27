@@ -33,13 +33,16 @@ def readiness(project, manager):
         mission.get("scenario"), view, project["robot"]["document"]
     ):
         if note["severity"] == "error":
+            robot_side = note.get("stage") == "robot"
             blocking.append(
                 _block(
                     note["message"],
-                    "Open Mission > HoloOcean scenario.",
+                    "Open Robot > Relation to HoloOcean dynamics."
+                    if robot_side
+                    else "Open Mission > HoloOcean scenario.",
                     note["message"],
-                    "mission",
-                    "scenario",
+                    "robot" if robot_side else "mission",
+                    "dynamics" if robot_side else "scenario",
                 )
             )
     if not manager.available:

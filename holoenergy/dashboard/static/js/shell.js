@@ -26,7 +26,7 @@ export function renderShell() {
         <span class="sr-only">(${STATUS_WORD[st.status] || st.status})</span>
       </a></li>`;
   })}</ol>
-  ${v.next_action ? html`<p class="next-action"><span class="muted">Next</span> <a href="${href(v.next_action.stage)}">${v.next_action.label}</a></p>` : ""}`);
+  ${v.next_action && v.next_action.stage !== current ? html`<p class="next-action"><span class="muted">Next</span> <a href="${href(v.next_action.stage)}">${v.next_action.label}</a></p>` : ""}`);
 }
 
 async function openProject(id, stage = "robot") {

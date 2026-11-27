@@ -1,13 +1,13 @@
 /* Robot stage: predefined robots as cards, the configuration (read-only or editable), the
    actuator editor beside the live schematic, the battery and the dynamics relation. */
-import { $, $$, confirmDialog, errorBox, html, icon, raw, unit, vec } from "./core.js";
+import { $, $$, confirmDialog, errorBox, html, icon, invalidFields, raw, unit, vec } from "./core.js";
 import { S, attempt, op } from "./state.js";
 import { schematic } from "./schematic.js";
 
 const DYN_LABEL = {
   native: (a) => `HoloOcean ${a}: native geometry`,
-  wrench_equivalent: (a) => `Emulate on HoloOcean ${a} (wrench-equivalent)`,
-  energy_only: () => "No HoloOcean vehicle (energy-only)",
+  wrench_equivalent: (a) => `Emulate on HoloOcean ${a} (wrench-equivalent: net force and moment of your thrusters)`,
+  energy_only: () => "No HoloOcean vehicle (offline energy analysis only)",
 };
 
 function card(r, current) {
@@ -39,8 +39,8 @@ function numberField(id, label, value, attrs = "", hint = "") {
 function customThruster(r) {
   const u = r.user_thruster || {};
   const i = r.index;
-  return html`<details class="sub" ${r.custom && !r.user_thruster ? "open" : ""} ${r.custom ? "open" : ""}><summary>Custom thruster values (user supplied)</summary>
-    <form class="grid-3" data-thruster="${i}">
+  return html`<details class="sub" open><summary>Custom thruster values (user supplied)</summary>
+    <form class="grid-3" data-thruster="${i}" novalidate>
       ${numberField(`th-ff-${i}`, "Max forward thrust (N)", u.max_forward_N, 'name="max_forward_N" step="any" min="0" required')}
       ${numberField(`th-rf-${i}`, "Max reverse thrust (N)", u.max_reverse_N, 'name="max_reverse_N" step="any" min="0" required')}
       ${numberField(`th-pf-${i}`, "Power at max forward (W)", u.power_forward_W, 'name="power_forward_W" step="any" min="0" required')}
@@ -49,19 +49,21 @@ function customThruster(r) {
       ${numberField(`th-vh-${i}`, "Supply to (V)", u.supply_max_V, 'name="supply_max_V" step="any" min="0" required')}
       <p class="hint span-3">Power between zero and the stated maximum is interpolated linearly between your two points; graded D (user supplied, not measured). The energy model needs both directions.</p>
       <div class="span-3"><button type="submit" class="btn">Apply thruster values</button></div>
+      <div class="span-3" id="th-err-${i}"></div>
     </form></details>`;
 }
 
 function actuatorRow(r, models, presets) {
   const i = r.index;
+  const picking = S.ui.robot?.customOpen === i;  // "Custom thruster" chosen, values not applied yet
   return html`<li class="act-row" data-row="${i}">
     <div class="act-head">
       <span class="act-badge" aria-hidden="true">${i + 1}</span>
       <div class="field inline"><label for="act-id-${i}" class="sr-only">Actuator ${i + 1} name</label><input id="act-id-${i}" class="act-name" value="${r.id}" data-field="id" data-index="${i}" maxlength="64"></div>
       <div class="field inline grow"><label for="act-model-${i}" class="sr-only">Actuator ${i + 1} model</label>
         <select id="act-model-${i}" data-field="model" data-index="${i}">
-          ${models.map((m) => html`<option value="${m.key}" ${m.key === r.model_key ? "selected" : ""}>${m.label}${m.manufacturer && !m.label.startsWith(m.manufacturer) ? ` (${m.manufacturer})` : ""}</option>`)}
-          <option value="custom" ${r.custom ? "selected" : ""}>Custom thruster (user supplied)…</option>
+          ${models.map((m) => html`<option value="${m.key}" ${m.key === r.model_key && !picking ? "selected" : ""}>${m.label}${m.manufacturer && !m.label.startsWith(m.manufacturer) ? ` (${m.manufacturer})` : ""}</option>`)}
+          <option value="custom" ${r.custom || picking ? "selected" : ""}>Custom thruster (user supplied)…</option>
           ${!r.model_key ? html`<option value="" selected disabled>${r.model_label}</option>` : ""}
         </select></div>
       <button type="button" class="btn icon-only quiet" data-action="remove-act" data-index="${i}" aria-label="Remove actuator ${i + 1} (${r.id})">${icon("trash")}</button>
@@ -101,10 +103,10 @@ function batteryPanel(rv) {
   const u = b.user_supplied || {};
   return html`<section class="panel" id="battery" aria-labelledby="bat-h"><h2 id="bat-h">Battery</h2>
     <div class="field"><label for="bat-choice">Pack</label><select id="bat-choice" data-action-change="battery">
-      ${batteries.map((x) => html`<option value="${x.key}" ${x.key === b.library_key ? "selected" : ""}>${x.label}${x.proxy ? " (literature-derived proxy)" : ""}</option>`)}
-      <option value="custom" ${custom ? "selected" : ""}>Custom pack (your values)…</option></select></div>
+      ${batteries.map((x) => html`<option value="${x.key}" ${x.key === b.library_key && !S.ui.robot?.customBattery ? "selected" : ""}>${x.label}${x.proxy ? " (literature-derived proxy)" : ""}</option>`)}
+      <option value="custom" ${custom || S.ui.robot?.customBattery ? "selected" : ""}>Custom pack (your values)…</option></select></div>
     ${facts}${proxy}
-    ${custom || S.ui.robot?.customBattery ? html`<form id="bat-form" class="grid-2">
+    ${custom || S.ui.robot?.customBattery ? html`<form id="bat-form" class="grid-2" novalidate>
       ${numberField("bat-ah", "Capacity (Ah)", u.capacity_Ah ?? b.capacity_Ah, 'name="capacity_Ah" step="any" min="0" required')}
       ${numberField("bat-v", "Nominal voltage (V)", u.nominal_voltage_V ?? b.nominal_voltage_V, 'name="nominal_voltage_V" step="any" min="0" required')}
       ${numberField("bat-cut", "Cutoff voltage (V)", u.cutoff_voltage_V ?? "", 'name="cutoff_voltage_V" step="any" min="0"')}
@@ -125,7 +127,7 @@ function dynamicsPanel(rv) {
     ${rv.editable && d.options ? html`<div class="field"><label for="dyn-choice">Simulate on</label><select id="dyn-choice" data-action-change="dynamics">
       ${d.options.map((o) => html`<option value="${o.mode}|${o.agent || ""}" ${o.mode === d.mode && (o.agent || null) === (d.agent || null) ? "selected" : ""} ${o.available ? "" : "disabled"}>${DYN_LABEL[o.mode](o.agent)}${o.available ? "" : ` (unavailable: ${o.reason})`}</option>`)}
     </select></div>` : ""}
-    <p class="hint">${d.mode === "wrench_equivalent" ? "HoloOcean moves its own vehicle with the force and moment your layout produces; your actuators' power is computed from your layout." : d.mode === "native" ? "The simulator's own thrusters are the robot's thrusters." : "Only the offline energy analysis is possible: no HoloOcean vehicle moves."}</p>
+    <p class="hint">${d.mode === "wrench_equivalent" ? "HoloOcean moves its own vehicle with the force and moment your layout produces; your actuators' power is computed from your layout." : d.mode === "native" ? "The simulator's own thrusters are the robot's thrusters." : `Only the offline energy analysis is possible: no HoloOcean vehicle moves. To run this layout in HoloOcean, choose “${DYN_LABEL.wrench_equivalent("BlueROV2")}” above (when offered), or start from a predefined BlueROV2 robot and press Customize configuration.`}</p>
   </section>`;
 }
 
@@ -240,11 +242,15 @@ export function bindRobot(main) {
     const form = e.target;
     e.preventDefault();
     if (form.dataset.thruster !== undefined) {
+      const box = $(`#th-err-${form.dataset.thruster}`);
+      if (invalidFields(form, box)) return;
       const thruster = Object.fromEntries(new FormData(form));
-      await attempt(() => op("robot.actuator.update", { index: Number(form.dataset.thruster), fields: { model: "custom", thruster } }));
-      S.ui.robot.customOpen = null;
+      const done = await attempt(() => op("robot.actuator.update", { index: Number(form.dataset.thruster), fields: { model: "custom", thruster } }),
+        (err) => { const el = $(`#th-err-${form.dataset.thruster}`); if (el) el.innerHTML = String(errorBox(err)); });
+      if (done) S.ui.robot.customOpen = null;
     }
     if (form.id === "bat-form") {
+      if (invalidFields(form, $("#bat-err"))) return;
       const fields = Object.fromEntries(new FormData(form));
       fields.ocv_curve = parseOcv(fields.ocv_curve);
       if (!fields.ocv_curve.length) delete fields.ocv_curve;

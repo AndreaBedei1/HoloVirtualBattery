@@ -35,7 +35,7 @@ def rail_rows(document, config):
     rows = [
         {
             "name": BUS,
-            "label": "Pack bus",
+            "label": "Battery pack",
             "kind": "bus",
             "voltage_V": [low, high],
             "efficiency": None,

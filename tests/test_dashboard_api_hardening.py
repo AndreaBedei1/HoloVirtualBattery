@@ -280,3 +280,37 @@ def test_help_text_does_not_claim_read_only():
         check=True,
     ).stdout
     assert "read-only" not in out and "editor" in out
+
+
+# M1/M7: transport edge cases never kill a handler or the telemetry receiver.
+
+
+def test_deep_json_unicode_port_and_oversized_body_get_plain_answers(server):
+    status, _ = post(server, "/api/export", b"[" * 60000)
+    assert status == 400
+    # Arabic-Indic digits in the Host port: str.isdigit() accepts them, int() converts them.
+    with socket.create_connection(("127.0.0.1", _port(server)), timeout=10) as raw:
+        raw.sendall("GET /api/reference HTTP/1.1\r\nHost: 127.0.0.1:\u0663\u0663\r\n\r\n".encode())
+        assert b" 403 " in raw.recv(64)
+    status, _ = post(server, "/api/export", b" " * 4_000_100)
+    assert status == 413
+    assert request(server, "GET", "/api/reference")[0] == 200  # the server is still alive
+
+
+def test_a_recursive_telemetry_datagram_does_not_stop_the_receiver(server):
+    good = (
+        b'{"schema_version": 1, "event": "sample", "energy": {"time_s": 2.0, '
+        b'"power_total_W": 5.0, "run_id": "after-bomb", "episode": 0}}'
+    )
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        sock.sendto(b"[" * 60000, ("127.0.0.1", server.telemetry_port))
+        time.sleep(0.2)
+        sock.sendto(good, ("127.0.0.1", server.telemetry_port))
+    deadline = time.monotonic() + 3
+    latest = None
+    while time.monotonic() < deadline:
+        latest = request(server, "GET", "/api/state")[1]["latest"]
+        if latest and latest.get("run_id") == "after-bomb":
+            break
+        time.sleep(0.05)
+    assert latest and latest["run_id"] == "after-bomb"

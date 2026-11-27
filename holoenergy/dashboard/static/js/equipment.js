@@ -16,7 +16,7 @@ function catalogueRow(item) {
     <span class="cat-icon" title="${item.type}">${icon(item.category)}</span>
     <div class="cat-main">
       <p class="cat-name">${item.name}</p>
-      <p class="cat-meta">${item.type} · supply ${volts(item.supply_V)}</p>
+      <p class="cat-meta">${item.type}${item.supply_V && item.supply_V[0] !== null && item.supply_V[0] !== undefined ? ` · supply ${volts(item.supply_V)}` : ""}</p>
       <p class="cat-power">${statePowers(item.states)}</p>
     </div>
     <div class="cat-side">
@@ -48,7 +48,8 @@ function railOptions(row, rails) {
 function compatibility(row, rails) {
   const c = row.compatibility;
   if (c.status === "ok") return html`<p class="compat ok">${icon("check", "ico tiny")} ${c.message}</p>`;
-  if (c.status === "unknown") return html`<p class="compat unknown">${c.message}</p>`;
+  // Unknown supply range: nothing to check, so nothing shown (no line repeated on every row).
+  if (c.status === "unknown") return "";
   const fits = c.compatible_rails.filter((n) => n !== row.rail);
   const label = (n) => rails.find((r) => r.name === n)?.label || n;
   return html`<div class="compat bad" role="note">${icon("alert", "ico tiny")} <span>${c.message}</span>
@@ -61,7 +62,7 @@ function installedRow(row, rails) {
   return html`<li class="inst" id="equipment-${row.name}">
     <div class="inst-head">
       <span class="cat-icon">${icon(row.category)}</span>
-      <div class="inst-title"><p class="inst-name">${row.name}</p><p class="muted small">${row.label}${row.provenance === "User supplied" ? html` · <span class="tag small">User supplied</span>` : ""}${row.status !== "configured" ? html` · <span class="tag small warn">no power value: excluded</span>` : ""}</p></div>
+      <div class="inst-title"><p class="inst-name">${row.label || row.name}</p><p class="muted small"><span class="inst-id" title="Name used in missions and results">${row.name}</span>${row.provenance === "User supplied" ? html` · <span class="tag small">User supplied</span>` : ""}${row.status !== "configured" ? html` · <span class="tag small warn">no power value: excluded</span>` : ""}</p></div>
       ${gradeChip(row.grade, row.grade ? GRADE_WORDS[row.grade] : null)}
       <button type="button" class="btn icon-only quiet" data-action="rename" data-name="${row.name}" aria-label="Rename ${row.name}">${raw('<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>')}</button>
       <button type="button" class="btn icon-only quiet" data-action="remove" data-name="${row.name}" aria-label="Remove ${row.name}">${icon("trash")}</button>
@@ -109,6 +110,7 @@ export function renderEquipment(main) {
           <button type="button" class="chip" data-cat="" aria-pressed="${!ui.cat}">All</button>
           ${cats.filter((c) => c.count).map((c) => html`<button type="button" class="chip" data-cat="${c.key}" aria-pressed="${ui.cat === c.key}">${c.label} <span class="chip-count">${c.count}</span></button>`)}
         </div>
+        <p class="grade-legend small"><span class="muted">Evidence grade of the power value:</span> ${Object.keys(GRADE_WORDS).map((g) => html`<span class="legend-item">${gradeChip(g, GRADE_WORDS[g])} ${GRADE_WORDS[g].slice(3)}</span>`)}</p>
         <div id="cat-results">${catalogueList()}</div>
       </section>
       <div class="installed-col">
@@ -119,6 +121,18 @@ export function renderEquipment(main) {
         ${railsPanel(eq.rails)}
       </div>
     </div></section>`);
+}
+
+/* A new device is scrolled into view, focused and briefly highlighted (not left at the
+   bottom of a long list). */
+function showInstalled(name) {
+  const el = document.getElementById(`equipment-${name}`);
+  if (!el) return;
+  el.classList.add("just-added");
+  el.setAttribute("tabindex", "-1");
+  el.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  el.focus({ preventScroll: true });
+  setTimeout(() => el.classList.remove("just-added"), 2400);
 }
 
 /* ---------- evidence drawer ---------- */
@@ -268,7 +282,14 @@ export function bindEquipment(main) {
     const t = e.target.closest("[data-action]");
     if (!t) return;
     const a = t.dataset.action, name = t.dataset.name;
-    if (a === "add") { const v = await attempt(() => op("equipment.add", { kind: t.dataset.kind, key: t.dataset.key })); if (v) toast(`Added ${v.equipment.installed.at(-1).name}`); }
+    if (a === "add") {
+      const before = new Set(S.view.equipment.installed.map((r) => r.name));
+      S.ui.equipment.pendingAdd = true;
+      const v = await attempt(() => op("equipment.add", { kind: t.dataset.kind, key: t.dataset.key }));
+      S.ui.equipment.pendingAdd = false;
+      const added = v?.equipment.installed.find((r) => !before.has(r.name));
+      if (added) { toast(`Added ${added.label || added.name}`); showInstalled(added.name); }
+    }
     if (a === "source") sourceDrawer(t.dataset.kind, t.dataset.key);
     if (a === "custom") customDialog();
     if (a === "remove" && await confirmDialog("Remove device", `Remove ${name}? Mission phases stop setting its state.`, "Remove")) await attempt(() => op("equipment.remove", { name }));

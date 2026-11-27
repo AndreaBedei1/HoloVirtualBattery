@@ -6,7 +6,7 @@
   --bg: #f5f4f1; --bg-2: #ebe9e4; --panel: #ffffff; --ink: #1d2327; --ink-2: #3d4549; --muted: #5b6368;
   --line: #d6d3cc; --line-2: #e7e4de; --accent: #1f5f66; --accent-ink: #ffffff; --accent-soft: #e3eeee; --accent-hover: #174a50;
   --prop: #9a5a2b; --error: #b3261e; --error-soft: #fbeaea; --amber: #8a5300; --amber-soft: #fdf3dc; --ok: #2b6a37;
-  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100; --grid: #e7e4de; --axis: #c3c2b7;
+  --s1: #1d5fb5; --s2: #c2410c; --s3: #0d7d5d; --s4: #9b3a8c; --grid: #e7e4de; --axis: #c3c2b7;
   --r: 6px; --focus: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent);
   --font: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
   color-scheme: light;
@@ -237,13 +237,22 @@ details.others .robot-grid { margin-top: 8px; }
 .cat-side { grid-column: 2; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .cat-scroll { max-height: 60vh; min-height: 240px; overflow-y: auto; position: relative; border-top: 1px solid var(--line-2); padding-right: 4px; }
 .table-wrap, .panel, .inst-list, .chart-box { position: relative; }
-.inst { padding: 10px 0; border-bottom: 1px solid var(--line-2); }
+.inst { padding: 8px 6px; margin: 0 -6px; border-bottom: 1px solid var(--line-2); border-radius: var(--r); transition: background-color .4s, box-shadow .4s; }
+.inst.just-added { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.inst-id { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 0.86rem; }
+.grade-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 0 8px; }
+.legend-item { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-2); }
+.undo-row { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; }
+.job-progress { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; }
+.job-progress progress { grid-column: 1 / -1; width: 100%; height: 8px; accent-color: var(--accent); }
+.job-progress .progress { margin: 0; }
+[aria-invalid="true"] { border-color: var(--error); box-shadow: 0 0 0 1px var(--error); }
 .inst:last-child { border-bottom: 0; }
 .inst-head { display: flex; align-items: center; gap: 8px; }
 .inst-title { flex: 1 1 auto; min-width: 0; }
 .inst-title p { margin: 0; }
 .inst-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 10px; margin-top: 8px; align-items: end; }
-.inst-power { grid-column: 1 / -1; margin: 0 0 6px; font-size: 0.93rem; }
+.inst-power { grid-column: 1 / -1; margin: 0 0 4px; font-size: 0.93rem; }
 .compat { font-size: 0.93rem; margin: 2px 0 0; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
 .compat.ok { color: var(--ok); }
 .compat.unknown { color: var(--muted); }
@@ -324,7 +333,7 @@ details.others .robot-grid { margin-top: 8px; }
 .tile dd.unavailable { font-size: 1rem; font-weight: 500; color: var(--muted); font-style: italic; }
 .tile-unit { font-size: 0.93rem; font-weight: 500; color: var(--ink-2); }
 .live-tiles dd { font-size: 1.14rem; }
-.chart-stack { display: grid; gap: 16px; max-width: 980px; }
+.chart-stack { display: grid; gap: 16px; }
 .chart-fig { margin: 0; min-width: 0; }
 #live-power { max-width: 980px; }
 .chart-fig figcaption { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; flex-wrap: wrap; }
@@ -336,9 +345,12 @@ details.others .robot-grid { margin-top: 8px; }
 .chart .grid { stroke: var(--grid); stroke-width: 1; }
 .chart .baseline { stroke: var(--axis); stroke-width: 1; }
 .chart .xtick { stroke: var(--axis); }
-.chart .tick, .chart .axis-unit { fill: var(--muted); font-size: 11px; font-family: var(--font); font-variant-numeric: tabular-nums; }
+.chart .tick, .chart .axis-unit { fill: var(--muted); font-size: 12px; font-family: var(--font); font-variant-numeric: tabular-nums; }
 .chart .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.chart .end-label { fill: var(--ink-2); font-size: 11px; font-family: var(--font); }
+.chart .end-label { fill: var(--ink-2); font-size: 12px; font-weight: 600; font-family: var(--font); font-variant-numeric: tabular-nums; }
+.chart .leader { stroke-width: 1; fill: none; }
+.end-label.t1 { fill: var(--s1); } .end-label.t2 { fill: var(--s2); } .end-label.t3 { fill: var(--s3); } .end-label.t4 { fill: var(--s4); }
+.chart-note { margin: 4px 0 0; }
 .chart .end-dot { stroke: var(--panel); stroke-width: 2; }
 .chart .cross-line { stroke: var(--ink-2); stroke-width: 1; }
 .chart .cross.off { display: none; }
@@ -435,6 +447,8 @@ table.data thead th { position: sticky; top: 0; background: var(--bg); font-weig
   .cmp-form details { grid-column: 1 / -1; grid-row: 2; }
   .phase-body { grid-template-columns: 1fr minmax(300px, 380px); }
   .live-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .inst-fields { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr) auto; }
+  .inst-power { grid-column: auto; text-align: right; }
   .act-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
   .act-cap { grid-column: 1 / -1; }
 }
@@ -454,6 +468,16 @@ table.data thead th { position: sticky; top: 0; background: var(--bg); font-weig
 @media (min-width: 1440px) {
   .robot-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .page { padding: 24px 24px 56px; }
+}
+@media (max-width: 399px) {
+  .robot-card { grid-template-columns: minmax(0, 1fr); }
+  .robot-card .schematic.compact { width: 96px; height: 96px; }
+}
+/* Touch screens: every control at least 44 px tall (WCAG 2.5.5 target size). */
+@media (pointer: coarse) {
+  .btn, .btn.small, .seg, .chip, .project-btn, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, .field.small input, .field.small select { min-height: 44px; }
+  .link, details.sub > summary, details.panel > summary, details.others > summary { min-height: 44px; display: flex; align-items: center; }
+  details.panel > summary { display: list-item; padding: 10px 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; scroll-behavior: auto !important; }

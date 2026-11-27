@@ -628,6 +628,10 @@ def test_offline_analysis_equals_python_and_comparison_is_integrated(server, tmp
     scale = {"Wh": 1.0, "mWh": 1e-3, "kWh": 1e3}[tiles["energy"]["unit"]]
     assert tiles["energy"]["value"] * scale == pytest.approx(expected.terminal_energy_Wh)
     assert result["view"]["provenance"]["label"] == "offline (no HoloOcean dynamics)"
+    assert result["view"]["provenance"]["prescribed"] == [
+        {"phase": "hold", "kind": "thrust", "values": [10, 10, 2, 2]},
+        {"phase": "drift", "kind": "thrust", "values": []},
+    ]
     assert [r["label"] for r in result["view"]["breakdowns"]["actuator"]["rows"]] == [
         "H1",
         "H2",
@@ -662,6 +666,10 @@ def test_offline_analysis_equals_python_and_comparison_is_integrated(server, tmp
         "SUPPORTED_FAIL",
         "INDETERMINATE",
     )
+    # Removing a device is a configuration change, not a different mission.
+    assert cmp["same_mission"] and cmp["caveats"] == []
+    assert "like-for-like" not in cmp["conclusion"]
+    assert all(r["percent"] is None for r in cmp["rows"] if not r["b"])
     energy = next(r for r in cmp["rows"] if r["label"] == "Total energy")
     assert energy["difference"] == pytest.approx(
         report["terminal_energy_Wh"] - other["result"]["report"]["terminal_energy_Wh"]
@@ -713,3 +721,102 @@ def test_default_mission_turns_lights_and_camera_on_for_inspection_and_lights_of
     assert set(on.values()) == {"ACTIVE"}
     off = phases["return"]["equipment"]
     assert off and all(n.startswith("light") and v == "OFF" for n, v in off.items())
+
+
+def test_offline_job_can_be_cancelled_and_saves_nothing(server):
+    view = new_project(server, robot="custom", name="cancel me")
+    mission = copy.deepcopy(view["project"]["mission"])
+    mission["phases"] = [
+        {
+            "name": "long hold",
+            "objective": {"type": "hold"},
+            "transition": {"type": "time", "duration_s": 1500},
+            "equipment": {},
+            "offline": {"thrust_N": [5, 5, 0, 0]},
+        }
+    ]
+    view = ok(server, view, "mission.update", mission=mission)
+    pid = view["project"]["id"]
+    status, job = post(server, f"/api/projects/{pid}/offline", {"label": "to-cancel"})
+    assert status == 200 and job["status"] == "running"
+    status, out = post(server, f"/api/job/{job['job_id']}/cancel", {})
+    assert status == 200 and out["status"] in ("running", "cancelled")
+    deadline = time.monotonic() + 30
+    while out["status"] == "running" and time.monotonic() < deadline:
+        time.sleep(0.1)
+        out = get(server, f"/api/job/{job['job_id']}")[1]
+    assert out["status"] == "cancelled" and "nothing was saved" in out["message"]
+    assert get(server, f"/api/projects/{pid}")[1]["runs"] == []
+    status, unknown = post(server, "/api/job/0000000000000000/cancel", {})
+    assert status == 404
+
+
+def test_readiness_is_computed_once_per_project_content(server, monkeypatch):
+    from holoenergy.dashboard import routes
+
+    calls = []
+    real = routes.readiness.readiness
+    monkeypatch.setattr(routes.readiness, "readiness", lambda *a: calls.append(1) or real(*a))
+    view = scenario(server, new_project(server, name="readiness cache"))
+    unique = {**view["project"]["mission"], "name": f"cache-{time.monotonic_ns()}"}
+    view = ok(server, view, "mission.update", mission=unique)  # content no other test has
+    pid = view["project"]["id"]
+    first = post(server, f"/api/projects/{pid}/readiness", {})[1]
+    again = post(server, f"/api/projects/{pid}/readiness", {})[1]
+    assert len(calls) == 1 and again["ready"] == first["ready"]
+    assert again["session"]["state"] in ("idle", "completed", "stopped", "failed")
+    mission = {**view["project"]["mission"], "name": f"renamed-{time.monotonic_ns()}"}
+    ok(server, view, "mission.update", mission=mission)
+    changed = post(server, f"/api/projects/{pid}/readiness", {})[1]
+    assert len(calls) == 2 and changed["cached"] != first["cached"]
+
+
+def test_parallel_ops_on_one_project_all_persist_and_delete_is_final(server):
+    """B1: six simultaneous equipment.add each persist (per-project lock around the
+    read-modify-write); an op racing a delete never resurrects the project."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    view = new_project(server, name="concurrency")
+    pid = view["project"]["id"]
+    before = len(view["equipment"]["installed"])
+    item = next(i for i in get(server, "/api/reference")[1]["catalogue"]["items"])
+
+    def add(_):
+        return op(server, view, "equipment.add", kind=item["kind"], key=item["id"])[0]
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        assert list(pool.map(add, range(6))) == [200] * 6
+    assert len(get(server, f"/api/projects/{pid}")[1]["equipment"]["installed"]) == before + 6
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        futures = [pool.submit(add, 0) for _ in range(3)]
+        deleted = pool.submit(post, server, f"/api/projects/{pid}/delete", {})
+        [f.result() for f in futures]
+        assert deleted.result()[0] == 200
+    assert get(server, f"/api/projects/{pid}")[0] == 404
+    assert pid not in {p["id"] for p in get(server, "/api/projects")[1]["projects"]}
+
+
+def test_malformed_import_is_refused_and_a_bad_file_never_breaks_the_listing(server):
+    """B2: an export with robot.derived_from = ["x"] is refused before saving; a corrupt
+    project file on disk is flagged in the listing instead of making it fail for everyone."""
+    view = new_project(server, name="to export")
+    exported = post(server, f"/api/projects/{view['project']['id']}/export", {"kind": "project"})
+    data = copy.deepcopy(exported[1]["json"])
+    data["robot"]["derived_from"] = ["x"]
+    status, out = post(server, "/api/projects/import", {"text": json.dumps(data)})
+    assert status == 422 and "derived_from" in json.dumps(out)
+    folder = server.workspace / "projects"
+    (folder / "p-0123456789ab.json").write_text("{not json", encoding="utf-8")
+    broken = {**exported[1]["json"], "id": "p-ba9876543210"}
+    broken["robot"] = {**broken["robot"], "derived_from": ["x"]}
+    (folder / "p-ba9876543210.json").write_text(json.dumps(broken), encoding="utf-8")
+    try:
+        status, listing = get(server, "/api/projects")
+        assert status == 200
+        flags = {p["id"]: p["invalid"] for p in listing["projects"]}
+        assert flags["p-0123456789ab"] is True and flags["p-ba9876543210"] is True
+        assert flags[view["project"]["id"]] is False
+    finally:
+        (folder / "p-0123456789ab.json").unlink()
+        (folder / "p-ba9876543210.json").unlink()
