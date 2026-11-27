@@ -301,11 +301,12 @@ def test_forbidden_roots_and_instance_prefix():
     for path in windows_roots:
         with pytest.raises(BackendError):
             check_allowed(path)
+    packages = Path("C:/HOB/packages").resolve()  # native separators on every platform
     processes = [
-        {"pid": 1, "path": "C:\\HOB\\packages\\patched-after\\Ocean\\Holodeck.exe"},
-        {"pid": 2, "path": "C:\\HOB\\packages\\patched\\Ocean\\Holodeck.exe"},
+        {"pid": 1, "path": str(packages / "patched-after" / "Ocean" / "Holodeck.exe")},
+        {"pid": 2, "path": str(packages / "patched" / "Ocean" / "Holodeck.exe")},
     ]
-    assert [p["pid"] for p in instances_of("C:/HOB/packages/patched", processes)] == [2]
+    assert [p["pid"] for p in instances_of(packages / "patched", processes)] == [2]
     listed = holodeck_processes()
     assert isinstance(listed, list) and all({"pid", "path"} <= set(p) for p in listed)
 
