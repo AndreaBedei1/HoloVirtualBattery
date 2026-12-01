@@ -101,10 +101,14 @@ function actionState() {
   return { disabled: blocked || busy, busy, auto, hint: S.ui.sim.checking && r ? `${hint} Re-checking…` : hint };
 }
 
+/* One start button: the mission set on the Mission page decides what runs (piloting, the
+   ready scenario or the user's own phases). */
+const RUN_LABEL = { pilot: "Start piloting in HoloOcean", preset: "Run the ready scenario in HoloOcean", plan: "Run my mission in HoloOcean" };
+const runMode = () => (missionMode() === "pilot" ? "manual" : "auto");
+
 function actionButtons(disabled, auto) {
-  const runAuto = html`<button type="button" class="btn ${missionMode() === "pilot" ? "" : "primary"} big" data-action="run-auto" ${disabled || auto ? "disabled" : ""}>${icon("play")} ${missionMode() === "preset" ? "Run the ready scenario in HoloOcean" : "Run automatic mission in HoloOcean"}</button>`;
-  const runManual = html`<button type="button" class="btn ${missionMode() === "pilot" ? "primary" : ""} big" data-action="run-manual" ${disabled ? "disabled" : ""}>${icon("gamepad")} Pilot manually in HoloOcean</button>`;
-  return missionMode() === "pilot" ? html`${runManual}${runAuto}` : html`${runAuto}${runManual}`;
+  const mode = missionMode();
+  return html`<button type="button" class="btn primary big" data-action="run" ${disabled || auto ? "disabled" : ""}>${icon(mode === "pilot" ? "gamepad" : "play")} ${RUN_LABEL[mode] || RUN_LABEL.plan}</button>`;
 }
 
 export function renderSimulation(main) {
@@ -126,7 +130,7 @@ export function renderSimulation(main) {
     </section>
     <section class="panel" id="readiness" aria-labelledby="rd-h"><h2 id="rd-h">Readiness</h2><div id="readiness-body">${r ? readinessView(r) : html`<p class="muted">Checking…</p>`}</div></section>
     <section class="panel" id="live" aria-labelledby="live-h"><h2 id="live-h">Live view</h2><div id="live-body">${S.ui.sim.state && (S.ui.sim.state.latest || busy) ? liveView(S.ui.sim.state, session) : html`<p class="empty">No simulation is streaming. Start a run above; the HoloOcean runner sends its telemetry to UDP port ${S.ref.telemetry_port || "of this server"}.</p>`}</div></section>
-    ${S.ui.sim.pilotOpen || (session?.mode === "manual" && busy) ? pilotPanel() : html`<p><button type="button" class="link" data-action="pilot-test">Test the gamepad or keyboard</button></p>`}
+    ${S.ui.sim.pilotOpen || (session?.mode === "manual" && busy) ? pilotPanel() : missionMode() === "pilot" ? html`<p><button type="button" class="link" data-action="pilot-test">Test the gamepad or keyboard</button></p>` : ""}
   </section>`);
   bindCharts(main);
   if ($("#pilot")) startPilot(); else stopPilot();
@@ -146,19 +150,9 @@ function patchReadiness() {
   const r = S.ui.sim.readiness;
   if (r) body.innerHTML = String(readinessView(r));
   const { disabled, hint, auto } = actionState();
-  document.querySelectorAll('[data-action="run-auto"], [data-action="run-manual"]').forEach((b) => { b.disabled = disabled || (b.dataset.action === "run-auto" && Boolean(auto)); });
+  document.querySelectorAll('[data-action="run"]').forEach((b) => { b.disabled = disabled || Boolean(auto); });
   const h = $("#sim-hint");
   if (h && !auto) h.textContent = hint;
-  autostart();
-}
-
-/* "Run it in HoloOcean" on the Mission page: start once the readiness check passes. */
-function autostart() {
-  if (!S.ui.sim.autostart || !S.ui.sim.readiness || S.ui.sim.checking) return;
-  S.ui.sim.autostart = false;
-  const { disabled, auto } = actionState();
-  if (disabled || auto) return;  // the readiness list says why
-  startRun("auto");
 }
 
 async function startRun(mode) {
@@ -252,7 +246,7 @@ export function bindSimulation(main) {
     if (!t) return;
     const a = t.dataset.action;
     const fail = (err) => { $("#sim-err").innerHTML = String(errorBox(err)); };
-    if (a === "run-auto" || a === "run-manual") await startRun(a === "run-auto" ? "auto" : "manual");
+    if (a === "run") await startRun(runMode());
     if (a === "stop") await attempt(async () => { S.ui.sim.session = await api("/api/sim/stop", {}); window.dispatchEvent(new CustomEvent("he:render")); }, fail);
     if (a === "pilot-test") { S.ui.sim.pilotOpen = true; window.dispatchEvent(new CustomEvent("he:render")); }
   });

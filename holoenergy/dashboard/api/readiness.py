@@ -106,6 +106,7 @@ def start_offline(project, runs_dir, label=None):
         "mission": mission.to_mapping(),
         "label": label or f"{project['mission']['name']}-offline",
         "project_id": project["id"],
+        "project_revision": int(project.get("revision") or 0),
         "plan": missions.native_plan(project["mission"]),
     }
     return runs.start_prepared(runs.prepare_run(body), runs_dir)

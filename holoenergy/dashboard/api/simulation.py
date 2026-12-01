@@ -192,6 +192,9 @@ class SimulationManager:
                 "started": time.monotonic(),
                 "saved": None,
                 "states": equipment_states(project),
+                # The configuration this run used: Results and the stage rail tell a run of the
+                # current configuration from one made before the last change.
+                "project_revision": int(project.get("revision") or 0),
             }
         return self.status()
 
@@ -352,6 +355,7 @@ def index_native_run(runs_dir, session, detail):
     if not isinstance(report, dict):
         return {"run_id": run_id, "file": None, "message": "The runner's report is not a report."}
     report.setdefault("project_id", session["job"]["project_id"])
+    report.setdefault("project_revision", session.get("project_revision"))
     report.setdefault("label", session["job"]["label"])
     report["source"] = "native"
     report["completed"] = not report.get("partial", detail.get("state") != "completed")

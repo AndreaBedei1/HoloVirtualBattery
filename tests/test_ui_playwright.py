@@ -347,9 +347,11 @@ def _with_scenario(server, robot="bluerov2-heavy"):
 
 def test_manual_piloting_with_a_synthetic_gamepad_forwards_axes(browser, server):
     pid = _with_scenario(server)
+    apply(server, pid, "mission.update", mission={"mode": "pilot", "preset": None})
     page, errors = open_page(browser, server, pid, "simulation", init=GAMEPAD_JS)
     page.wait_for_selector("text=Ready to run in HoloOcean")
-    page.click("[data-action=run-manual]")
+    assert page.inner_text("[data-action=run]").strip() == "Start piloting in HoloOcean"
+    page.click("[data-action=run]")
     page.wait_for_selector("#pilot")
     assert "only the simulated vehicle" in page.inner_text("#pilot")
     page.evaluate("window.__pad.axes = [0, -1, 0, 0]")  # left stick fully forward
@@ -448,8 +450,8 @@ def test_polling_never_overlaps_and_a_finished_run_reloads_the_project(browser, 
     page.on("request", started)
     page.on("requestfinished", ended)
     page.on("requestfailed", ended)
-    page.wait_for_selector("[data-action=run-auto]:not([disabled])")
-    page.click("[data-action=run-auto]")
+    page.wait_for_selector("[data-action=run]:not([disabled])")
+    page.click("[data-action=run]")
     page.wait_for_selector("[data-action=stop]")
     page.wait_for_timeout(1500)
     ended_at = time.monotonic()
@@ -462,11 +464,37 @@ def test_polling_never_overlaps_and_a_finished_run_reloads_the_project(browser, 
     page.close()
 
 
+def test_ticks_follow_the_current_configuration_and_previous_results_open_old_runs(browser, server):
+    pid = _with_scenario(server)
+    first = api(server, f"/api/projects/{pid}/offline", {"label": "first config"})
+    deadline = time.monotonic() + 120
+    while api(server, f"/api/job/{first['job_id']}")["status"] == "running":
+        assert time.monotonic() < deadline
+        time.sleep(0.3)
+    view = api(server, f"/api/projects/{pid}")
+    assert view["stages"]["results"]["status"] == "done" and len(view["current_runs"]) == 1
+    old = view["current_runs"][0]
+    apply(server, pid, "mission.update", mission={"name": "changed"})  # new configuration
+    view = api(server, f"/api/projects/{pid}")
+    assert view["stages"]["simulation"]["status"] == "todo"
+    assert view["stages"]["results"]["status"] == "todo" and view["current_runs"] == []
+    page, errors = open_page(browser, server, pid, "results")
+    assert "when the simulation of the current mission has finished" in page.inner_text("main")
+    assert page.locator("#rail .st-done").count() == 3  # robot, equipment, mission only
+    assert page.inner_text("#prev-count") == "1"
+    page.click("#prev-btn")
+    page.click(f".run-list a[href$='{old}']")
+    page.wait_for_selector("#results-page")
+    assert "earlier configuration" in page.inner_text("#results-page")
+    assert errors == []
+    page.close()
+
+
 def test_blocking_error_links_to_the_control_that_fixes_it(browser, server):
     pid = project(server)  # no scenario
     page, _ = open_page(browser, server, pid, "simulation")
     page.wait_for_selector("#readiness .issue.error")
-    assert page.locator("[data-action=run-auto]").is_disabled()
+    assert page.locator("[data-action=run]").is_disabled()
     page.click("#readiness .fix-link >> nth=0")
     until(page, "document.title.startsWith('Mission')")
     page.close()
@@ -543,7 +571,8 @@ def test_gui_offline_run_matches_python_and_results_render(browser, server, tmp_
 def test_results_empty_state(browser, server):
     pid = project(server)
     page, _ = open_page(browser, server, pid, "results")
-    assert "No run of this project yet" in page.inner_text("main")
+    assert "when the simulation of the current mission has finished" in page.inner_text("main")
+    assert page.inner_text("#prev-count") == "0"
     page.close()
 
 
@@ -568,7 +597,7 @@ def test_keyboard_skip_link_rail_and_visible_focus(browser, server):
     page, _ = open_page(browser, server, pid, "robot")
     page.keyboard.press("Tab")
     assert page.evaluate("document.activeElement.className") == "skip"
-    for _ in range(3):
+    for _ in range(4):  # brand, project, previous results, first stage
         page.keyboard.press("Tab")
     assert page.evaluate("document.activeElement.getAttribute('href')").endswith("/robot")
     page.keyboard.press("Tab")

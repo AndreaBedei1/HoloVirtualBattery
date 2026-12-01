@@ -1,10 +1,10 @@
 /* Ready scenarios on the Mission stage: four presets (world, start pose, phases) served by the
    Python API (holoenergy/dashboard/presets/*.json). Choosing one replaces the project's world,
    start pose and phases on the server; cameras, sonars, lights and modems are switched off so
-   the run shows the vehicle moving and the battery draining. "Run it in HoloOcean" opens the
-   Simulation stage and starts the automatic mission as soon as the readiness check passes. */
+   the run shows the vehicle moving and the battery draining. The run itself is started on the
+   Simulation page. */
 import { $, api, confirmDialog, errorBox, html, icon, num, toast } from "./core.js";
-import { S, attempt, go } from "./state.js";
+import { S, attempt, href } from "./state.js";
 import { routeList, routeMap, routePoints } from "./route.js";
 
 const WORLD_NOTE = { Dam: "Reservoir dam", OpenWater: "Open sea floor", PierHarbor: "Harbour piers", SimpleUnderwater: "Small basin" };
@@ -53,15 +53,15 @@ function chosenPanel(p) {
     <details class="sub"><summary>Where the coordinates come from</summary><ul class="plain small">
       ${Object.entries(p.sources).map(([k, v]) => html`<li><strong>${k.replace("_", " ")}:</strong> ${v}</li>`)}
       <li>${p.verification}</li></ul></details>
-    <div class="actions"><button type="button" class="btn primary big" data-action="preset-run">${icon("play")} Run it in HoloOcean</button>
-      <button type="button" class="btn" data-action="preset-edit">Edit as my own plan</button></div>
+    <div class="actions"><button type="button" class="btn" data-action="preset-edit">Edit as my own plan</button></div>
+    <p class="hint">The mission is set. Run it from the <a href="${href("simulation")}">Simulation</a> page.</p>
     <div id="preset-err"></div></section>`;
 }
 
 export function presetPanels() {
   const chosen = currentPreset();
   return html`<section class="panel" id="presets" aria-labelledby="ps-h"><h2 id="ps-h">Ready scenarios</h2>
-      <p class="hint">Each one sets the HoloOcean world, the start and the route. Pick one, then run it.</p>
+      <p class="hint">Each one sets the HoloOcean world, the start and the route. Pick one; you run it from the Simulation page.</p>
       <div class="preset-grid">${presetList().map((p) => card(p, chosen?.id === p.id))}</div>
       <div id="presets-err"></div></section>
     ${chosen ? chosenPanel(chosen) : ""}`;
@@ -89,6 +89,5 @@ export function bindPresets(main, { setMode }) {
     const a = t.dataset.action;
     if (a === "use-preset") await usePreset(t.dataset.preset);
     if (a === "preset-edit") await setMode("plan");
-    if (a === "preset-run") { S.ui.sim = { ...(S.ui.sim || {}), autostart: true }; go("simulation"); }
   });
 }

@@ -63,12 +63,19 @@ function comparison(c) {
 export async function renderResults(main) {
   S.ui.results = S.ui.results || {};
   const runs = S.view.runs || [];
-  if (!runs.length) {
+  const currentRuns = runs.filter((r) => (S.view.current_runs || []).includes(r.file));
+  // Without a run picked under "Previous results", Results shows the latest run of the current
+  // configuration; an earlier configuration's run is opened only on request.
+  const picked = S.route.extra && runs.some((r) => r.file === S.route.extra) ? S.route.extra : null;
+  if (!picked && !currentRuns.length) {
+    S.ui.results.key = null;
     main.innerHTML = String(html`<section class="page" aria-labelledby="page-h"><header class="page-head"><h1 id="page-h">Results</h1></header>
-      <div class="panel empty-state"><p>No run of this project yet.</p><a class="btn primary" href="${href("simulation")}">Go to Simulation</a></div></section>`);
+      <div class="panel empty-state"><p>Results appear here when the simulation of the current mission has finished.</p>
+        <a class="btn primary" href="${href("simulation")}">Go to Simulation</a>
+        ${runs.length ? html`<p class="hint">Earlier runs of this project are under <button type="button" class="link" data-action="open-previous">Previous results</button>.</p>` : ""}</div></section>`);
     return;
   }
-  const file = S.route.extra && runs.some((r) => r.file === S.route.extra) ? S.route.extra : runs.at(-1).file;
+  const file = picked || currentRuns.at(-1).file;
   /* Drawn again only when what it shows changes (another run picked, a run added): a project
      reload for an unrelated reason leaves open details, scroll and a comparison alone. */
   const key = JSON.stringify([S.view.project.id, file, runs.map((r) => r.file)]);
@@ -97,6 +104,7 @@ export async function renderResults(main) {
     <header class="page-head"><h1 id="page-h">Results</h1>
       <div class="run-pick"><label for="run-pick">Run</label><select id="run-pick">${[...runs].reverse().map((r) => html`<option value="${r.file}" ${r.file === file ? "selected" : ""}>${r.label || r.run_id}${r.completed === false ? " (partial)" : ""}</option>`)}</select>
         <button type="button" class="btn quiet run-delete" data-action="delete-run" data-file="${file}" data-label="${current?.label || current?.run_id || file}">${icon("trash")} Delete run</button></div></header>
+    ${(S.view.current_runs || []).includes(file) ? "" : html`<p class="issue attention"><span class="issue-icon" aria-hidden="true">${icon("alert")}</span><span>Previous result: this run used an earlier configuration of the project.</span></p>`}
     <p class="run-meta"><span class="tag ${p.source === "native" ? "" : "offline"}">${SOURCE_LABEL[p.source] || p.label}</span>${p.completed ? "" : html` <span class="tag warn">${p.partial_note}</span>`} <span class="muted small">${file}</span></p>
     ${tiles(view)}
     <section class="panel" aria-labelledby="ts-h"><h2 id="ts-h">Over time</h2>${charts(view)}</section>
@@ -128,6 +136,9 @@ async function deleteRun(file, label) {
 
 export function bindResults(main) {
   const on = (type, fn) => main.addEventListener(type, (e) => { if (S.route.stage === "results") fn(e); });
+  on("click", async (e) => {
+    if (e.target.closest("[data-action=open-previous]")) { const { previousResults } = await import("./shell.js"); previousResults(); }
+  });
   on("change", (e) => {
     if (e.target.id === "run-pick") location.hash = href("results", e.target.value);
   });

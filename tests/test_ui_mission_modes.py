@@ -342,9 +342,14 @@ def test_ready_scenario_is_applied_and_run_it_starts_with_the_window(browser, se
     mission = mission_of(server, pid)
     assert mission["scenario"]["world"] == "Dam" and mission["preset"] == "dam-inspection"
     assert "to be verified in a native run" in page.inner_text("#preset-chosen")
+    # The Mission page sets the mission only; the run starts on the Simulation page.
+    assert page.locator("[data-action=preset-run]").count() == 0
     count = len(FakeLauncher.jobs)
-    page.click("[data-action=preset-run]")
+    page.click("#preset-chosen a[href$='/simulation']")
     until(page, "document.title.startsWith('Simulation')")
+    page.wait_for_selector("[data-action=run]:not([disabled])")
+    assert page.inner_text("[data-action=run]").strip() == "Run the ready scenario in HoloOcean"
+    page.click("[data-action=run]")
     page.wait_for_selector("#live [data-action=stop]", timeout=20_000)
     assert len(FakeLauncher.jobs) == count + 1
     job = FakeLauncher.jobs[-1]
@@ -366,8 +371,9 @@ def test_simulation_offers_holoocean_runs_only_and_no_version_text(browser, serv
         assert "2.3" not in text, stage
         assert page.locator("#offline").count() == 0
         if stage == "simulation":
-            assert page.locator("[data-action=run-auto]").count() == 1
-            assert page.locator("[data-action=run-manual]").count() == 1
+            # One start button, following the mission chosen on the Mission page.
+            assert page.locator("#sim-actions [data-action=run]").count() == 1
+            assert page.locator("[data-action=run-auto], [data-action=run-manual]").count() == 0
         assert errors == []
         page.close()
 
@@ -401,8 +407,8 @@ def test_live_view_shows_battery_and_the_track_holoocean_reports(browser, server
     pid = new_project(server)
     call(server, f"/api/projects/{pid}/preset", {"preset": "out-and-back"})
     page, errors = open_page(browser, server, pid, "simulation", width=width)
-    page.wait_for_selector("[data-action=run-auto]:not([disabled])")
-    page.click("[data-action=run-auto]")
+    page.wait_for_selector("[data-action=run]:not([disabled])")
+    page.click("[data-action=run]")
     page.wait_for_selector("#live [data-action=stop]")
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
         for k in range(30):  # 3.6 s: several 0.5 s polls see distinct positions

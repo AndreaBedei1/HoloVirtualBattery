@@ -8,6 +8,7 @@ that shared-memory blocks and semaphores are never shared with another process.
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import hashlib
 import json
@@ -22,6 +23,9 @@ DEFAULT_BINARY = Path(
     "C:/HOB/packages/patched-after/Ocean/Windows/Holodeck/Binaries/Win64/Holodeck.exe"
 )
 BINARY_ENV = "HOLOENERGY_HOLOOCEAN_BINARY"
+# HoloOcean waits 100 s for a world to load; the large worlds (OpenWater, Dam) with the window
+# shown take longer on this machine, so the runner allows this many seconds instead.
+LOAD_TIMEOUT_S = 600
 
 
 class BackendError(RuntimeError):
@@ -137,6 +141,32 @@ def instances_of(package_root, processes):
     return [p for p in processes if p.get("path") and str(p["path"]).lower().startswith(root)]
 
 
+@contextlib.contextmanager
+def load_timeout(seconds):
+    """Let HoloOcean's Windows launcher wait up to ``seconds`` for the world to load.
+
+    The launcher imports ``win32event`` inside the function and waits on the loading semaphore
+    with a fixed 100 s timeout; the module attribute is replaced only while the world starts
+    (the runner is a process of its own, so nothing else is affected)."""
+    try:
+        import win32event
+    except ImportError:  # not Windows: the posix launcher has no such timeout
+        yield
+        return
+    original = win32event.WaitForSingleObject
+
+    def wait(handle, milliseconds):
+        if milliseconds != win32event.INFINITE:
+            milliseconds = max(milliseconds, int(seconds * 1000))
+        return original(handle, milliseconds)
+
+    win32event.WaitForSingleObject = wait
+    try:
+        yield
+    finally:
+        win32event.WaitForSingleObject = original
+
+
 def make_env(scenario, ticks_per_sec, binary=None, show_viewport=False, verbose=False):
     """Start ``binary`` exactly as ``holoocean.make`` would start it; fresh uuid4 per call."""
     from holoocean.environments import HoloOceanEnvironment
@@ -152,17 +182,18 @@ def make_env(scenario, ticks_per_sec, binary=None, show_viewport=False, verbose=
         scenario["env_min"] = world["env_min"]
         scenario["env_max"] = world["env_max"]
     instance = str(uuid.uuid4())
-    env = HoloOceanEnvironment(
-        scenario=scenario,
-        binary_path=str(executable)[: -len(".exe")],
-        start_world=True,
-        uuid=instance,
-        gl_version=4,
-        verbose=verbose,
-        pre_start_steps=world["pre_start_steps"],
-        show_viewport=show_viewport,
-        ticks_per_sec=ticks_per_sec,
-        frames_per_sec=False,
-        copy_state=True,
-    )
+    with load_timeout(LOAD_TIMEOUT_S):
+        env = HoloOceanEnvironment(
+            scenario=scenario,
+            binary_path=str(executable)[: -len(".exe")],
+            start_world=True,
+            uuid=instance,
+            gl_version=4,
+            verbose=verbose,
+            pre_start_steps=world["pre_start_steps"],
+            show_viewport=show_viewport,
+            ticks_per_sec=ticks_per_sec,
+            frames_per_sec=False,
+            copy_state=True,
+        )
     return env, instance

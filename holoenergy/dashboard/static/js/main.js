@@ -2,7 +2,7 @@
    current stage after every change, focus kept across re-renders. */
 import { $, api, captureFocus, errorBox, html, restoreFocus } from "./core.js";
 import { S, STAGES, loadProject, loadReference, onChange, parseHash } from "./state.js";
-import { newProjectDialog, projectMenu, renderProjectsPage, renderShell } from "./shell.js";
+import { newProjectDialog, previousResults, projectMenu, renderProjectsPage, renderShell } from "./shell.js";
 import { bindRobot, renderRobot } from "./robot.js";
 import { bindEquipment, renderEquipment } from "./equipment.js";
 import { bindMission, renderMission } from "./mission.js";
@@ -75,6 +75,7 @@ onChange((kind) => { if (kind === "project") renderStage(); });
 window.addEventListener("he:render", () => renderStage());
 window.addEventListener("hashchange", route);
 $("#project-btn").addEventListener("click", () => projectMenu());
+$("#prev-btn").addEventListener("click", () => previousResults());
 $("#new-btn")?.addEventListener("click", () => newProjectDialog());
 bindRobot(main); bindEquipment(main); bindMission(main); bindSimulation(main); bindResults(main);
 route();

@@ -4,7 +4,7 @@
    objective phases with transitions and equipment states, and DESERT communications when a
    modem is installed. */
 import { $, api, confirmDialog, download, errorBox, html, icon, num, raw, readFile, toast } from "./core.js";
-import { S, attempt, go, op } from "./state.js";
+import { S, attempt, href, op } from "./state.js";
 import { bindPresets, currentPreset, presetPanels } from "./presets.js";
 import { letter, routeList, routeMap, routePoints } from "./route.js";
 
@@ -162,7 +162,7 @@ function modePanel(mode) {
 function pilotPanel() {
   return html`<section class="panel next-step" id="pilot-next" aria-labelledby="pn-h"><div><h2 id="pn-h">Ready to pilot</h2>
     <p class="statement">Choose the world and the start position below. On the Simulation page HoloOcean opens its window and your gamepad or keyboard drives the vehicle; the live view shows the battery while you pilot.</p></div>
-    <button type="button" class="btn primary big" data-action="go-pilot">${icon("gamepad")} Go to piloting</button></section>`;
+    <a class="btn big" href="${href("simulation")}">Continue to Simulation</a></section>`;
 }
 
 function phasesPanel(m) {
@@ -242,7 +242,6 @@ export function bindMission(main) {
     if (!t) return;
     const a = t.dataset.action, m = clone(S.view.project.mission), i = Number(t.dataset.phase);
     if (a === "set-mode") { await setMode(t.dataset.mode); return; }
-    if (a === "go-pilot") { S.ui.sim = { ...(S.ui.sim || {}), pilotOpen: true }; go("simulation"); return; }
     if (a === "env-reset") { m.environment = { ...m.environment, [t.dataset.key]: null }; await save(m, "#env-err"); return; }
     if (a === "sc-mode") { S.ui.mission.scMode = t.dataset.mode; window.dispatchEvent(new CustomEvent("he:render")); }
     if (a === "sc-replace") { S.ui.mission.replace = true; window.dispatchEvent(new CustomEvent("he:render")); }

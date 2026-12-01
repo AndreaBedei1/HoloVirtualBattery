@@ -257,6 +257,10 @@ def project_view(project, runs=()):
     rail_rows = equipment_view.rail_rows(robot["document"], config)
     mission = project["mission"]
     summary = mission_summary(mission)
+    # Only a run of the current configuration completes Simulation and Results; earlier runs
+    # stay available under "Previous results".
+    revision = int(project.get("revision") or 0)
+    current = [r for r in runs if r.get("project_revision") == revision]
     stages = {
         "robot": _stage("error", view["errors"][0]["summary"], "robot")
         if view["errors"]
@@ -270,19 +274,19 @@ def project_view(project, runs=()):
             "mission",
         ),
         "simulation": _stage(
-            "todo" if not runs else "done",
-            f"{len(runs)} run{'s' if len(runs) != 1 else ''}" if runs else "Not run yet",
+            "done" if current else "todo",
+            "Run done" if current else "Not run yet",
             "simulation",
         ),
         "results": _stage(
-            "todo" if not runs else "done",
-            "No results yet" if not runs else "Latest run ready",
+            "done" if current else "todo",
+            "Results ready" if current else "After the simulation",
             "results",
         ),
     }
     order = ("robot", "equipment", "mission", "simulation", "results")
     pending = next((s for s in order if stages[s]["status"] in ("error", "attention")), None)
-    if runs and not any(stages[s]["status"] == "error" for s in order):
+    if current and not any(stages[s]["status"] == "error" for s in order):
         next_action = {"stage": "results", "label": "Review the results"}
     elif pending:
         next_action = {
@@ -292,7 +296,7 @@ def project_view(project, runs=()):
                 "mission": "Set up the HoloOcean scenario",
             }[pending],
         }
-    elif not runs:
+    elif not current:
         next_action = {"stage": "simulation", "label": "Run the mission"}
     else:
         next_action = {"stage": "results", "label": "Review the results"}
@@ -316,6 +320,7 @@ def project_view(project, runs=()):
             "stages": stages,
             "next_action": next_action,
             "runs": list(runs),
+            "current_runs": [r["file"] for r in current],
         }
     )
 

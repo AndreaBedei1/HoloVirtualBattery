@@ -271,6 +271,13 @@ def test_results_link_technical_notes_and_delete_runs(browser, server):
     assert (runs_dir / second).is_file()
     page.click("[data-action=delete-run]")
     page.click("dialog[open] button[type=submit]")
+    # The shown run was deleted: Results falls back to the latest run of the current
+    # configuration, or to its empty state; the remaining run is opened explicitly.
+    until(
+        page,
+        "!document.querySelector('#run-pick') || document.querySelectorAll('#run-pick option').length === 1",
+    )
+    page.goto(f"{server.url}#/p/{pid}/results/{first}")
     until(page, "document.querySelectorAll('#run-pick option').length === 1")
     assert not (runs_dir / second).exists()
     assert not (runs_dir / second.removesuffix(".json")).exists()

@@ -591,3 +591,12 @@ table.data thead th { position: sticky; top: 0; background: var(--bg); font-weig
 .rc-state { margin: 8px 0 0; }
 .bat-form { margin-top: 8px; }
 .bat-form .actions-row { display: flex; gap: 8px; margin: 12px 0 4px; }
+
+/* Previous results: button in the project bar and the list of saved runs. */
+.prev-btn { white-space: nowrap; }
+.run-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: 60vh; overflow-y: auto; }
+.run-item { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; color: inherit; text-decoration: none; min-height: 44px; }
+.run-item:hover, .run-item:focus-visible { border-color: var(--accent); background: var(--bg-2); }
+.run-item .run-title { font-weight: 600; overflow-wrap: anywhere; }
+.run-item .tag { justify-self: start; }
+@media (max-width: 480px) { .prev-btn { padding-inline: 8px; } }

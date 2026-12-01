@@ -1,6 +1,6 @@
 /* Project bar and stage rail; project dialogs (new, open, rename, duplicate, delete, import,
    export). The rail shows each stage's status as the API computes it and the next action. */
-import { $, api, confirmDialog, download, errorBox, html, icon, openDialog, readFile, toast } from "./core.js";
+import { $, api, confirmDialog, download, errorBox, html, icon, num, openDialog, readFile, toast } from "./core.js";
 import { S, STAGES, href } from "./state.js";
 
 const STATUS_WORD = { done: "done", attention: "needs attention", error: "error", todo: "to do" };
@@ -10,11 +10,14 @@ export function renderShell() {
   const name = $("#project-name");
   const rail = $("#rail");
   if (!v) {
+    if ($("#prev-btn")) $("#prev-btn").hidden = true;
     name.textContent = "No project";
     rail.innerHTML = "";
     return;
   }
   name.textContent = v.project.name;
+  const prev = $("#prev-btn");
+  if (prev) { prev.hidden = false; $("#prev-count").textContent = String((v.runs || []).length); }
   const current = S.route.stage;
   rail.innerHTML = String(html`<ol class="stages">${STAGES.map(([key, label], i) => {
     const st = v.stages[key] || { status: "todo", text: "" };
@@ -154,4 +157,27 @@ export function renderProjectsPage(main) {
     $("#projects-page").innerHTML = projects.length ? String(html`<ul class="project-list">${projects.map((p) => html`<li><a href="#/p/${p.id}/robot">${p.name}</a> <span class="muted small">${p.robot || ""} · ${when(p.modified)}</span></li>`)}</ul>`)
       : `<p class="empty">No projects yet. Create one to start with a predefined robot and a default inspection mission.</p>`;
   }).catch((err) => { $("#projects-page").innerHTML = String(errorBox(err)); });
+}
+
+/* Date and time of a run from its id (YYYYMMDD-HHMMSS-...), as YYYY-MM-DD HH:MM. */
+export function runWhen(run) {
+  const m = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})/.exec(run.run_id || run.file || "");
+  return m ? `${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}` : "";
+}
+
+/* "Previous results": every saved run of this project, newest first; one is opened at a time
+   on the Results page. Runs of the current configuration are marked. */
+export function previousResults() {
+  const v = S.view;
+  if (!v) return;
+  const current = new Set(v.current_runs || []);
+  const runs = [...(v.runs || [])].reverse();
+  openDialog(html`<div class="dlg" role="document">
+    <header class="dlg-head"><h2>Previous results</h2><button type="button" class="btn icon-only" data-close aria-label="Close">${icon("x")}</button></header>
+    ${runs.length ? html`<ul class="run-list">${runs.map((r) => html`<li><a class="run-item" href="${href("results", r.file)}" data-close>
+        <span class="run-title">${r.label || r.run_id}</span>
+        <span class="run-facts muted small">${runWhen(r)} · ${num(r.terminal_energy_Wh)} Wh${r.completed === false ? " · stopped before the end" : ""}</span>
+        ${current.has(r.file) ? html`<span class="tag">current configuration</span>` : ""}</a></li>`)}</ul>`
+      : html`<p class="empty">No simulation of this project yet. Results appear here after each run.</p>`}
+  </div>`, { label: "Previous results" });
 }

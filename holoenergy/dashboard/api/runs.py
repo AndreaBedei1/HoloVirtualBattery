@@ -138,6 +138,7 @@ def prepare_run(body):
         "run_id": run_id,
         "steps": int(math.ceil(steps)),
         "project_id": body.get("project_id"),
+        "project_revision": body.get("project_revision"),
         "plan": body.get("plan"),
     }
 
@@ -184,6 +185,7 @@ def execute_run(prepared, runs_dir, cancel=None):
     data["completed"] = True
     if prepared.get("project_id"):
         data["project_id"] = prepared["project_id"]
+        data["project_revision"] = prepared.get("project_revision")
     if prepared.get("plan"):
         data["plan"] = prepared["plan"]
     data = plain(data)
@@ -369,6 +371,7 @@ def _summary(path):
             "run_id": report.get("run_id"),
             "label": report.get("label"),
             "project_id": report.get("project_id"),
+            "project_revision": report.get("project_revision"),
             "source": source_of(report),
             "completed": not report.get("partial") and report.get("completed", True),
             "duration_s": report.get("duration_s"),
