@@ -29,17 +29,24 @@ from holoenergy.dashboard.api.simulation import FINAL, SimulationManager  # noqa
 RUNS = ROOT / "runs" / "benchmark" / "runs"
 TELEMETRY_PORT = 18795
 DEFAULT_MISSION = "default-inspection"  # the new project's own mission, no preset applied
+# the new project has no scenario; the application's own runs of it used this one
+DEFAULT_SCENARIO = {
+    "mode": "create",
+    "world": "SimpleUnderwater",
+    "agent_type": "BlueROV2",
+    "location": [0.0, 0.0, -5.0],
+    "rotation": [0.0, 0.0, 0.0],
+}
 
 
 def benchmark_project(preset_id):
     """A default project with the preset's mission, cleaned as the application cleans it."""
     project = projects.new_project(name=f"Benchmark {preset_id}")
     if preset_id == DEFAULT_MISSION:
-        return project
-    return {
-        **project,
-        "mission": projects.refit_mission(project, preset_mission(project, preset_id)),
-    }
+        mission = {**project["mission"], "scenario": DEFAULT_SCENARIO}
+    else:
+        mission = preset_mission(project, preset_id)
+    return {**project, "mission": projects.refit_mission(project, mission)}
 
 
 def run(preset_id, runs_dir=RUNS, viewport=False, poll_s=5.0):
