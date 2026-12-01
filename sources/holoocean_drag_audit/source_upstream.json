@@ -4,7 +4,7 @@
   "tag_commit": "49e70552dfd97273b7dfbe755fbe65d7738b24b7",
   "develop_reviewed_commit": "4c7637ab81f1d3bed2fd94b35f2832bf034c3a4e",
   "source_local": {
-    "root": "C:\\Users\\Andrea\\Desktop\\Holoocean2-3\\HoloOcean-2.3.0\\HoloOcean-2.3.0",
+    "root": "<holoocean-2.3-checkout>\\HoloOcean-2.3.0\\HoloOcean-2.3.0",
     "git": {
       "commit": null,
       "status": null

@@ -9,3 +9,5 @@ logs/
 *.pyc
 wheel-check/
 runtime-requirements.txt
+# machine-specific paths (see holoenergy.local.example.json)
+holoenergy.local.json

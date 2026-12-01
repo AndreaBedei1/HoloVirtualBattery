@@ -87,11 +87,11 @@ and comparisons.
 
 ## 5. Isolation rules (mandatory)
 
-- Another project (HybridAutomaton, `F:/Andrea/HHA_cons`, packages under
-  `F:/Andrea/holoocean_patched_root*`) is running HoloOcean. Never touch its processes or files.
+- Another project (HybridAutomaton, `<workspace>/HHA_cons`, packages under
+  `<workspace>/holoocean_patched_root*`) is running HoloOcean. Never touch its processes or files.
 - While it runs: at most ONE HoloEnergy HoloOcean instance at a time; no sonar sensors in any
   scenario.
-- HoloOcean instances: package `C:/HOB/packages/patched-after`, fresh uuid4 each; only kill PIDs
+- HoloOcean instances: package `<build-root>/packages/patched-after`, fresh uuid4 each; only kill PIDs
   this task started.
 - DESERT: own container `holoenergy-desert-5571` on port 5571, `manage_engine=False`.
 - Dashboard/telemetry test servers: ports chosen free at runtime (port 0) or 8790+.

@@ -54,10 +54,11 @@ handle.status(); handle.send(command); handle.stop(timeout=60); handle.wait(); h
 ```
 
 Interpreter: `LauncherSettings.holoocean_python`, else `HOLOENERGY_HOLOOCEAN_PYTHON`, else
-`F:/Andrea/HoloWithDesertCommunications/.venv/Scripts/python.exe`. Binary: job `binary`, else
-`LauncherSettings.binary`, else `HOLOENERGY_HOLOOCEAN_BINARY`, else
-`C:/HOB/packages/patched-after/.../Holodeck.exe`. The installed package
-(`%LOCALAPPDATA%/holoocean`) and `F:/Andrea/holoocean_patched_root*` are refused (job `binary`
+`holoocean_python` in the git-ignored `holoenergy.local.json`. Binary: job `binary`, else
+`LauncherSettings.binary`, else `HOLOENERGY_HOLOOCEAN_BINARY`, else `holoocean_binary` in
+`holoenergy.local.json` (see `holoenergy.local.example.json`); with none of them the start is
+refused. The installed package (`%LOCALAPPDATA%/holoocean`) and any `holoocean_patched_root*`
+directory (other projects' packages) are refused (job `binary`
 and `LauncherSettings.binary` are both checked before spawning). `start` refuses while a run of
 this launcher is active, while the lock file (`LauncherSettings.lock_path`, default
 `%TEMP%/holoenergy-native.lock`, owner = launcher PID; locks of dead launchers are taken over)
@@ -227,7 +228,7 @@ test double in place of the HoloOcean process (`backend=`).
 
 ## 8. Verification on the native backend (2026-11-26, after the review fixes)
 
-HoloOcean 2.3.0, package `C:/HOB/packages/patched-after` (Holodeck.exe sha256
+HoloOcean 2.3.0, package `<build-root>/packages/patched-after` (Holodeck.exe sha256
 `9575fb02...4120`), SimpleUnderwater, BlueROV2 at `[0, 0, -5]`, control scheme 0, 100 Hz,
 robot `bluerov2_heavy_holoocean` (direct mapping), one instance at a time, no sonar, no
 camera. Results: `runs/native_dev/verification/*.json`; run directories:
@@ -252,7 +253,7 @@ axis commands. The HoveringAUV path is covered offline (compatibility, direct ma
 
 * **Drift mechanism (HoloOcean limitation).** The BlueROV2 agent enables Unreal linear damping
   1/s on the *absolute* world velocity (`ABlueROV2::EnableDamping`, `SetLinearDamping(1.0)`,
-  `C:/HOB/src/after/engine/Source/Holodeck/Agents/Private/BlueROV2.cpp`) in addition to the
+  `<build-root>/src/after/engine/Source/Holodeck/Agents/Private/BlueROV2.cpp`) in addition to the
   quadratic drag on the velocity *relative* to the current
   ([bluerov2_hydrodynamic_external_comparison.md](../bluerov2_hydrodynamic_external_comparison.md) section 3).
   At steady drift `11.5 v = k (U - v)^2` with k = 179.5 N s^2/m^2, giving v = 0.190 m/s for

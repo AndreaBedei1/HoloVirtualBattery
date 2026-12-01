@@ -6,11 +6,11 @@ Target: tag `v0.2.0` = commit `bd11c982385b8e9163f97ffbd82f5a1926ff3f1f`, branch
 docstrings and `--help`. Date: 2026-11-12.
 
 Method. All non-native items ran in a `git archive v0.2.0` copy (`$S/src`, where
-`$S = C:\Users\andrea.bedei3\AppData\Local\Temp\claude\945244cbcba3dc8b\50891df7-d4df-47f1-ad45-e3fefca5e7b6\scratchpad\reviews\H`).
+`$S = <tmp>\claude\945244cbcba3dc8b\50891df7-d4df-47f1-ad45-e3fefca5e7b6\scratchpad\reviews\H`).
 Every output went to `$S`. Comparisons are byte-level (`cmp`) first, then leaf by leaf (JSON) or
 cell by cell (CSV). The only repository file I wrote is this one. I did not commit, did not run
 Docker, used only the DESERT engine on `127.0.0.1:5571`, and ran at most one HoloOcean process at a
-time, from `C:/HOB/packages/patched-after`.
+time, from `<build-root>/packages/patched-after`.
 
 The branch moved during the review. HEAD advanced from `bd11c98` to `1003aab` (3 commits:
 `050a61f`, `71d4a66`, `1003aab`). While my first native run was executing, the working tree was
@@ -25,7 +25,7 @@ from the archive copy, and every result below comes from the `v0.2.0` code (see 
 | --- | --- | --- |
 | `uv sync --extra dev --locked`, tests, analysis, offline campaign | CPython 3.12.13 (uv-managed) | numpy 2.5.4, PyYAML 6.0.3, pytest 9.1.1, ruff 0.16.10 |
 | Fresh wheel venv | CPython 3.12.13 | holoenergy 0.2.0 (built wheel), numpy 2.5.4, PyYAML 6.0.3 |
-| Native and DESERT (`$py`) | `F:/Andrea/HoloWithDesertCommunications/.venv`, Python 3.10.20 | holoocean 2.3.0, holo_desert 1.1.0, numpy 1.26.4, PyYAML 6.0.2; holoenergy imported from the source tree via `sys.path` |
+| Native and DESERT (`$py`) | `<holoocean-venv>`, Python 3.10.20 | holoocean 2.3.0, holo_desert 1.1.0, numpy 1.26.4, PyYAML 6.0.2; holoenergy imported from the source tree via `sys.path` |
 | Figures (only Python here with matplotlib) | system CPython 3.14.2 | matplotlib 3.10.8, numpy 2.4.2, PyYAML 6.0.3 |
 
 Platform: Windows 11 Enterprise 10.0.26200, uv 0.11.28, git `core.autocrlf=true`. Backend:
@@ -72,7 +72,7 @@ identical members but different zip timestamps (H-14).
 ### 3. HoloOcean backend check: reproduced exactly
 
 ```text
-cd $S/src && $py tools/check_holoocean_backend.py --binary C:/HOB/packages/patched-after/Ocean/Windows/Holodeck/Binaries/Win64/Holodeck.exe --source-dir C:/HOB/src/after --ticks-per-sec 100 --output $S/item3/check_patched_after.json
+cd $S/src && $py tools/check_holoocean_backend.py --binary <build-root>/packages/patched-after/Ocean/Windows/Holodeck/Binaries/Win64/Holodeck.exe --source-dir <build-root>/src/after --ticks-per-sec 100 --output $S/item3/check_patched_after.json
 ```
 
 The check printed PASS (drag 1.000000 in current and still water, physics/client 1.000000) and
@@ -84,7 +84,7 @@ manifest hashes. Only `created_utc` differs.
 ### 4. Native energy run: physics reproduced exactly, evidence block differs
 
 ```text
-cd $S/src && $py experiments/run_native_campaign.py --binary $after --source-dir C:/HOB/src/after --runs N1-L8-HV-direct-c0.2 --output-dir $S/item4/native --full-trace-dir $S/item4/full
+cd $S/src && $py experiments/run_native_campaign.py --binary $after --source-dir <build-root>/src/after --runs N1-L8-HV-direct-c0.2 --output-dir $S/item4/native --full-trace-dir $S/item4/full
 #  PASS force 8.0e-06 N, equiv 6.0e-12; prop 0.1578 Wh, total 0.2057 Wh, err 0.027 m, RTF 0.48  (83 s)
 ```
 
@@ -204,7 +204,7 @@ native environment.
 | H-10 | minor | The outline says "every number below is … stored in `experiments/results/`", but RQ6 "1.13-1.21x" (quadratic + linear damping) is not in any results file. It is derived by hand in `bluerov2_hydrodynamic_external_comparison.md`, and the cited `E4_external_drag.csv` holds only the quadratic ratio 0.86-1.10x. The arithmetic checks out. | Add a still-water resistance column and ratio to E4. |
 | H-11 | minor | RQ5 describes 2.62-2.84 Wh as the interval "for the hotel-load part of the inspection transit". In F13 these values are the terminal-energy interval of N5-S5 (nominal 2.83 Wh), whose width comes only from the hotel loads. | Reword the RQ5 entry. |
 | H-12 | minor | The backend-check command in `native_runs.md` §1 writes over the committed `experiments/results/native/backend/check_patched_after.json`, and the scratch-option list in §4 omits it. | Show `--output <scratch>` in §1. |
-| H-13 | minor | Several docs disagree. `holoocean_patched_build.md` uses `C:/Users/Andrea/miniconda3/envs/holoocean_joystick/python.exe`, while `native_runs.md` uses `F:/Andrea/HoloWithDesertCommunications/.venv`. The README lists PyYAML as the only core dependency, but numpy is also one. The README says to install HoloEnergy into the HoloOcean environment, yet the scripts import it from the source tree and the environment has no holoenergy installed. | Align the documents. |
+| H-13 | minor | Several docs disagree. `holoocean_patched_build.md` uses `<conda-env>/python.exe`, while `native_runs.md` uses `<holoocean-venv>`. The README lists PyYAML as the only core dependency, but numpy is also one. The README says to install HoloEnergy into the HoloOcean environment, yet the scripts import it from the source tree and the environment has no holoenergy installed. | Align the documents. |
 | H-14 | minor | `uv build` appears only in CI, not in the docs. Two builds give identical wheel members but different zip timestamps, so the wheel SHA256 is not reproducible. | Document `SOURCE_DATE_EPOCH` for reproducible wheels. |
 | H-15 | minor | The DESERT image digest is truncated (`sha256:dce313c4…`), and the image must be built from an external project. I could not verify the image because Docker was not allowed; the engine fingerprint did match. | Give the full digest and the source commit of holo_desert. |
 

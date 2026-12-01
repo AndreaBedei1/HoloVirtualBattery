@@ -179,6 +179,16 @@ simulano il moto. Installazione ordinaria: `python -m pip install .`.
 Per il simulatore installare HoloOcean e i mondi seguendo la documentazione
 ufficiale. Nell'ambiente Python che contiene HoloOcean installare anche HoloEnergy.
 
+Percorsi locali. Il codice non contiene percorsi di una macchina specifica. L'app e il
+lanciatore nativo leggono l'interprete Python di HoloOcean e l'eseguibile del pacchetto
+da `HOLOENERGY_HOLOOCEAN_PYTHON` e `HOLOENERGY_HOLOOCEAN_BINARY`, altrimenti da
+`holoenergy.local.json` nella radice del repository (ignorato da git; copiare
+`holoenergy.local.example.json`). Nei log e nei report archiviati i percorsi della
+macchina usata per gli esperimenti sono sostituiti da segnaposto (`<repo>`,
+`<build-root>`, `<holoocean-venv>`, `<LOCALAPPDATA>/holoocean`, `<home>`, ...); gli
+SHA-256 di `sources/verified_backend/archive_index.json` e del manifest delle figure
+sono ricalcolati dopo la sostituzione.
+
 ```python
 from holoenergy import EnergyAwareEnv
 

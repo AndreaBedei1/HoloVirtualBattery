@@ -163,7 +163,7 @@
       }
     ],
     "source": {
-      "root": "C:\\HOB\\src\\before",
+      "root": "<build-root>\\src\\before",
       "git": {
         "commit": "49e70552dfd97273b7dfbe755fbe65d7738b24b7",
         "status": ""
@@ -271,11 +271,11 @@
       }
     },
     "runtime": {
-      "python_executable": "C:\\Users\\Andrea\\miniconda3\\envs\\holoocean_joystick\\python.exe",
+      "python_executable": "<conda-env>\\python.exe",
       "python_version": "3.10.20",
       "platform": "Windows-10-10.0.26200-SP0",
       "holoocean_version": "2.3.0",
-      "client_root": "C:\\Users\\Andrea\\miniconda3\\envs\\holoocean_joystick\\lib\\site-packages\\holoocean",
+      "client_root": "<conda-env>\\lib\\site-packages\\holoocean",
       "client_file_sha256": {
         "agents.py": "110120ed0c4276f9473e1e6fa54426d3d0c2185bdeefcd29c06dfa3fbc5aad54",
         "environments.py": "d6c7de077b3ed05835b095d5196730a58071922f5da5efa0337103855d44b4b1",
@@ -283,16 +283,16 @@
         "sensors.py": "6799f97a9cef7a3093c9b44f51eed13715ae69ac9b6996379c9993ff59bb864f",
         "packagemanager.py": "bf19dd11210b94eba7da30bbaadca2d5f140a187985a0f75240e62369ce80cc0"
       },
-      "client_install_origin": "{\"dir_info\": {}, \"url\": \"file:///C:/Users/Andrea/Downloads/HoloOcean-2.3.0/client\"}",
-      "binary_path": "C:\\HOB\\packages\\rebuilt-before\\Ocean\\Windows\\Holodeck\\Binaries\\Win64\\Holodeck.exe",
+      "client_install_origin": "{\"dir_info\": {}, \"url\": \"file:///<holoocean-2.3.0-source>/client\"}",
+      "binary_path": "<build-root>\\packages\\rebuilt-before\\Ocean\\Windows\\Holodeck\\Binaries\\Win64\\Holodeck.exe",
       "binary_sha256": "f52999dee2b064c492ec610d3b7ac450d77293ec3108d2ec20f22c42b2d6b524",
       "binary_size_bytes": 254710272,
       "pdb_sha256": "e89ed016454a9b0b30447eda21db953f136c05e6babd92a8465e372eb09904e3",
-      "package_root": "C:\\HOB\\packages\\rebuilt-before\\Ocean",
-      "package_config_path": "C:\\HOB\\packages\\rebuilt-before\\Ocean\\config.json",
+      "package_root": "<build-root>\\packages\\rebuilt-before\\Ocean",
+      "package_config_path": "<build-root>\\packages\\rebuilt-before\\Ocean\\config.json",
       "package_config_sha256": "f9830d1a259645a8671e26a614c5e8be8750afe7c0ccba4612ed84e01d660bcd",
-      "build_manifest_path": "C:\\HOB\\packages\\rebuilt-before\\Ocean\\holoenergy_build_manifest.json",
-      "build_manifest_sha256": "89f8b55cb9cd27d348b6594829cb883f16c9e0908340ce0504a792adc982b10f",
+      "build_manifest_path": "<build-root>\\packages\\rebuilt-before\\Ocean\\holoenergy_build_manifest.json",
+      "build_manifest_sha256": "5158b8f36db05962cb90de9ff7299d4d87e222983573452b087875c753d741c0",
       "build_variant": "rebuilt-before",
       "build_source_commit": "49e70552dfd97273b7dfbe755fbe65d7738b24b7",
       "build_patch_sha256": "00f1b30383f4f40544a44c8660b84c4ade31c25bf6409b0d662a21728ab488fa",
@@ -312,8 +312,8 @@
       "source_binary_build_identity": "separate build: see build manifest"
     },
     "arguments": {
-      "source_dir": "C:\\HOB\\src\\before",
-      "binary": "C:\\HOB\\packages\\rebuilt-before\\Ocean\\Windows\\Holodeck\\Binaries\\Win64\\Holodeck.exe",
+      "source_dir": "<build-root>\\src\\before",
+      "binary": "<build-root>\\packages\\rebuilt-before\\Ocean\\Windows\\Holodeck\\Binaries\\Win64\\Holodeck.exe",
       "ticks_per_sec": [
         60,
         100,

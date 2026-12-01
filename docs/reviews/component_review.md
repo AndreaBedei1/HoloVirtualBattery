@@ -22,7 +22,7 @@ and papers; URLs as listed in `sources.yaml`). The quotes below come from those 
 
 **Runs.** All runs used the DESERT engine at 127.0.0.1:5571 with `manage_engine=False`. No Docker
 and no HoloOcean were used. Outputs are in the reviewer scratch folder
-`C:\Users\ANDREA~2.BED\AppData\Local\Temp\claude\945244cbcba3dc8b\50891df7-d4df-47f1-ad45-e3fefca5e7b6\scratchpad\reviews\D\`.
+`<tmp>\claude\945244cbcba3dc8b\50891df7-d4df-47f1-ad45-e3fefca5e7b6\scratchpad\reviews\D\`.
 - Native non-interference check, e01_chat (`nonint_e01.json`): PASS.
 - Full communication matrix re-run (`comm_matrix_rerun.json`, `comm_matrix_rerun_EF.json`): all 9
   configurations reproduce the committed Wh, deliveries and frame counts exactly.

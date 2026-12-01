@@ -6,13 +6,13 @@
     "repository": "https://github.com/byu-holoocean/HoloOcean.git",
     "tag": "v2.3.0",
     "commit": "49e70552dfd97273b7dfbe755fbe65d7738b24b7",
-    "tree": "C:\\HOB\\src\\before",
+    "tree": "<build-root>\\src\\before",
     "working_tree_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "buoyant_agent_cpp_sha256": "580ce38bd1a226133d8e03c702e75740cd051b6efae90c1c0c1414c72ac0118d",
-    "recorded_at_build_time": "C:\\HOB\\outputs\\rebuilt-before\\source_state.json"
+    "recorded_at_build_time": "<build-root>\\outputs\\rebuilt-before\\source_state.json"
   },
   "patched_reference_tree": {
-    "path": "C:\\HOB\\src\\after",
+    "path": "<build-root>\\src\\after",
     "buoyant_agent_cpp_sha256": "3876cccff1d5dfb8ece8c98fd3e1491d364019e9f03f80e69577fe1ac6e2ca9f"
   },
   "patch": {
@@ -79,11 +79,11 @@
     "python": "3.10.20"
   },
   "build_command": [
-    "C:\\UE532\\Engine\\Build\\BatchFiles\\Build.bat",
+    "<engine-root>\\Engine\\Build\\BatchFiles\\Build.bat",
     "Holodeck",
     "Win64",
     "Development",
-    "-Project=C:\\HOB\\src\\before\\engine\\Holodeck.uproject",
+    "-Project=<build-root>\\src\\before\\engine\\Holodeck.uproject",
     "-WaitMutex",
     "-NoHotReload",
     "-DisableAdaptiveUnity",
@@ -91,7 +91,7 @@
     "-WindowsSDKVersion=10.0.22621.0",
     "-EnablePlugin=EOSShared",
     "-MaxParallelActions=10",
-    "-Log=C:\\HOB\\logs\\ubt_before.log"
+    "-Log=<build-root>\\logs\\ubt_before.log"
   ],
   "build_environment": {
     "DOTNET_CLI_TELEMETRY_OPTOUT": "1",
@@ -100,17 +100,17 @@
     "DOTNET_GENERATE_ASPNET_CERTIFICATE": "false"
   },
   "build_log": {
-    "path": "C:\\HOB\\logs\\ubt_before.log",
-    "sha256": "157c85774c9fd802e1bb6ef5923325a5fd7dd06df033a64c592ca4d7398e41da"
+    "path": "<build-root>\\logs\\ubt_before.log",
+    "sha256": "ae03424f12c64d34b92950b7228af8a500db3283ea3cf3c0f2aa011e2934b069"
   },
   "outputs": {
-    "executable": "C:\\HOB\\packages\\rebuilt-before\\Ocean\\Windows\\Holodeck\\Binaries\\Win64\\Holodeck.exe",
+    "executable": "<build-root>\\packages\\rebuilt-before\\Ocean\\Windows\\Holodeck\\Binaries\\Win64\\Holodeck.exe",
     "executable_sha256": "f52999dee2b064c492ec610d3b7ac450d77293ec3108d2ec20f22c42b2d6b524",
     "executable_size_bytes": 254710272,
     "pdb_sha256": "e89ed016454a9b0b30447eda21db953f136c05e6babd92a8465e372eb09904e3"
   },
   "original_package": {
-    "root": "C:\\Users\\Andrea\\AppData\\Local\\holoocean\\2.3.0\\worlds\\Ocean",
+    "root": "<LOCALAPPDATA>/holoocean\\2.3.0\\worlds\\Ocean",
     "executable_sha256": "8c206c9cc05c640fb2efea6bd43bda33c585536ab16a931c55780855e7602253",
     "config_sha256": "f9830d1a259645a8671e26a614c5e8be8750afe7c0ccba4612ed84e01d660bcd"
   },

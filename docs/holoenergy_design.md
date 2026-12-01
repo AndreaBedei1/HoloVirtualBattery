@@ -216,7 +216,7 @@ fallback. Options include --steps, --config, --output-dir, --log-format csv and
 --show-viewport (offscreen by default).
 
 This machine's actual HoloOcean Python is
-C:/Users/Andrea/miniconda3/envs/holoocean_joystick/python.exe, version 3.10.20.
+<conda-env>/python.exe, version 3.10.20.
 HoloOcean 2.3.0 is installed there; the Python 3.13 energy-only .venv does not
 contain it. HoloEnergy is also installed as an editable package in the Conda
 environment without replacing HoloOcean or its dependencies.

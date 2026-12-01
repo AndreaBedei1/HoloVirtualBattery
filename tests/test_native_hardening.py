@@ -186,7 +186,7 @@ def launcher(tmp_path, **kw):
         ({"max_duration_s": 10**6}, "max_duration_s"),
         (
             {
-                "binary": "F:/Andrea/holoocean_patched_root_slot0/Ocean/Windows/Holodeck/Binaries/Win64/Holodeck.exe"
+                "binary": "D:/elsewhere/holoocean_patched_root_slot0/Ocean/Windows/Holodeck/Binaries/Win64/Holodeck.exe"
             },
             "another project",
         ),
@@ -286,22 +286,22 @@ def test_spawn_failures_are_job_errors(tmp_path):
 
 # --------------------------------------------------------------------- isolation
 def test_forbidden_roots_and_instance_prefix():
-    # The forbidden roots are Windows drive paths of this machine's other projects.
-    windows_roots = (
-        (
-            "F:/Andrea/holoocean_patched_root_slot0/Ocean/Windows/Holodeck/Binaries/Win64/Holodeck.exe",
+    # Another project's package root is refused wherever it is; the installed package
+    # (LOCALAPPDATA) only exists on Windows.
+    refused = [
+        "D:/elsewhere/holoocean_patched_root_slot0/Ocean/Windows/Holodeck/Binaries/Win64/Holodeck.exe"
+    ]
+    if sys.platform == "win32":
+        refused.append(
             str(
                 Path(os.environ.get("LOCALAPPDATA", "C:/x"))
                 / "holoocean/2.3.0/worlds/Ocean/Holodeck.exe"
-            ),
+            )
         )
-        if sys.platform == "win32"
-        else ()
-    )
-    for path in windows_roots:
+    for path in refused:
         with pytest.raises(BackendError):
             check_allowed(path)
-    packages = Path("C:/HOB/packages").resolve()  # native separators on every platform
+    packages = Path("D:/build/packages").resolve()  # native separators on every platform
     processes = [
         {"pid": 1, "path": str(packages / "patched-after" / "Ocean" / "Holodeck.exe")},
         {"pid": 2, "path": str(packages / "patched" / "Ocean" / "Holodeck.exe")},

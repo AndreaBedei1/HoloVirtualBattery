@@ -47,7 +47,7 @@ MAX_DURATION_S = 24 * 3600
 TICKS_PER_SEC = 100
 MISSION_MODES = ("pilot", "plan", "preset")
 # What HoloOcean itself does with each environment field when the user leaves it empty, with
-# the source in HoloOcean (C:/HOB/src/after) for each statement:
+# the file of the HoloOcean 2.3.0 source tree for each statement:
 # * current: no current acts unless the client calls ``set_ocean_currents``
 #   (client/src/holoocean/environments.py); the runner sets zero when none is given.
 # * water density: a fixed ``WaterDensity = 997`` kg/m^3 for buoyancy and drag

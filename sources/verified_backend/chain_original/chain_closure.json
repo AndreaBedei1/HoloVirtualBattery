@@ -9,7 +9,7 @@
     "HoloEnergy electrical demand (T200 tables at the logged bus voltage)"
   ],
   "source": {
-    "root": "C:\\HOB\\src\\before",
+    "root": "<build-root>\\src\\before",
     "git": {
       "commit": "49e70552dfd97273b7dfbe755fbe65d7738b24b7",
       "status": ""
@@ -124,7 +124,7 @@
   },
   "study_report": {
     "path": "logs\\verified_backend\\chain_original\\chain_report.json",
-    "sha256": "feae3a1800caa101f6a6fa30e663be18d3cdf8740d26864cd7a1aa86e5928a69"
+    "sha256": "00c88d246ef705e2828dff353db2e42ada9feb543b3c0e95d5288f28d87ec0f5"
   },
   "profile_sha256": "3bfa5458a770d1ffdf01a8f660404d8093478c86dc2966f4ac0db7e7cf0c5a2b",
   "records": {

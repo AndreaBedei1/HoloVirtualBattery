@@ -9,7 +9,7 @@
     "HoloEnergy electrical demand (T200 tables at the logged bus voltage)"
   ],
   "source": {
-    "root": "C:\\HOB\\src\\after",
+    "root": "<build-root>\\src\\after",
     "git": {
       "commit": "49e70552dfd97273b7dfbe755fbe65d7738b24b7",
       "status": "M engine/Source/Holodeck/HolodeckCore/Private/HolodeckBuoyantAgent.cpp"
@@ -126,7 +126,7 @@
   },
   "study_report": {
     "path": "logs\\verified_backend\\chain_patched\\chain_report.json",
-    "sha256": "98748c875fecca297bb9fd427c8dd6106aaf0e106a7fb384c15b80ac6a00f3de"
+    "sha256": "096a0f29ba1b161e8b371eb8ceac485e77437d153f1fb9cdb6935ea51490f581"
   },
   "profile_sha256": "3bfa5458a770d1ffdf01a8f660404d8093478c86dc2966f4ac0db7e7cf0c5a2b",
   "records": {

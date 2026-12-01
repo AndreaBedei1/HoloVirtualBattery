@@ -543,8 +543,13 @@ def main():
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawTextHelpFormatter
     )
-    parser.add_argument("--work-root", type=Path, default=Path("C:/HOB"))
-    parser.add_argument("--engine-root", type=Path, default=Path("C:/UE532"))
+    parser.add_argument(
+        "--work-root",
+        type=Path,
+        required=True,
+        help="short build directory (Unreal Engine paths must stay short on Windows)",
+    )
+    parser.add_argument("--engine-root", type=Path, required=True, help="Unreal Engine 5.3 root")
     parser.add_argument(
         "--engine-kind",
         choices=("source", "launcher"),

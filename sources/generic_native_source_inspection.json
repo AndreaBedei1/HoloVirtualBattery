@@ -1,7 +1,7 @@
 {
   "date": "2026-10-06",
   "version": "HoloOcean 2.3.0 local source checkout",
-  "root": "C:\\Users\\Andrea\\Desktop\\Holoocean2-3\\HoloOcean-2.3.0\\HoloOcean-2.3.0",
+  "root": "<holoocean-2.3-checkout>\\HoloOcean-2.3.0\\HoloOcean-2.3.0",
   "files": [
     {
       "relative_path": "engine/Source/Holodeck/HolodeckCore/Private/HolodeckBuoyantAgent.cpp",

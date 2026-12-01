@@ -3,10 +3,10 @@
   "physical_energy_validation": false,
   "integration_report_sha256": "3a73a689697b7b9df538028bdc8e2575ad7d02b1382abe206223638632912022",
   "native_integration": {
-    "python_executable": "C:\\Users\\Andrea\\miniconda3\\envs\\holoocean_joystick\\python.exe",
+    "python_executable": "<conda-env>\\python.exe",
     "python_version": "3.10.20",
     "holoocean_version": "2.3.0",
-    "scenario": "C:\\Users\\Andrea\\Desktop\\Battery\\configs\\bluerov2_holoocean.json",
+    "scenario": "<previous-prototype>\\configs\\bluerov2_holoocean.json",
     "steps_per_comparison": 60,
     "test_current_limit_A": 8.0,
     "test_current_limit_kind": "simulation intervention, not a manufacturer rating",
@@ -168,7 +168,7 @@
       ],
       "scenario": {
         "backend": "synthetic",
-        "path": "C:\\Users\\Andrea\\Desktop\\Battery\\configs\\bluerov2_holoocean.json",
+        "path": "<previous-prototype>\\configs\\bluerov2_holoocean.json",
         "sha256": "a0573ee3c8bd65d7e945b80164c8820bc3f466b6366c0862492986c9c8eb6055",
         "definition": {
           "name": "HoloEnergy-BlueROV2",
@@ -283,7 +283,7 @@
       ],
       "scenario": {
         "backend": "synthetic",
-        "path": "C:\\Users\\Andrea\\Desktop\\Battery\\configs\\bluerov2_holoocean.json",
+        "path": "<previous-prototype>\\configs\\bluerov2_holoocean.json",
         "sha256": "a0573ee3c8bd65d7e945b80164c8820bc3f466b6366c0862492986c9c8eb6055",
         "definition": {
           "name": "HoloEnergy-BlueROV2",
@@ -394,7 +394,7 @@
       ],
       "scenario": {
         "backend": "holoocean",
-        "path": "C:\\Users\\Andrea\\Desktop\\Battery\\configs\\bluerov2_holoocean.json",
+        "path": "<previous-prototype>\\configs\\bluerov2_holoocean.json",
         "sha256": "a0573ee3c8bd65d7e945b80164c8820bc3f466b6366c0862492986c9c8eb6055",
         "definition": {
           "name": "HoloEnergy-BlueROV2",
@@ -509,7 +509,7 @@
       ],
       "scenario": {
         "backend": "holoocean",
-        "path": "C:\\Users\\Andrea\\Desktop\\Battery\\configs\\bluerov2_holoocean.json",
+        "path": "<previous-prototype>\\configs\\bluerov2_holoocean.json",
         "sha256": "a0573ee3c8bd65d7e945b80164c8820bc3f466b6366c0862492986c9c8eb6055",
         "definition": {
           "name": "HoloEnergy-BlueROV2",
@@ -624,7 +624,7 @@
       ],
       "scenario": {
         "backend": "holoocean",
-        "path": "C:\\Users\\Andrea\\Desktop\\Battery\\configs\\bluerov2_holoocean.json",
+        "path": "<previous-prototype>\\configs\\bluerov2_holoocean.json",
         "sha256": "a0573ee3c8bd65d7e945b80164c8820bc3f466b6366c0862492986c9c8eb6055",
         "definition": {
           "name": "HoloEnergy-BlueROV2",
@@ -739,7 +739,7 @@
       ],
       "scenario": {
         "backend": "holoocean",
-        "path": "C:\\Users\\Andrea\\Desktop\\Battery\\configs\\bluerov2_holoocean.json",
+        "path": "<previous-prototype>\\configs\\bluerov2_holoocean.json",
         "sha256": "a0573ee3c8bd65d7e945b80164c8820bc3f466b6366c0862492986c9c8eb6055",
         "definition": {
           "name": "HoloEnergy-BlueROV2",
@@ -854,7 +854,7 @@
       ],
       "scenario": {
         "backend": "holoocean",
-        "path": "C:\\Users\\Andrea\\Desktop\\Battery\\configs\\bluerov2_holoocean.json",
+        "path": "<previous-prototype>\\configs\\bluerov2_holoocean.json",
         "sha256": "a0573ee3c8bd65d7e945b80164c8820bc3f466b6366c0862492986c9c8eb6055",
         "definition": {
           "name": "HoloEnergy-BlueROV2",
@@ -969,7 +969,7 @@
       ],
       "scenario": {
         "backend": "holoocean",
-        "path": "C:\\Users\\Andrea\\Desktop\\Battery\\configs\\bluerov2_holoocean.json",
+        "path": "<previous-prototype>\\configs\\bluerov2_holoocean.json",
         "sha256": "a0573ee3c8bd65d7e945b80164c8820bc3f466b6366c0862492986c9c8eb6055",
         "definition": {
           "name": "HoloEnergy-BlueROV2",

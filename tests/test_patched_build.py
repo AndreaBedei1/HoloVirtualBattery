@@ -39,7 +39,7 @@ def test_build_command_pins_the_official_toolchain(tmp_path):
 
     args = SimpleNamespace(
         work_root=tmp_path,
-        engine_root=Path("C:/UE532"),
+        engine_root=Path("D:/engine"),
         engine_kind="source",
         windows_sdk=build.WINDOWS_SDK,
         max_parallel_actions=4,

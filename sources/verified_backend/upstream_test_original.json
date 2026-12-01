@@ -6,11 +6,11 @@
     "status": ""
   },
   "runtime": {
-    "python_executable": "C:\\Users\\Andrea\\miniconda3\\envs\\holoocean_joystick\\python.exe",
+    "python_executable": "<conda-env>\\python.exe",
     "python_version": "3.10.20",
     "platform": "Windows-10-10.0.26200-SP0",
     "holoocean_version": "2.3.0",
-    "client_root": "C:\\Users\\Andrea\\miniconda3\\envs\\holoocean_joystick\\lib\\site-packages\\holoocean",
+    "client_root": "<conda-env>\\lib\\site-packages\\holoocean",
     "client_file_sha256": {
       "agents.py": "110120ed0c4276f9473e1e6fa54426d3d0c2185bdeefcd29c06dfa3fbc5aad54",
       "environments.py": "d6c7de077b3ed05835b095d5196730a58071922f5da5efa0337103855d44b4b1",
@@ -18,13 +18,13 @@
       "sensors.py": "6799f97a9cef7a3093c9b44f51eed13715ae69ac9b6996379c9993ff59bb864f",
       "packagemanager.py": "bf19dd11210b94eba7da30bbaadca2d5f140a187985a0f75240e62369ce80cc0"
     },
-    "client_install_origin": "{\"dir_info\": {}, \"url\": \"file:///C:/Users/Andrea/Downloads/HoloOcean-2.3.0/client\"}",
-    "binary_path": "C:\\Users\\Andrea\\AppData\\Local\\holoocean\\2.3.0\\worlds\\Ocean\\Windows\\Holodeck\\Binaries\\Win64\\Holodeck.exe",
+    "client_install_origin": "{\"dir_info\": {}, \"url\": \"file:///<holoocean-2.3.0-source>/client\"}",
+    "binary_path": "<LOCALAPPDATA>/holoocean\\2.3.0\\worlds\\Ocean\\Windows\\Holodeck\\Binaries\\Win64\\Holodeck.exe",
     "binary_sha256": "8c206c9cc05c640fb2efea6bd43bda33c585536ab16a931c55780855e7602253",
     "binary_size_bytes": 255731200,
     "pdb_sha256": "71feacc5f34f0004931c297c54361a2d8e67eed28c6884d3c2353b93dc7a5b3f",
-    "package_root": "C:\\Users\\Andrea\\AppData\\Local\\holoocean\\2.3.0\\worlds\\Ocean",
-    "package_config_path": "C:\\Users\\Andrea\\AppData\\Local\\holoocean\\2.3.0\\worlds\\Ocean\\config.json",
+    "package_root": "<LOCALAPPDATA>/holoocean\\2.3.0\\worlds\\Ocean",
+    "package_config_path": "<LOCALAPPDATA>/holoocean\\2.3.0\\worlds\\Ocean\\config.json",
     "package_config_sha256": "f9830d1a259645a8671e26a614c5e8be8750afe7c0ccba4612ed84e01d660bcd",
     "build_manifest_path": null,
     "build_manifest_sha256": null,

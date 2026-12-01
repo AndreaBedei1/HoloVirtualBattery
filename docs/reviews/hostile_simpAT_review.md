@@ -3,7 +3,7 @@
 **Manuscript (intended):** "HoloEnergy: A Provenance-Aware Energy Simulation and Validation Framework for
 Marine Robots in HoloOcean"
 
-**Material reviewed:** repository `F:\Andrea\HoloVirtualBattery`, branch
+**Material reviewed:** repository `<repo>`, branch
 `feature/provenance-aware-energy-framework`, tag `v0.2.0`. No manuscript exists yet, so I reviewed the
 intended paper as described in `docs/paper_outline_smpat.md`, with the claims and evidence in `README.md`
 (first 100 lines), `docs/RESEARCH_STATUS.md`, `docs/PROVENANCE_FRAMEWORK_FINAL_REPORT.md`,
@@ -482,7 +482,7 @@ Baselines that are missing and should be added:
 ## 9. Reproducibility gaps
 
 - **Patched simulator.** Native results need a HoloOcean 2.3.0 rebuilt from source against Unreal
-  Engine 5.3.2 with an unpublished patch. The documented paths are machine-local (`C:/HOB/...`); no
+  Engine 5.3.2 with an unpublished patch. The documented paths are machine-local (`<build-root>/...`); no
   binary or container is distributed; a version-matched UE toolchain is needed; and upstream has since
   moved to 2.4.0.
 - **DESERT engine.** The engine image `holo-desert-engine:4.0.0-v2` is built locally from `holo_desert`,

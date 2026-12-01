@@ -11,9 +11,9 @@ machine.
 2. Verify at 100 Hz before any experiment:
 
    ```powershell
-   $py = 'F:/Andrea/HoloWithDesertCommunications/.venv/Scripts/python.exe'   # HoloOcean 2.3.0 env
-   $after = 'C:/HOB/packages/patched-after/Ocean/Windows/Holodeck/Binaries/Win64/Holodeck.exe'
-   & $py tools/check_holoocean_backend.py --binary $after --source-dir C:/HOB/src/after --ticks-per-sec 100 --output experiments/results/native/backend/check_patched_after.json
+   $py = '<holoocean-venv>/Scripts/python.exe'   # HoloOcean 2.3.0 env
+   $after = '<build-root>/packages/patched-after/Ocean/Windows/Holodeck/Binaries/Win64/Holodeck.exe'
+   & $py tools/check_holoocean_backend.py --binary $after --source-dir <build-root>/src/after --ticks-per-sec 100 --output experiments/results/native/backend/check_patched_after.json
    ```
 
    Required: `PASS`, observed/expected drag 1.000000 (current and still water), physics/client
@@ -28,9 +28,9 @@ HoloOcean 2.3 on Windows opens no TCP port for its client channel: each process 
 identified by a UUID that names its shared-memory blocks and semaphores. The rules used:
 
 * inspect running `Holodeck.exe` processes first (other projects on this machine run
-  their own packages from `F:/Andrea/holoocean_patched_root*`; they are never touched);
+  their own packages from `<workspace>/holoocean_patched_root*`; they are never touched);
 * every process HoloEnergy starts gets a fresh `uuid4` (`tools/holoocean_backend.make_env`)
-  and runs from its own package directory (`C:/HOB/packages/...`), so logs and `Saved/`
+  and runs from its own package directory (`<build-root>/packages/...`), so logs and `Saved/`
   state are never shared with another installation;
 * at most two HoloEnergy instances at a time (the campaign is split into two processes
   with disjoint `--runs`); every process is closed in a `finally` block;
@@ -75,9 +75,9 @@ figures), `--full-trace-dir`, `--output` (DESERT scripts, offline campaign), `--
 `--tables-dir` (analysis).
 
 ```powershell
-& $py experiments/run_native_campaign.py --binary $after --source-dir C:/HOB/src/after --list
-& $py experiments/run_native_campaign.py --binary $after --source-dir C:/HOB/src/after --runs N1_layouts
-& $py experiments/run_native_campaign.py --binary $after --source-dir C:/HOB/src/after --runs N2_orientation N3_heave N4_mission N5_suites N6_battery
+& $py experiments/run_native_campaign.py --binary $after --source-dir <build-root>/src/after --list
+& $py experiments/run_native_campaign.py --binary $after --source-dir <build-root>/src/after --runs N1_layouts
+& $py experiments/run_native_campaign.py --binary $after --source-dir <build-root>/src/after --runs N2_orientation N3_heave N4_mission N5_suites N6_battery
 & $py experiments/run_crosslayer.py --binary $after --port 5571
 python experiments/analyze_native_campaign.py
 python experiments/make_paper_figures.py

@@ -17,7 +17,7 @@ check), `experiments/analyze_native_campaign.py` (baselines, ablations, `request
 tables, `desert/comm_matrix.json`, `crosslayer.json`, `benchmark_overhead.json`, the offline
 CSVs, the figure CSVs in `docs/figures/paper/`, the campaign logs in `logs/`, the git history
 of the campaign window, and the seed handling of `holo_desert`
-(`F:\Andrea\HoloWithDesertCommunications\src`).
+(`<desert-project>\src`).
 
 What was run: only Python on committed results (scripts in the session scratchpad,
 `reviews/F/*.py`); every number below that is not quoted from a document was recomputed

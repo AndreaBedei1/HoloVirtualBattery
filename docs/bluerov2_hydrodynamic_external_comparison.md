@@ -22,7 +22,7 @@ measured surge load") should be worded.
 | Gabl et al. 2020, Edinburgh DataShare, doi:10.7488/ds/2835 | same campaign | Raw and processed time series | not downloaded in this audit |
 | von Benzon et al. 2022, J. Mar. Sci. Eng. 10:1898, doi:10.3390/jmse10121898 (registry P004) | BlueROV2 Heavy, 8 T200 | Identified from free-running motion data with a thrust model | Section 4.2; Tables 4, 5, A1; Fig. 6 |
 | Wu 2018, MEng thesis, Flinders University (flex.flinders.edu.au, ThesisWu2018.pdf) | BlueROV2 Heavy (target vehicle) | Not measured: values adopted from Sandøy (2016), a thesis on the original BlueROV | Section 5.2, Table 5.3 (thesis p. 48) |
-| HoloOcean 2.3.0 source (HO-SRC-2.3.0), patched tree `C:/HOB/src/after` | BlueROV2 agent (Heavy layout, 8 thrusters) | Simulator literals | `HolodeckBuoyantAgent.cpp` l. 86-97; `HolodeckBuoyantAgent.h` l. 26; `BlueROV2.cpp` l. 15-24, 72-74 |
+| HoloOcean 2.3.0 source (HO-SRC-2.3.0), patched tree `<build-root>/src/after` | BlueROV2 agent (Heavy layout, 8 thrusters) | Simulator literals | `HolodeckBuoyantAgent.cpp` l. 86-97; `HolodeckBuoyantAgent.h` l. 26; `BlueROV2.cpp` l. 15-24, 72-74 |
 
 Einarsson and Lipenitis (2020), listed in `docs/EVIDENCE_GAPS.md`, was not consulted for this note.
 
@@ -32,7 +32,7 @@ Einarsson and Lipenitis (2020), listed in `docs/EVIDENCE_GAPS.md`, was not consu
   rho = 997 kg/m3, Cd = 0.8, A = 0.45 m2, so Cd A = 0.36 m2 and k = 1/2 rho Cd A = 179.46 N s2/m2.
   The force is applied at the centre of mass in world axes and scaled by the submerged fraction
   (1 when fully submerged). The literals and the equation lines are identical in the pristine tree
-  (`C:/HOB/src/before`); the unit scaling at l. 94 is present only in the patched tree.
+  (`<build-root>/src/before`); the unit scaling at l. 94 is present only in the patched tree.
 - Isotropy: the force depends only on the relative-velocity vector. The same Cd A acts in surge, sway,
   heave and any oblique direction, with no lift and no drag moment.
 - Current: drag is relative to the current (l. 87-90; the Y component is sign-flipped for UE axes in

@@ -93,7 +93,7 @@ Run from the repository root with the HoloOcean Python environment (any Python
 its inputs; `--dry-run` prints the commands.
 
 ```powershell
-$py = 'C:/Users/Andrea/miniconda3/envs/holoocean_joystick/python.exe'
+$py = '<conda-env>/python.exe'
 # 1. Engine source (5.3.2-release) + Win64 dependencies + compatibility fix
 & $py tools/build_patched_holoocean.py --steps engine
 # 2. HoloOcean v2.3.0: build tree (src/before) and patched reference (src/after)
@@ -104,17 +104,17 @@ $py = 'C:/Users/Andrea/miniconda3/envs/holoocean_joystick/python.exe'
 & $py tools/build_patched_holoocean.py --steps assemble manifest
 ```
 
-Defaults: work root `C:/HOB`, engine root `C:/UE532` (short paths: Windows long
-paths are disabled on the audited machine), original package under
-`%LOCALAPPDATA%/holoocean/2.3.0/worlds/Ocean`.
+Every step takes `--work-root <build-root>` and `--engine-root <engine-root>` (both
+required; keep them short, since Windows long paths were disabled on the audited machine).
+The original package is read from `%LOCALAPPDATA%/holoocean/2.3.0/worlds/Ocean`.
 
 The underlying UnrealBuildTool command (for both variants, on the same tree) is:
 
 ```text
-C:\UE532\Engine\Build\BatchFiles\Build.bat Holodeck Win64 Development
-  -Project=C:\HOB\src\before\engine\Holodeck.uproject -WaitMutex -NoHotReload
+<engine-root>\Engine\Build\BatchFiles\Build.bat Holodeck Win64 Development
+  -Project=<build-root>\src\before\engine\Holodeck.uproject -WaitMutex -NoHotReload
   -DisableAdaptiveUnity -CompilerVersion=14.44.35207 -WindowsSDKVersion=10.0.22621.0
-  -EnablePlugin=EOSShared -MaxParallelActions=10 -Log=C:\HOB\logs\ubt_<variant>.log
+  -EnablePlugin=EOSShared -MaxParallelActions=10 -Log=<build-root>\logs\ubt_<variant>.log
 ```
 
 In PowerShell quote the `-CompilerVersion=` and `-WindowsSDKVersion=` arguments:
@@ -151,7 +151,7 @@ script checks that its patched file is byte-identical to the one built.
 ### Package layout
 
 ```text
-C:/HOB/packages/<variant>/Ocean/
+<build-root>/packages/<variant>/Ocean/
   config.json, *.json, materials.csv          copied from the official package
   Windows/Holodeck.exe, Engine/**, Manifest_*  copied
   Windows/Holodeck/Binaries/Win64/Holodeck.exe|.pdb   rebuilt
@@ -212,10 +212,10 @@ whether HoloOcean's BlueROV2 coefficients describe the real vehicle (see
 Every native tool accepts the package executable:
 
 ```powershell
-$after = 'C:/HOB/packages/patched-after/Ocean/Windows/Holodeck/Binaries/Win64/Holodeck.exe'
+$after = '<build-root>/packages/patched-after/Ocean/Windows/Holodeck/Binaries/Win64/Holodeck.exe'
 & $py tools/check_holoocean_backend.py --binary $after
-& $py examples/verify_holoocean_drag_units.py --source-dir C:/HOB/src/after --binary $after --ticks-per-sec 60 100 200 --repeats 3 --steps-per-case 8 --output-dir logs/verified_backend/drag_after
-& $py tools/audit_holoocean_timestep.py --source-dir C:/HOB/src/after --binary $after --drag-stability --output-dir logs/verified_backend/timestep_after
+& $py examples/verify_holoocean_drag_units.py --source-dir <build-root>/src/after --binary $after --ticks-per-sec 60 100 200 --repeats 3 --steps-per-case 8 --output-dir logs/verified_backend/drag_after
+& $py tools/audit_holoocean_timestep.py --source-dir <build-root>/src/after --binary $after --drag-stability --output-dir logs/verified_backend/timestep_after
 & $py examples/native_current_energy_study.py --holoocean-binary $after --output-dir logs/verified_backend/energy_after --label after
 ```
 
@@ -225,8 +225,8 @@ patched binaries differ only in the executable.
 
 ## Side effects on the build machine
 
-* New directories `C:\UE532` (engine source, dependencies, intermediates) and
-  `C:\HOB` (HoloOcean checkouts, logs, outputs, packages).
+* New directories `<engine-root>` (engine source, dependencies, intermediates) and
+  `<build-root>` (HoloOcean checkouts, logs, outputs, packages).
 * The first run of the bundled .NET 6 SDK (before the environment variables were
   set) printed its first-run notice and created an untrusted ASP.NET Core HTTPS
   development certificate in the current user's store; it is not trusted unless
@@ -238,7 +238,7 @@ patched binaries differ only in the executable.
 
 ## Revert
 
-Delete `C:\HOB\packages\patched-after` (or point tools back to the installed
+Delete `<build-root>\packages\patched-after` (or point tools back to the installed
 package by omitting `--binary`). The patch itself is reversed with
 `git apply --reverse patches/holoocean-2.3-drag-units.patch` in a source checkout.
 

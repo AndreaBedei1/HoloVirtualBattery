@@ -45,7 +45,7 @@ number is the reviewer's own estimate, the text says so.
 ### Numerical check scripts
 
 The scripts are kept outside the repository, in
-`C:\Users\ANDREA~2.BED\AppData\Local\Temp\claude\945244cbcba3dc8b\50891df7-d4df-47f1-ad45-e3fefca5e7b6\scratchpad\reviews\C\`:
+`<tmp>\claude\945244cbcba3dc8b\50891df7-d4df-47f1-ad45-e3fefca5e7b6\scratchpad\reviews\C\`:
 
 - `t1_battery.py`: Rint algebra, the latch, and constant-power discharge for L0 and both L1 packs.
 - `t2_env.py`: the wrapper with a fake backend. It checks accounting closure, low-SOC behaviour,

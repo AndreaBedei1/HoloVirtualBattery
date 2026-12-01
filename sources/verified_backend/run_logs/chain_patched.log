@@ -1,4 +1,4 @@
-C:\Users\Andrea\Desktop\Battery\examples\_common.py:74: UserWarning: Uncalibrated demo parameters: battery.capacity_temperature_curve, battery.internal_resistance_ohm, battery.max_current_temperature_curve, battery.ocv_curve, battery.resistance_temperature_curve, converters.hotel_efficiency, converters.payload_efficiency, hotel_load.constant_W, thermal.cooling_coeff_W_per_C, thermal.derating_temperature_C, thermal.thermal_capacity_J_per_C
+<previous-prototype>\examples\_common.py:74: UserWarning: Uncalibrated demo parameters: battery.capacity_temperature_curve, battery.internal_resistance_ohm, battery.max_current_temperature_curve, battery.ocv_curve, battery.resistance_temperature_curve, converters.hotel_efficiency, converters.payload_efficiency, hotel_load.constant_W, thermal.cooling_coeff_W_per_C, thermal.derating_temperature_C, thermal.thermal_capacity_J_per_C
   config = load_config(args.config)
 station_0.2: tail speed 0.0269 m/s, tail propulsion 16.769 W, propulsion 0.04658 Wh, terminal 0.11171 Wh, saturated 0.000
 station_0.5: tail speed 0.1025 m/s, tail propulsion 204.262 W, propulsion 0.56739 Wh, terminal 0.63252 Wh, saturated 0.000

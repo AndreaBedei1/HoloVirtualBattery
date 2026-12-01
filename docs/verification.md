@@ -55,13 +55,13 @@ synthetic fallback. HoloOcean is installed elsewhere on this machine, as verifie
 
 ## Native HoloOcean integration
 
-The user supplied C:/Users/Andrea/Desktop/Holoocean2-3. Inspection identified the
+The user supplied <holoocean-2.3-checkout>. Inspection identified the
 source checkout HoloOcean-2.3.0/HoloOcean-2.3.0 and the actual installed client:
 
-- Interpreter: C:/Users/Andrea/miniconda3/envs/holoocean_joystick/python.exe,
+- Interpreter: <conda-env>/python.exe,
   Python 3.10.20; HoloOcean 2.3.0.
 - Installed Ocean package and Windows world binary under
-  C:/Users/Andrea/AppData/Local/holoocean/2.3.0/worlds/Ocean.
+  <LOCALAPPDATA>/holoocean/2.3.0/worlds/Ocean.
 - Native scenario: configs/bluerov2_holoocean.json, Ocean/SimpleUnderwater,
   one BlueROV2, scheme 0, eight forces, pose/velocity and 128x128 camera.
 - HoloEnergy installed editable in this existing Conda environment with --no-deps;

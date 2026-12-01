@@ -52,7 +52,7 @@
       "dirty": false
     },
     "scenario_sha256": "b8f794792f5b24a2bfa602105d03df1a082252c2c59e8e86db999de293eb8d2d",
-    "holoocean_binary": "C:\\HOB\\packages\\patched-after\\Ocean\\Windows\\Holodeck\\Binaries\\Win64\\Holodeck.exe",
+    "holoocean_binary": "<build-root>\\packages\\patched-after\\Ocean\\Windows\\Holodeck\\Binaries\\Win64\\Holodeck.exe",
     "holoocean_binary_sha256": "9575fb022403130844a5758bb72168402cb872e61ddf8146995510a97b064120",
     "purpose": "coupling demonstration on a second dynamic class; no physical claim"
   }

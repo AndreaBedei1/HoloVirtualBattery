@@ -8,12 +8,12 @@
   "start": {"location": [0.0, 0.0, -5.0], "rotation": [0.0, 0.0, 0.0]},
   "world_bounds": {"env_min": [-70.0, -70.0, -50.0], "env_max": [70.0, 70.0, 10.0]},
   "sources": {
-    "start": "Agent auv0 location and rotation of HoloOcean's own SimpleUnderwater-Hovering.json scenario (Ocean package, C:/HOB/packages/patched-after/Ocean/SimpleUnderwater-Hovering.json; identical in the installed package). The same start was used by the native verification runs (docs/app/native_missions.md section 8).",
+    "start": "Agent auv0 location and rotation of HoloOcean's own SimpleUnderwater-Hovering.json scenario (file SimpleUnderwater-Hovering.json of the Ocean package, identical in the HoloEnergy patched package and the installed package). The same start was used by the native verification runs (docs/app/native_missions.md section 8).",
     "world_bounds": "SimpleUnderwater env_min / env_max of the Ocean package config.json.",
     "waypoints": "HoloOcean documentation map of the SimpleUnderwater world (client/docs/packages/Ocean/SimpleUnderwater/simple_coordinates.png): along y = 0 the water spans about x = -55 to 57. The transect ends at x = 25, about 30 m from the east shore, at z = -7."
   },
-  "verified": false,
-  "verification": "To be verified in a native run: the seabed depth along the transect is not documented; the start depth and the 2 m descent match the verified default mission.",
+  "verified": true,
+  "verification": "Native run 20261201-163553-19e700 (window hidden): all phases ended on arrival (the return within the 0.5 m arrival tolerance), absolute roll and pitch stayed below 0.01 degrees, no stalled time; 159.4 s simulated, 9.20 Wh at the battery terminals.",
   "mission": {
     "name": "out-and-back",
     "phases": [

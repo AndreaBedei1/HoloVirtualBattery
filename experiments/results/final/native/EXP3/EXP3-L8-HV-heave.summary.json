@@ -597,14 +597,14 @@
       "working_tree_status": ""
     },
     "backend": {
-      "binary_path": "C:\\HOB\\packages\\patched-after\\Ocean\\Windows\\Holodeck\\Binaries\\Win64\\Holodeck.exe",
+      "binary_path": "<build-root>\\packages\\patched-after\\Ocean\\Windows\\Holodeck\\Binaries\\Win64\\Holodeck.exe",
       "binary_sha256": "9575fb022403130844a5758bb72168402cb872e61ddf8146995510a97b064120",
       "binary_size_bytes": 255722496,
       "pdb_sha256": "5b550ef34763ed0a1ac19701a48ec11e371c243731a1fe83ecdd70a5c156bf7e",
-      "package_root": "C:\\HOB\\packages\\patched-after\\Ocean",
-      "package_config_path": "C:\\HOB\\packages\\patched-after\\Ocean\\config.json",
+      "package_root": "<build-root>\\packages\\patched-after\\Ocean",
+      "package_config_path": "<build-root>\\packages\\patched-after\\Ocean\\config.json",
       "package_config_sha256": "f9830d1a259645a8671e26a614c5e8be8750afe7c0ccba4612ed84e01d660bcd",
-      "build_manifest_path": "C:\\HOB\\packages\\patched-after\\Ocean\\holoenergy_build_manifest.json",
+      "build_manifest_path": "<build-root>\\packages\\patched-after\\Ocean\\holoenergy_build_manifest.json",
       "build_manifest_sha256": "219b74d4925a5fa1a4e9ad58e2a2031d60d47e6a2730d6b2715976b815dc234a",
       "build_variant": "patched-after",
       "build_source_commit": "49e70552dfd97273b7dfbe755fbe65d7738b24b7",
@@ -673,7 +673,7 @@
   },
   "traces": {
     "full_per_tick": {
-      "path": "F:\\Andrea\\HoloVirtualBattery\\logs\\final\\full\\EXP3-L8-HV-heave.trace.jsonl.gz",
+      "path": "<repo>\\logs\\final\\full\\EXP3-L8-HV-heave.trace.jsonl.gz",
       "content_sha256": "8015152c57811a0d9cbe78c13e5cfed1b9fb4a68d878a47a99743226bc3880b2"
     },
     "downsampled_0.1s": {

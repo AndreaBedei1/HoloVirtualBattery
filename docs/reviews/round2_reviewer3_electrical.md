@@ -4,7 +4,7 @@ Scope: `holoenergy/models/{battery,propulsion,converters,components}.py`, `holoe
 `holoenergy/uncertainty.py`, `holoenergy/decision.py`, the vehicle, component, communication and battery
 profiles, the evidence records they cite, `docs/paper/D_GRADE_PARAMETER_REVIEW.md`, manuscript Sections 3-5, 9
 and 10, and `experiments/results/final/decision_case.json`. No simulator was started. Probes are offline and
-live in `C:\Users\ANDREA~2.BED\AppData\Local\Temp\claude\945244cbcba3dc8b\50891df7-d4df-47f1-ad45-e3fefca5e7b6\scratchpad\r3\`
+live in `<tmp>\claude\945244cbcba3dc8b\50891df7-d4df-47f1-ad45-e3fefca5e7b6\scratchpad\r3\`
 (`p2.py` per-device energies, `p3.py` converter/serves behaviour, `p4.py` battery discharge, `decision_probe.json`).
 Note: `decision.py`, `run_decision_case.py` and `uncertainty.py` were edited on disk while this review ran. My
 re-run of `run_decision_case.py` reproduced the committed `decision_case.json` exactly (identical JSON); line

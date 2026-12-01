@@ -21,7 +21,7 @@ Method:
 - Wrote small probes for edge cases, using the test-suite `FakeEnv` (no HoloOcean, no Docker).
 - `uv run --no-sync pytest -q`: 319 passed at v0.2.0, 321 at HEAD.
 
-The probe scripts are in `C:\Users\ANDREA~2.BED\AppData\Local\Temp\claude\945244cbcba3dc8b\50891df7-d4df-47f1-ad45-e3fefca5e7b6\scratchpad\reviews\E\`: `recompute.py`, `check_summaries.py`, `probe_units_interp.py`, `probe_env.py`, `probe_pm.py`, `probe_uncertainty.py`, `probe_aggregate.py`, `probe_state_attr.py`, `probe_alloc_links.py`, `probe_analyzer.py`, `probe_thermal.py`, `probe_latch.py`, `probe_stale.py`, `probe_domain.py` and `probe_verify_final.py`.
+The probe scripts are in `<tmp>\claude\945244cbcba3dc8b\50891df7-d4df-47f1-ad45-e3fefca5e7b6\scratchpad\reviews\E\`: `recompute.py`, `check_summaries.py`, `probe_units_interp.py`, `probe_env.py`, `probe_pm.py`, `probe_uncertainty.py`, `probe_aggregate.py`, `probe_state_attr.py`, `probe_alloc_links.py`, `probe_analyzer.py`, `probe_thermal.py`, `probe_latch.py`, `probe_stale.py`, `probe_domain.py` and `probe_verify_final.py`.
 
 **Result: 0 critical, 8 major and 17 minor findings.**
 - At HEAD, 1 major (E-04) is fixed.

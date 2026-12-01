@@ -32,13 +32,14 @@ from pathlib import Path
 from .control import StatusReceiver, new_token
 from .handle import NativeHandle
 from .jobs import JOB_KEYS, MODES, JobError, label, prepare_job
+from .local_config import local_setting
 from .procs import InstanceLock, ProcessGroup, popen_options
 
 __all__ = ["JOB_KEYS", "MODES", "JobError", "LauncherSettings", "NativeHandle", "NativeLauncher"]
 
 PYTHON_ENV = "HOLOENERGY_HOLOOCEAN_PYTHON"
 TOKEN_ENV = "HOLOENERGY_NATIVE_TOKEN"
-DEFAULT_PYTHON = Path("F:/Andrea/HoloWithDesertCommunications/.venv/Scripts/python.exe")
+PYTHON_KEY = "holoocean_python"  # key of holoenergy.local.json
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_LOCK = Path(tempfile.gettempdir()) / "holoenergy-native.lock"
 
@@ -55,8 +56,16 @@ class LauncherSettings:
     lock_path: str | None = None
 
     def python(self):
-        configured = self.holoocean_python or os.environ.get(PYTHON_ENV)
-        path = Path(configured) if configured else DEFAULT_PYTHON
+        try:
+            configured = self.holoocean_python or local_setting(PYTHON_ENV, PYTHON_KEY)
+        except ValueError as exc:
+            raise JobError(str(exc)) from exc
+        if not configured:
+            raise JobError(
+                f"HoloOcean Python interpreter not configured: set {PYTHON_ENV}, "
+                f"{PYTHON_KEY} in holoenergy.local.json or LauncherSettings.holoocean_python."
+            )
+        path = Path(configured)
         if not path.is_file():
             raise JobError(
                 f"HoloOcean Python interpreter not found: {path}. Set {PYTHON_ENV} or "

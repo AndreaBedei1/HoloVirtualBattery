@@ -5,7 +5,7 @@ Scope: `paper/manuscript.md` Sections 3, 6, 8, 9, 12, 13; `docs/paper/MODEL_EQUA
 `experiments/run_decision_case.py` part C; `results/final/final_runs.json`;
 `docs/reviews/physics_review.md`; `docs/literature/lam2023_t200.md`;
 `profiles/thrusters/lam2023_t200_advance_34p5rps.json`. No simulator was run. Recomputation script:
-`C:\Users\ANDREA~2.BED\AppData\Local\Temp\claude\945244cbcba3dc8b\50891df7-d4df-47f1-ad45-e3fefca5e7b6\scratchpad\r2\r2.py`
+`<tmp>\claude\945244cbcba3dc8b\50891df7-d4df-47f1-ad45-e3fefca5e7b6\scratchpad\r2\r2.py`
 (and `r2b.py`).
 
 ## Verdict

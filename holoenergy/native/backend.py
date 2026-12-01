@@ -17,12 +17,12 @@ import subprocess
 import uuid
 from pathlib import Path
 
+from .local_config import local_setting
+
 PACKAGE_EXE = Path("Windows/Holodeck/Binaries/Win64/Holodeck.exe")
 BUILD_MANIFEST = "holoenergy_build_manifest.json"
-DEFAULT_BINARY = Path(
-    "C:/HOB/packages/patched-after/Ocean/Windows/Holodeck/Binaries/Win64/Holodeck.exe"
-)
 BINARY_ENV = "HOLOENERGY_HOLOOCEAN_BINARY"
+BINARY_KEY = "holoocean_binary"  # key of holoenergy.local.json
 # HoloOcean waits 100 s for a world to load; the large worlds (OpenWater, Dam) with the window
 # shown take longer on this machine, so the runner allows this many seconds instead.
 LOAD_TIMEOUT_S = 600
@@ -32,30 +32,39 @@ class BackendError(RuntimeError):
     """The simulator package cannot be used (missing, forbidden or busy)."""
 
 
-def _forbidden_roots():
-    roots = [Path("F:/Andrea").resolve()]
+FOREIGN_ROOT_PREFIX = "holoocean_patched_root"  # package roots of other projects
+
+
+def _installed_package():
     local = os.environ.get("LOCALAPPDATA")
-    return roots, Path(local, "holoocean").resolve() if local else None
+    return Path(local, "holoocean").resolve() if local else None
 
 
 def check_allowed(executable):
     """Refuse the installed package and other projects' patched roots (isolation rules)."""
     path = Path(executable).resolve()
-    parents, installed = _forbidden_roots()
+    installed = _installed_package()
     if installed is not None and (path == installed or installed in path.parents):
         raise BackendError(
             f"Refusing the installed HoloOcean package {path}; use a HoloEnergy package"
         )
-    for parent in parents:
-        for part in path.parents:
-            if part.parent == parent and part.name.lower().startswith("holoocean_patched_root"):
-                raise BackendError(f"Refusing {path}: it belongs to another project's package root")
+    if any(part.name.lower().startswith(FOREIGN_ROOT_PREFIX) for part in path.parents):
+        raise BackendError(f"Refusing {path}: it belongs to another project's package root")
     return path
 
 
 def default_binary():
-    configured = os.environ.get(BINARY_ENV)
-    return Path(configured) if configured else DEFAULT_BINARY
+    """The configured package executable (environment variable, else holoenergy.local.json)."""
+    try:
+        configured = local_setting(BINARY_ENV, BINARY_KEY)
+    except ValueError as exc:
+        raise BackendError(str(exc)) from exc
+    if not configured:
+        raise BackendError(
+            f"HoloOcean package executable not configured: set {BINARY_ENV} or "
+            f"{BINARY_KEY} in holoenergy.local.json"
+        )
+    return Path(configured)
 
 
 def resolve_binary(binary=None):

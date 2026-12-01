@@ -82,7 +82,7 @@ nello store utente.
 ## 4. Unreal Engine
 
 UE **5.3.2**, tag `5.3.2-release`, commit `072300df18a94f18077ca20a14224b5d99fee872`,
-clone superficiale in `C:\UE532`, GitDependencies solo Win64 (20.5 GB invece di
+clone superficiale in `<engine-root>`, GitDependencies solo Win64 (20.5 GB invece di
 60.9 GB). Il binario ufficiale riporta `++UE5+Release-5.3-CL-29314046` (build
 Launcher della stessa release). Due correzioni solo sintattiche negli header engine
 per MSVC 14.44 (`ConcurrentLinearAllocator.h`: `__has_feature` annidato;
@@ -112,7 +112,7 @@ assi UE). Documentazione per gli utenti: [patches/README.md](../patches/README.m
 `tools/build_patched_holoocean.py` (passi `engine` → `source` → `build` →
 `assemble` → `manifest`): albero unico, prima il controllo non patchato, poi patch
 e build incrementale (ricompila la sola unità del drag), output copiati e albero
-ripristinato; package separati in `C:\HOB\packages\` con hard link ai contenuti
+ripristinato; package separati in `<build-root>\packages\` con hard link ai contenuti
 cooked ufficiali. Toolchain del binario ufficiale ricavato dal suo PDB: MSVC
 14.44.35207, SDK 10.0.22621.0, configurazione Development, plugin allineati al
 manifest cooked (`-EnablePlugin=EOSShared`). Cinque tentativi documentati con log

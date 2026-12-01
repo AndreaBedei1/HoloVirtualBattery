@@ -5,10 +5,10 @@
   "run_source": "development working tree at commit 22aa995 with dirty flag; exact per-run source/config hashes in raw metadata",
   "records": {
     "native_regression": {
-      "python_executable": "C:\\Users\\Andrea\\miniconda3\\envs\\holoocean_joystick\\python.exe",
+      "python_executable": "<conda-env>\\python.exe",
       "python_version": "3.10.20",
       "holoocean_version": "2.3.0",
-      "scenario": "C:\\Users\\Andrea\\Desktop\\Battery\\configs\\bluerov2_holoocean.json",
+      "scenario": "<previous-prototype>\\configs\\bluerov2_holoocean.json",
       "steps_per_comparison": 60,
       "test_current_limit_A": 8.0,
       "test_current_limit_kind": "simulation intervention, not a manufacturer rating",

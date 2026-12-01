@@ -29,9 +29,11 @@ import argparse
 import hashlib
 import json
 import math
-import shutil
+import os
+import re
 import statistics
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -63,6 +65,39 @@ def _canon_sha(value):
 
 
 # ------------------------------------------------------------------------------------- collect
+
+
+def _local_prefixes():
+    """Machine-specific directories and their placeholders, most specific first."""
+    sys.path.insert(0, str(ROOT))
+    from holoenergy.native.local_config import local_setting
+
+    found = [(ROOT, "<repo>")]
+    python = local_setting("HOLOENERGY_HOLOOCEAN_PYTHON", "holoocean_python")
+    if python:
+        found.append((Path(python).parents[1], "<holoocean-venv>"))
+    binary = local_setting("HOLOENERGY_HOLOOCEAN_BINARY", "holoocean_binary")
+    if binary:
+        found.append((Path(binary).parents[4], "<holoocean-package>"))
+    if os.environ.get("LOCALAPPDATA"):
+        found.append((Path(os.environ["LOCALAPPDATA"]), "<LOCALAPPDATA>"))
+    found += [(Path(tempfile.gettempdir()), "<tmp>"), (Path.home(), "<home>")]
+    return sorted(found, key=lambda item: -len(str(item[0])))
+
+
+def redact(text, prefixes=None):
+    """Replace machine-specific directories (any separator, JSON-escaped or not)."""
+    for path, placeholder in prefixes if prefixes is not None else _local_prefixes():
+        parts = [re.escape(p.strip("\\/")) for p in Path(path).parts if p.strip("\\/")]
+        if parts:
+            pattern = r"[\\/]+".join(parts) + r"(?![\w.-])"
+            text = re.sub(pattern, lambda _m, p=placeholder: p, text, flags=re.IGNORECASE)
+    return text
+
+
+def _copy_redacted(source, target, prefixes):
+    text = Path(source).read_text(encoding="utf-8")
+    Path(target).write_text(redact(text, prefixes), encoding="utf-8", newline="")
 
 
 def row_statistics(jsonl):
@@ -110,28 +145,29 @@ def collect(runs_dir, checks_dir=None):
     reports = OUT / "reports"
     reports.mkdir(parents=True, exist_ok=True)
     runs_dir = Path(runs_dir)
+    prefixes = _local_prefixes()
     for native in sorted(runs_dir.glob("*/native.json")):
         run_id = native.parent.name
-        shutil.copyfile(native, reports / f"{run_id}.native.json")
+        _copy_redacted(native, reports / f"{run_id}.native.json", prefixes)
         report = runs_dir / f"{run_id}.json"
         if report.is_file():
-            shutil.copyfile(report, reports / f"{run_id}.report.json")
+            _copy_redacted(report, reports / f"{run_id}.report.json", prefixes)
         rows = native.parent / "energy.jsonl"
         if rows.is_file():
             _dump(reports / f"{run_id}.rows.json", row_statistics(rows))
     if checks_dir:
-        _collect_checks(Path(checks_dir))
+        _collect_checks(Path(checks_dir), prefixes)
 
 
-def _collect_checks(checks_dir):
+def _collect_checks(checks_dir, prefixes):
     target = OUT / "launcher_checks"
     (target / "reports").mkdir(parents=True, exist_ok=True)
     for path in sorted((checks_dir / "verification").glob("*.json")):
-        shutil.copyfile(path, target / path.name)
+        _copy_redacted(path, target / path.name, prefixes)
         for run_id in sorted(_run_ids(_load(path))):
             source = checks_dir / "runs" / f"{run_id}.json"
             if source.is_file():
-                shutil.copyfile(source, target / "reports" / f"{run_id}.report.json")
+                _copy_redacted(source, target / "reports" / f"{run_id}.report.json", prefixes)
 
 
 def _run_ids(value):

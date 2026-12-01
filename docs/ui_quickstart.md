@@ -1,120 +1,113 @@
-# Quick start: the HoloEnergy web application (5 minutes)
+# Quick start: the HoloEnergy web application
 
 The application runs on your machine and talks to the Python package. It holds no energy model
-of its own: every value comes from the same API a script would call, and the robot and mission
-files it exports are the files the Python API reads.
+of its own: every value comes from the same API a script would call. Every run is a HoloOcean
+run: the robot you configure is driven in the simulator with the HoloEnergy energy model in the
+loop. There is no offline analysis in the application.
+
+## Start it
+
+Run it from the Python environment where HoloEnergy is installed:
 
 ```powershell
 uv run holoenergy-dashboard --workspace my_work --open
 ```
 
-`--workspace` holds `projects/` and `runs/`. `--runs <folder>` still works (the workspace is then
-its parent). Add `--telemetry-port 8766` (default) for the port the HoloOcean runner streams to,
-and `--holoocean-package <folder>` if the installed worlds should be read from a specific
-package.
+- `--workspace <folder>`: holds `projects/` and `runs/`. Without it the application uses
+  `holoenergy_workspace` in the current folder. `--runs <folder>` puts the runs elsewhere.
+- `--port 8765` (default): the address of the application, `http://127.0.0.1:8765`.
+- `--telemetry-port 8766` (default): the UDP port on which the HoloOcean runner streams live data.
+- `--holoocean-package <folder>`: read the installed worlds from a specific HoloOcean package.
+- `--open`: open the application in your browser.
+
+## Configure the local paths (once)
+
+To run HoloOcean the application needs two paths that belong to your machine. Set them as
+environment variables, or in a file:
+
+- `HOLOENERGY_HOLOOCEAN_PYTHON`: the Python interpreter of the environment where HoloOcean is
+  installed.
+- `HOLOENERGY_HOLOOCEAN_BINARY`: the executable of the (patched) HoloOcean package.
+
+Or copy `holoenergy.local.example.json` to `holoenergy.local.json` in the repository root and
+fill in `holoocean_python` and `holoocean_binary`. That file is ignored by git. Without these
+paths the application still opens, but the Simulation stage cannot start a run.
 
 ## Projects
 
-A **project** is a robot, its equipment, a mission, simulation settings and its runs. Every
-change is saved at once (the header says *Saved*). The project menu (the project name in the
-header) creates, opens, renames, deletes, exports and imports projects, and **Duplicate as
-variant** makes a copy to try an alternative and compare it later. Import accepts a project
-export (.json), a robot YAML (new project) or an energy-only mission YAML.
+A **project** is one robot, its equipment, a mission and its runs. Every change is saved at once
+(the header says *Saved*). The project name in the header opens the project menu: new, open,
+rename, delete, export, import and **Duplicate as variant** (a copy to try an alternative and
+compare it later). **Previous results** (next to it, shown once the project has runs) opens
+earlier runs, one at a time.
 
-The five stages under the header show their status and the next action:
-**Robot → Equipment → Mission → Simulation → Results**. The browser's back and forward buttons
-move between them.
+The five stages are in the bar under the header, in order: **Robot, Equipment, Mission, Simulation, Results**.
+Each shows its status (to do, needs attention, error, done) and the header suggests the next
+action. The ticks on Simulation and Results appear only after a run of the current project
+configuration: changing the robot, equipment or mission makes older runs "previous results".
 
 ## 1. Robot
 
-Choose a robot card: **BlueROV2 Standard** (6 thrusters, emulated on the HoloOcean BlueROV2
-through the wrench it produces), **BlueROV2 Heavy** (the simulator's own 8-thruster geometry),
-the other packaged profiles (demonstrations and literature proxies) or **Custom**. Each card
-shows the arrangement (top and side views, numbered actuators, thrust arrows), the battery and
-the relation to HoloOcean.
-
-A predefined robot is read-only. **Customize configuration** makes an editable copy labelled
-*derived from …*. In the actuator editor, each actuator has a name, a model (from the library or
-a custom thruster with your own maximum thrust, power and supply range: graded D, user
-supplied), a position in metres and an orientation (preset or yaw/pitch, with the resulting
-direction vector). The schematic follows every change. The battery is a library pack (the 30Q
-pack is labelled as a literature-derived proxy) or your own pack; electrochemical parameters
-are under *Advanced*.
-
-![Robot](ui_review/screenshots/after_redesign/robot_selection_1440.png)
+The base robot is **BlueROV2 Heavy** (the simulator's own 8-thruster geometry). **Customize
+configuration** makes an editable copy: each actuator has a name, a thruster model (or your own
+maximum thrust, power and supply range, recorded as user supplied), a position and an
+orientation, and the schematic follows every change. The battery is a library pack or your own.
 
 ## 2. Equipment
 
-Search the catalogue or filter by category, then **Add**. **Source** opens the evidence behind
-every number. The same item can be installed several times; each instance has its own name,
-initial state (only the states its profile defines) and rail. The rail selector shows the
-voltage the device needs and what the rail supplies; an incompatible device gets a fix
-(**Move to …** or **Create … V rail**).
-
-**Custom hardware** needs no citation: it is recorded as *user supplied* (grade D, never
-reported as measured). Choose *Document a source* to attach a datasheet link, a DOI or your
-own measurement; those keep the stricter rules (a datasheet needs a URL or DOI). A rail without
-an efficiency is charged at 1.0 and its loads are reported as a lower bound.
-
-![Equipment](ui_review/screenshots/after_redesign/hardware_1440.png)
+Search the catalogue or filter by category, then **Add**. The same item can be installed several
+times; each instance has its own name, initial state and rail. The rail selector shows the
+voltage the device needs and what the rail supplies; an incompatible device gets a one-click
+fix. **Source** shows the evidence behind each number. Custom hardware is recorded as user
+supplied and never reported as measured.
 
 ## 3. Mission
 
-Create a HoloOcean scenario (installed world, agent, start pose; 100 Hz) or import a scenario
-JSON (its other fields are kept on export; sonar sensors are not used in this phase). The
-environment fields say what each run does with them (*applied by HoloOcean*, *applied by
-HoloEnergy* or *recorded only*). Each phase has an objective (hold, go to waypoint, change
-depth, transit, return to start, drift, manual), how it ends (fixed duration, or on arrival
-with a timeout) and the equipment states it sets. When a modem is installed,
-**Communications (DESERT)** appears.
+Choose how the vehicle is driven. The Mission stage has no run button: it only prepares what the
+Simulation stage will run.
 
-![Mission](ui_review/screenshots/after_redesign/environment_1440.png)
+- **Pilot it yourself**: pick the HoloOcean world and the start position; you drive with a
+  gamepad or the keyboard during the run.
+- **Own waypoints**: set the world and start pose, then build phases (hold, go to waypoint,
+  change depth, transit, return to start, drift, manual), how each ends and the equipment
+  states it sets.
+- **Ready scenario**: one of four, with world and route set for you (it replaces the project's
+  world, start pose and phases): Dam inspection, Seabed survey, Pier inspection and
+  Out-and-back transect (the lightest world). **Edit as my own plan** turns it into your
+  waypoints. Their coordinates come from documentation maps and are marked *to be verified in a
+  native run*.
 
 ## 4. Simulation
 
-Two actions: **Run automatic mission in HoloOcean** and **Pilot manually in HoloOcean**. The
-readiness list shows blocking errors (each with a link to the control that fixes it),
-things that need your attention, and the interpretation limits (collapsed).
+One run button; its label follows the Mission mode (*Start piloting in HoloOcean*, *Run the
+ready scenario in HoloOcean* or *Run my mission in HoloOcean*). It starts HoloOcean and the
+HoloOcean window is shown (it can be switched off for automatic runs). Only one run at a time.
 
-The live view shows the phase, the simulation time, SOC, power, voltage, current, the power of
-propulsion, equipment and communications, commanded versus applied force per actuator and the
-equipment's live power. **Stop and save** keeps a partial result.
+Loading a HoloOcean world can take minutes; the runner waits up to 600 s before giving up. The
+**Readiness** list shows what blocks a run (each with a link to the stage that fixes it) and what
+needs attention. The live view shows the phase, simulation time, battery charge, power, voltage
+and current, and the power of propulsion, equipment and communications. **Stop and save** keeps
+a partial result.
 
-Manual piloting reads a gamepad (standard mapping: left stick surge/sway, right stick
-heave/yaw; mapping and dead zone configurable) or the keyboard (W/S, A/D, R/F, Q/E; Space =
-all stop). The controls move only the simulated vehicle. A disconnected gamepad sends a neutral
-command at once.
-
-**Advanced: offline energy analysis** (collapsed) runs the energy model without HoloOcean:
-propulsion is the thrust you prescribe per phase. Its results are labelled *offline (no
-HoloOcean dynamics)*.
-
-![Manual piloting](ui_review/screenshots/after_redesign/manual_pilot_1440.png)
+Piloting reads a gamepad (standard mapping: left stick surge/sway, right stick heave/yaw) or
+the keyboard (W/S, A/D, R/F, Q/E; Space stops). A disconnected gamepad sends a neutral command
+at once.
 
 ## 5. Results
 
-Summary tiles (energy, remaining SOC, average and peak power, minimum voltage, duration), then
-power, cumulative energy, SOC and voltage on one time axis, and the energy by subsystem,
-device, actuator and phase. Every chart has a **Table** view; a missing value reads
-*unavailable*, never 0. Evidence intervals, battery internals, scientific warnings and
-provenance (HoloOcean or offline, complete or partial) are one click away.
+Summary tiles (energy, remaining charge, average and peak power, minimum voltage, duration),
+power, cumulative energy, charge and voltage over time, and the energy by subsystem, device,
+actuator and phase. A missing value reads *unavailable*, never 0.
 
-**Compare with another run** takes a run of the same project or of its variants and reports
-the numeric differences, whether each fits the battery's rated energy, and whether the
-evidence supports the ranking (*Ranking not supported* is a result, not an error).
-*Scientific confidence* sets the minimum evidence grade and the dynamics policy.
+- **Run** picker and **Previous results** switch between the project's runs.
+- **Compare with another run** (same project or its variants) reports the differences.
+- **Delete run** removes a run and its files after confirmation; this cannot be undone.
+- **Download technical notes**: each run has a notes document with provenance, evidence and
+  limits, instead of showing them on screen.
 
-![Results](ui_review/screenshots/after_redesign/results_1440.png)
+## Where runs are saved
 
-## The same from Python
+Each run is a folder under `<workspace>/runs/` (or the `--runs` folder); projects are under
+`<workspace>/projects/`. Deleting a project keeps its runs.
 
-```python
-from holoenergy.config import load_config
-from holoenergy.mission import Mission, run_scenario
-
-report = run_scenario(load_config(data=robot_document), Mission.load("mission.yaml"), "runs/py")
-```
-
-An offline analysis started in the application gives the same report as this call (tested in
-`tests/test_ui_playwright.py` and `tests/test_dashboard_projects.py`). On a phone the stages
-stack in one column; nothing scrolls sideways.
+More on how native runs work: [app/native_missions.md](app/native_missions.md).

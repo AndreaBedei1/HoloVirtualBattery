@@ -156,7 +156,7 @@ tick della catena forza → sforzo → potenza in anello chiuso a 100 Hz è nel
 ## 8. Riproduzione
 
 ```powershell
-$py = 'C:/Users/Andrea/miniconda3/envs/holoocean_joystick/python.exe'
+$py = '<conda-env>/python.exe'
 & $py tools/audit_holoocean_timestep.py --source-dir <HoloOcean v2.3.0 checkout> --drag-stability --output-dir logs/timestep_original
 & $py tools/audit_holoocean_timestep.py --source-dir <patched checkout> --binary <patched Holodeck.exe> --drag-stability --output-dir logs/timestep_patched
 # rianalisi deterministica dai raw archiviati, senza simulatore né sorgente HoloOcean,

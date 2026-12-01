@@ -26,11 +26,11 @@ su una build UE corretta. L'installazione originale rimane invariata.
 ## 1. Versione realmente utilizzata
 
 Client Python `holoocean==2.3.0`, Python 3.10.20 nell'ambiente
-`C:/Users/Andrea/miniconda3/envs/holoocean_joystick`. Package Ocean 2.3.0,
+`<conda-env>`. Package Ocean 2.3.0,
 world `SimpleUnderwater`, agente `BlueROV2`, control scheme 0. Il binario è:
 
 ```text
-C:/Users/Andrea/AppData/Local/holoocean/2.3.0/worlds/Ocean/Windows/Holodeck/Binaries/Win64/Holodeck.exe
+<LOCALAPPDATA>/holoocean/2.3.0/worlds/Ocean/Windows/Holodeck/Binaries/Win64/Holodeck.exe
 SHA256 8c206c9cc05c640fb2efea6bd43bda33c585536ab16a931c55780855e7602253
 Size   255731200 bytes
 ```
@@ -45,7 +45,7 @@ identificano anche gli asset effettivamente installati.
 ## 2. Sorgente analizzato e upstream
 
 Archivio locale, senza `.git`:
-`C:/Users/Andrea/Desktop/Holoocean2-3/HoloOcean-2.3.0/HoloOcean-2.3.0`.
+`<holoocean-2.3-checkout>/HoloOcean-2.3.0/HoloOcean-2.3.0`.
 `Holodeck.uproject` indica UE 5.3. Il tag ufficiale
 [`v2.3.0`](https://github.com/byu-holoocean/HoloOcean/tree/v2.3.0) punta a
 `49e70552dfd97273b7dfbe755fbe65d7738b24b7`, merge del 5 febbraio 2026.
@@ -431,8 +431,8 @@ Python/HoloOcean originali richiesti solo per il runtime. Nessuna dipendenza
 core aggiunta. Matplotlib è opzionale per la figura.
 
 ```powershell
-$nativePython = 'C:/Users/Andrea/miniconda3/envs/holoocean_joystick/python.exe'
-$auditSource = 'C:/Users/Andrea/Desktop/Holoocean2-3/HoloOcean-2.3.0/HoloOcean-2.3.0'
+$nativePython = '<conda-env>/python.exe'
+$auditSource = '<holoocean-2.3-checkout>/HoloOcean-2.3.0/HoloOcean-2.3.0'
 & $nativePython tools/audit_holoocean_drag.py --source-dir $auditSource
 & $nativePython examples/verify_holoocean_drag_units.py --source-dir $auditSource --ticks-per-sec 60 100 200 --repeats 3 --steps-per-case 8 --output-dir logs/drag_audit_new
 # Diagnostic explicitly retains INCONCLUSIVE if absolute references fail:

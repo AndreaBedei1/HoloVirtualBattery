@@ -25,6 +25,7 @@ draws more than 100 W (analysis policy). Commit: the report's `provenance.git`.
 | 20261201-172651-ff64c6 | OpenWater | seabed-survey | yes | failed: HoloOceanException: Timed out waiting for binary to load | - | 102.7 | - | - | - | - | - | - | - | - | - | - | not recorded (no report) |
 | 20261201-174239-893326 | OpenWater | seabed-survey | yes | failed: HoloOceanException: Timed out waiting for binary to load | - | 102.8 | - | - | - | - | - | - | - | - | - | - | not recorded (no report) |
 | 20261201-180431-be8819 | OpenWater | seabed-survey | yes | completed | 371.56 | 677.2 | 0.59 | 36.396 | 12.62 | 45.8 | 719 | 1.000 | 35.917 / 0.480 / 0.000 / 0.000 | 0.903 | shift_1, lane_3 | 73.1 | 0c42e12 (dirty) |
+| 20261201-201806-876ec9 | OpenWater | seabed-survey | no | completed | 274.27 | 504.9 | 0.59 | 13.082 | 4.43 | 31.5 | 509 | 1.000 | 12.728 / 0.354 / 0.000 / 0.000 | 0.212 | - | 0.0 | 14ca7fe (dirty) |
 
 ## Runs repeated with the same world, plan and configuration
 

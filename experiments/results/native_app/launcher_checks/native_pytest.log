@@ -2,7 +2,7 @@
 ================================== FAILURES ===================================
 ___________ test_station_keeping_against_current_balances_the_drag ____________
 
-smoke = <module 'native_smoke' from 'F:\\Andrea\\HoloVirtualBattery\\tools\\native_smoke.py'>
+smoke = <module 'native_smoke' from '<repo>\\tools\\native_smoke.py'>
 
     def test_station_keeping_against_current_balances_the_drag(smoke):
         r = checked(smoke, "station_current")

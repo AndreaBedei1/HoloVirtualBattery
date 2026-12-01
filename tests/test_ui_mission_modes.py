@@ -21,9 +21,18 @@ import pytest
 
 from holoenergy.dashboard.api import missions, presets, projects, simulation
 from holoenergy.dashboard.server import DashboardServer
+from holoenergy.native import backend
 from holoenergy.native.launcher import LauncherSettings, NativeLauncher
 
-PACKAGE = Path("C:/HOB/packages/patched-after/Ocean")
+
+def _configured_package():
+    try:
+        return backend.resolve_binary()[1]
+    except backend.BackendError:
+        return Path("holoocean-package-not-configured")
+
+
+PACKAGE = _configured_package()
 SCENARIO_FILE = {
     "Dam": "Dam-Hovering.json",
     "OpenWater": "OpenWater-Hovering.json",
@@ -107,8 +116,10 @@ def test_four_ready_scenarios_in_the_requested_worlds_with_sources():
     for item in rows.values():
         assert set(item["sources"]) == {"start", "world_bounds", "waypoints"}
         assert SCENARIO_FILE[item["world"]] in item["sources"]["start"]
-        assert item["verified"] is False
-        assert "to be verified in a native run" in item["verification"].lower()
+        # Each scenario was flown natively: the verification names the run and its outcome.
+        assert item["verified"] is True
+        assert item["verification"].startswith("Native run 2026")
+        assert "all phases ended on arrival" in item["verification"]
         text = json.dumps(item)
         assert "2.3" not in text  # no simulator version in what the Mission stage shows
 

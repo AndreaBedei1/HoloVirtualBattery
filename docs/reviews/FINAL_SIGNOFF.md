@@ -1,5 +1,51 @@
 # Final sign-off
 
+## Manuscript revision: the application as a mission-energy benchmark (2026-12-01, HEAD 14ca7fe)
+
+**Verdict unchanged: NOT READY for submission.** No new physical evidence exists; V3 and V4 remain
+absent. This revision supersedes the "What remains" list of the update below where they differ.
+
+What changed, following the author's decisions (the application is a contribution, in particular
+the benchmark; scientific register; no redundancy; no local paths; fix errors):
+- Contribution 10 and a new RQ7: a reproducible mission-energy benchmark (fixed BlueROV2 Heavy
+  configuration, four ready scenarios in four HoloOcean worlds, closed-loop native execution with
+  power limits acting on the applied thrust, eight acceptance tests with quantitative criteria,
+  per-run reports with provenance). Abstract and conclusion aligned.
+- Sections 6.5 and 9.8 rewritten as method, criteria, results and interpretation (Tables 5 to 7:
+  scenarios, acceptance tests, accepted benchmark runs); interface description, chronology and run
+  identifiers removed from the prose (identifiers are in `experiments/results/native_app/`). The
+  failed starts are one sentence in threats to validity.
+- Seabed survey: the corrected scenario (lanes x = 35 to 50 m) completed with every phase on arrival
+  (20261201-201806-876ec9: 274.27 s, 13.082 Wh); the obstructed runs with lanes to x = 55 m appear
+  only as the reason for the revision and in the repeatability pair. All four presets are marked
+  verified by an accepted run (preset edits are uncommitted, made outside this revision).
+- Claims: C32 corrected to the current library (63 items: 39 components, 13 modems, 7 actuators,
+  4 batteries; 8 paper, 43 manufacturer, 31 upper-bound or proxy); C33 aligned with Section 4.6
+  (HTTP endpoint, terminal energy only, no offline analysis in the interface); C41, C43, C44, C46,
+  C47 and C48 rewritten for the benchmark (numbering kept). Rewritten wording recorded in "Claims
+  removed or rewritten".
+- Errors fixed in the manuscript: the data-availability commits of EXP11-EXP14 (now 0c134b4,
+  5d17042, db37290, dcbc38b, as recorded in the result files); Section 8 said EXP1-EXP11 were fixed
+  beforehand (only EXP1-EXP10 were).
+- Redundancy: the robustness table (former Table 5) removed because every row restated a result
+  of Sections 10 and 12; repeated statements on validation, grades, dynamics share, conversion gaps
+  and the battery placeholder reduced to one place each with cross-references. Length 14,734 to
+  13,655 words (plain word count of `paper/manuscript.md`, tables and references included);
+  abstract 284 to 245 words.
+
+What remains (author):
+- Length is about 150 words above the 13,500 target.
+- Every EXP15 run records uncommitted changes, and the acceptance tests ran with
+  `holoenergy/native/` untracked. A clean rerun of the four scenarios and the acceptance tests from
+  a tagged commit (one instance, no sonar) would remove this caveat.
+- The run criteria and the station-keeping spread tolerance (1.0 N after a first 0.64 N failure
+  against 0.5 N) were fixed after the first runs; the paper says so.
+- Not shown: physical validity, another machine, DESERT in native runs, a physical gamepad,
+  forward-only thrusters, the HoveringAUV natively, a benchmark run that reaches the power limit
+  without an imposed test limit.
+
+---
+
 ## Manuscript update: native mission execution and the application (2026-12-01, HEAD 4f9f291)
 
 **Verdict unchanged: NOT READY for submission** until the author decisions below and those of

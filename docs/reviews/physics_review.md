@@ -1,7 +1,7 @@
 # Physics and underwater-robotics review (Reviewer B)
 
 Review dates: 2026-11-12 (tag `v0.2.0`, `bd11c98`) and 2026-11-13 (resumed on HEAD `69bd3d7`).
-Repository `F:\Andrea\HoloVirtualBattery`, branch `feature/provenance-aware-energy-framework`.
+Repository `<repo>`, branch `feature/provenance-aware-energy-framework`.
 Target venue: Simulation Modelling Practice and Theory. Mandate: find flaws and invalid
 comparisons in the physics, not confirm the claims.
 
@@ -27,7 +27,7 @@ Read in full: `holoenergy/allocation.py`, `holoenergy/actuation.py`, `holoenergy
 `profiles/actuators/proxy_mares_thruster.yaml`, `examples/native_current_energy_study.py` (gains, plan),
 `docs/bluerov2_hydrodynamic_external_comparison.md`, `docs/paper_outline_smpat.md`, the native sections of
 `docs/RESEARCH_STATUS.md` and `docs/PROVENANCE_FRAMEWORK_FINAL_REPORT.md`, `README.md` l. 1-36.
-HoloOcean sources (patched tree `C:\HOB\src\after\engine\Source\Holodeck`): `Agents/Private/BlueROV2.cpp`,
+HoloOcean sources (patched tree `<build-root>\src\after\engine\Source\Holodeck`): `Agents/Private/BlueROV2.cpp`,
 `Agents/Public/BlueROV2.h`, `Agents/Private/BlueROV2ControlThrusters.cpp`,
 `HolodeckCore/Private/HolodeckBuoyantAgent.cpp` and `.h`.
 
@@ -35,7 +35,7 @@ Results analysed (no simulator run): all 42 `experiments/results/native/N*/*.sum
 0.1 s traces (`*.trace10.jsonl.gz`), `tables/*.csv`, `tables/analysis.json`, `offline/E1b_directional.csv`,
 `docs/figures/paper/F06-F08*.csv`. Steady-state cross-checks used HoloEnergy's own `ThrusterModel` and
 `ThrustAllocator` on the committed T200 profile. Scripts (outside the repository):
-`C:\Users\ANDREA~2.BED\AppData\Local\Temp\claude\945244cbcba3dc8b\50891df7-d4df-47f1-ad45-e3fefca5e7b6\scratchpad\reviews\B\analyze1.py`,
+`<tmp>\claude\945244cbcba3dc8b\50891df7-d4df-47f1-ad45-e3fefca5e7b6\scratchpad\reviews\B\analyze1.py`,
 `...\reviews\B\analyze2.py`, `...\reviews\B\analyze3.py`, `...\reviews\B\analyze4.py` (same directory;
 `analyze4.py` is a 1-DOF replica of the station-keeping loop). Symbols: k = 1/2 rho Cd A =
 179.46 N s2/m2 (HoloOcean BlueROV2), "stern current" = current vector +x (the campaign's choice), "bow
