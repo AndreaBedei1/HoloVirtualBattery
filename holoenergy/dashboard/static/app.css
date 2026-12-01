@@ -486,3 +486,108 @@ table.data thead th { position: sticky; top: 0; background: var(--bg); font-weig
   .bar-fill, .ax-fill { fill: CanvasText; }
   .chart .line { stroke: CanvasText; }
 }
+
+/* ===================== Mission modes, ready scenarios, route map, live battery =====================
+   (Mission and Simulation stages; owned by the mission/simulation workstream.) */
+.mode-panel { padding-bottom: 12px; }
+.mode-grid { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
+.mode-card { position: relative; display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 12px; align-items: start; width: 100%; padding: 12px 36px 12px 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: border-color .15s, background-color .15s, box-shadow .15s, transform .15s; }
+.mode-card:hover { border-color: var(--muted); box-shadow: 0 2px 8px rgba(29, 35, 39, 0.08); transform: translateY(-1px); }
+.mode-card:active { transform: translateY(0); box-shadow: none; }
+.mode-card[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.mode-icon { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--bg); border: 1px solid var(--line-2); color: var(--ink-2); transition: background-color .15s, color .15s, border-color .15s; }
+.mode-icon .mode-ico { width: 24px; height: 24px; }
+.mode-card[aria-pressed="true"] .mode-icon { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.mode-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.mode-title { font-weight: 600; font-size: 1.072rem; }
+.mode-desc { color: var(--ink-2); font-size: 0.93rem; }
+.mode-check { position: absolute; top: 10px; right: 10px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); opacity: 0; transform: scale(0.6); transition: opacity .15s, transform .15s; }
+.mode-card[aria-pressed="true"] .mode-check { opacity: 1; transform: scale(1); }
+.next-step { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; border-left: 4px solid var(--accent); }
+.next-step > div { flex: 1 1 320px; min-width: 0; }
+.next-step h2 { margin-bottom: 6px; }
+.next-step .statement { margin: 0; }
+.preset-grid { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); margin-top: 8px; }
+.preset-card { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); overflow: hidden; min-width: 0; transition: border-color .15s, box-shadow .15s, transform .15s; animation: he-enter .2s ease-out both; }
+.preset-card:hover { border-color: var(--muted); box-shadow: 0 2px 10px rgba(29, 35, 39, 0.08); transform: translateY(-1px); }
+.preset-card.selected { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.pc-map { background: var(--bg); border-bottom: 1px solid var(--line-2); padding: 8px; display: flex; justify-content: center; }
+.pc-map .route-fig { width: 100%; }
+.pc-map .route-fig > figcaption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.pc-body { padding: 12px; display: flex; flex-direction: column; gap: 6px; flex: 1 1 auto; }
+.pc-body h3 { margin: 0; font-size: 1.072rem; }
+.pc-body .btn { align-self: flex-start; margin-top: auto; }
+.pc-world { margin: 0; font-size: 0.86rem; color: var(--muted); letter-spacing: 0.02em; }
+.pc-world-name { font-family: ui-monospace, Consolas, monospace; }
+.pc-sum { margin: 0; color: var(--ink-2); }
+.pc-facts { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0 6px; }
+.pc-facts span { padding: 1px 8px; border-radius: 11px; background: var(--bg-2); font-size: 0.86rem; color: var(--ink-2); }
+.pc-chosen { margin: auto 0 0; color: var(--accent); font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.preset-chosen { border-left: 4px solid var(--accent); animation: he-enter .2s ease-out both; }
+.pch-grid { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.preset-chosen .actions { margin-top: 16px; }
+.viewport-opt { margin-top: 8px; flex-wrap: wrap; }
+.env-field.changed input { border-color: var(--accent); }
+.env-reset { align-self: flex-start; font-size: 0.93rem; }
+/* route map (top view) */
+.route-fig { margin: 0; min-width: 0; position: relative; }
+.route-fig > figcaption { margin-bottom: 4px; }
+.route-map { max-width: 100%; height: auto; display: block; }
+.rt-bg { fill: var(--bg); stroke: var(--line-2); }
+.rt-grid { stroke: var(--grid); stroke-width: 1; }
+.rt-plan { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 6 4; stroke-linejoin: round; }
+.rt-track { fill: none; stroke: var(--s2); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.rt-pt circle { fill: var(--panel); stroke: var(--accent); stroke-width: 2; }
+.rt-pt.start circle { fill: var(--accent); }
+.rt-pt text, .rt-axes text, .rt-scale text { font-family: var(--font); font-size: 12px; fill: var(--ink-2); }
+.rt-pt text { font-weight: 700; fill: var(--ink); paint-order: stroke; stroke: var(--bg); stroke-width: 3px; }
+.rt-scale line { stroke: var(--ink-2); stroke-width: 2; }
+.rt-axes text { fill: var(--muted); }
+.rt-here circle { fill: var(--s2); stroke: var(--panel); stroke-width: 2; }
+.rt-here .rt-pulse { fill: var(--s2); opacity: 0.25; stroke: none; transform-box: fill-box; transform-origin: center; animation: he-pulse 1.6s ease-out infinite; }
+.route-empty { margin: 0; }
+.route-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; font-size: 0.93rem; }
+.route-list li { display: flex; align-items: baseline; gap: 8px; overflow-wrap: anywhere; }
+.rt-letter, .rt-reach { flex: none; display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 4px; border-radius: 11px; border: 1.5px solid var(--accent); color: var(--accent); font-weight: 700; font-size: 0.86rem; background: var(--panel); }
+.route-list li:first-child .rt-letter { background: var(--accent); color: var(--accent-ink); }
+.plan-route { display: grid; gap: 12px 16px; grid-template-columns: minmax(0, 1fr); margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--line-2); }
+/* live view: battery and map */
+.live-hero { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); align-items: start; margin-bottom: 12px; }
+.battery { display: flex; align-items: center; gap: 16px; padding: 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); min-width: 0; }
+.bat-body { flex: none; }
+.bat-svg { width: 124px; height: 44px; display: block; }
+.bat-case { fill: var(--panel); stroke: var(--ink-2); stroke-width: 2; }
+.bat-tip { fill: var(--ink-2); }
+.bat-fill { fill: var(--ok); transition: width .4s ease-out, fill .3s; }
+.bat-fill.low { fill: var(--amber); }
+.bat-read { display: flex; flex-direction: column; min-width: 0; }
+.bat-soc { font-size: 1.71rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.bat-sub { color: var(--ink-2); font-size: 0.93rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.live-side { display: grid; gap: 12px; min-width: 0; }
+.live-eq-box h3 { margin-top: 0; }
+.live-acts { margin: 12px 0; max-width: 680px; }
+@keyframes he-enter { from { opacity: 0; transform: scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes he-pulse { from { transform: scale(0.6); opacity: 0.45; } to { transform: scale(1.8); opacity: 0; } }
+@media (min-width: 640px) {
+  .preset-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .plan-route { grid-template-columns: minmax(0, 360px) minmax(0, 1fr); }
+}
+@media (min-width: 900px) {
+  .mode-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pch-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .live-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); }
+}
+@media (min-width: 1280px) { .preset-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 399px) { .battery { flex-direction: column; align-items: flex-start; } }
+@media (prefers-reduced-motion: reduce) { .rt-here .rt-pulse { animation: none; } .mode-card:hover, .preset-card:hover { transform: none; } }
+@media (forced-colors: active) { .bat-fill, .rt-here circle { fill: CanvasText; } .rt-plan, .rt-track { stroke: CanvasText; } }
+/* =================== end of Mission modes, ready scenarios, route map, live battery =================== */
+
+/* ---- Round 4, simplified Robot / Equipment / Results (robot.js, equipment.js, results.js) ---- */
+.run-pick { flex-wrap: wrap; }
+.run-delete { color: var(--ink-2); }
+.run-delete:hover { color: var(--danger, #b42318); }
+.downloads .notes-link { align-self: center; margin-left: 4px; }
+.rc-state { margin: 8px 0 0; }
+.bat-form { margin-top: 8px; }
+.bat-form .actions-row { display: flex; gap: 8px; margin: 12px 0 4px; }

@@ -22,10 +22,11 @@ from . import (
 from .errors import CONFIG_ERRORS, error, plain, require_text
 from .missions import environment_labels, mission_summary, objective_catalog
 from .projects import equipment_states, modem_names, refit_mission
+from .wording import plain_robot_note
 
 
 def _robot(project, robot):
-    out = {**project, "robot": robot}
+    out = {**project, "robot": rails.auto_supply(robot)}
     out["mission"] = refit_mission(out, out["mission"])
     return out
 
@@ -246,22 +247,21 @@ def project_view(project, runs=()):
         config = robots.resolve(robot["document"])
     except CONFIG_ERRORS:
         config = None
-    installed = equipment_view.installed_view(robot, config) if config else []
-    rails = equipment_view.rail_rows(robot["document"], config)
+    # Devices without a power value are excluded from the energy model: the app neither
+    # shows nor offers them (the technical notes of a run list them).
+    installed = [
+        r
+        for r in (equipment_view.installed_view(robot, config) if config else [])
+        if r["status"] == "configured"
+    ]
+    rail_rows = equipment_view.rail_rows(robot["document"], config)
     mission = project["mission"]
     summary = mission_summary(mission)
-    incompatible = [r["name"] for r in installed if r["compatibility"]["status"] == "incompatible"]
     stages = {
         "robot": _stage("error", view["errors"][0]["summary"], "robot")
         if view["errors"]
         else _stage("done", view["name"]),
-        "equipment": _stage(
-            "attention" if incompatible else "done",
-            f"Supply mismatch: {', '.join(incompatible)}"
-            if incompatible
-            else f"{len(installed)} devices installed",
-            "equipment",
-        ),
+        "equipment": _stage("done", f"{len(installed)} devices installed", "equipment"),
         "mission": _stage(
             "attention" if not mission.get("scenario") else "done",
             "No HoloOcean scenario yet"
@@ -289,7 +289,6 @@ def project_view(project, runs=()):
             "stage": pending,
             "label": {
                 "robot": "Fix the robot",
-                "equipment": "Check the equipment supply",
                 "mission": "Set up the HoloOcean scenario",
             }[pending],
         }
@@ -301,15 +300,18 @@ def project_view(project, runs=()):
         {
             "project": project,
             "robot": view,
-            "equipment": {"installed": installed, "rails": rails},
+            "equipment": {"installed": installed, "rails": rail_rows},
             "mission": {
                 "summary": summary,
                 "environment_labels": environment_labels(),
                 "modems": modem_names(project),
                 "states": {r["name"]: r["supported_states"] for r in installed},
-                "compatibility": scenarios.compatibility(
-                    mission.get("scenario"), view, robot["document"]
-                ),
+                "compatibility": [
+                    plain_robot_note(n)
+                    for n in scenarios.compatibility(
+                        mission.get("scenario"), view, robot["document"]
+                    )
+                ],
             },
             "stages": stages,
             "next_action": next_action,

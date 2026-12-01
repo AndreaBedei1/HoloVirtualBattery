@@ -2,8 +2,8 @@
 
 They drive the real server and the real Python API with the Content-Security-Policy enforced
 (no bypass): any CSP violation or script error fails a test. The GUI-API consistency test
-checks that an offline run launched from the browser saves exactly the report the Python API
-produces for the same robot and mission. HoloOcean is never started: the simulation seam is
+checks that a run made through the offline endpoint (no longer offered by the application)
+saves exactly the report the Python API produces for the same robot and mission. HoloOcean is never started: the simulation seam is
 given an in-process fake launcher. Skipped only when Playwright or Chromium is missing
 (``pip install playwright && python -m playwright install chromium``).
 """
@@ -218,10 +218,10 @@ def test_start_pose_autosaves_and_scenario_remove_asks_and_can_be_undone(browser
 def test_predefined_robot_is_read_only_and_customize_creates_a_derived_copy(browser, server):
     pid = project(server)
     page, errors = open_page(browser, server, pid, "robot")
-    assert page.locator(".robot-card").count() >= 3
+    assert page.locator(".robot-card").count() == 1  # round 4: the Heavy base only
     assert page.locator("#robot-config table tbody tr").count() == 8
     page.click("[data-action=customize]")
-    page.wait_for_selector("text=derived from BlueROV2 Heavy")
+    page.wait_for_selector("text=Custom · from BlueROV2 Heavy")
     assert page.locator(".act-row").count() == 8
     page.fill("#act-yaw-4", "90")
     page.press("#act-yaw-4", "Tab")
@@ -252,19 +252,21 @@ def test_actuator_editor_handles_5_and_12_actuators(browser, server, count):
 
 
 def test_selecting_another_robot_asks_first(browser, server):
+    """Going back from the project's custom robot to the base asks first."""
     pid = project(server)
+    apply(server, pid, "robot.customize")
     page, _ = open_page(browser, server, pid, "robot")
-    page.click("[data-action=select][data-key=bluerov2-standard]")
+    page.click("[data-action=select][data-key=bluerov2-heavy]")
     page.click("dialog[open] button[type=submit]")
-    page.wait_for_selector("[data-key=bluerov2-standard][aria-pressed=true]")
-    assert "wrench-equivalent" in page.inner_text("#dynamics")
+    page.wait_for_selector("[data-key=bluerov2-heavy][aria-pressed=true]")
+    assert page.locator("#dynamics").count() == 0
     page.close()
 
 
 # ---------------------------------------------------------------- equipment
 
 
-def test_catalogue_search_add_source_and_instances(browser, server):
+def test_catalogue_search_add_and_instances(browser, server):
     pid = project(server)
     page, errors = open_page(browser, server, pid, "equipment")
     page.fill("#cat-q", "Lumen")
@@ -275,46 +277,32 @@ def test_catalogue_search_add_source_and_instances(browser, server):
     page.fill("#cat-q", "")
     page.dispatch_event("#cat-q", "input")
     assert all("DVL" in t for t in page.locator(".cat-meta").all_inner_texts())
-    page.locator(".cat-item [data-action=source]").first.click()
-    page.wait_for_selector("#drawer[open] .record")
-    page.keyboard.press("Escape")
+    assert page.locator(".cat-item [data-action=source]").count() == 0  # no evidence drawer
     options = page.locator("#st-light option").all_inner_texts()
     assert options == ["ACTIVE", "OFF"]  # only the profile's states
     assert errors == []
     page.close()
 
 
-def test_custom_hardware_without_citation_and_compatible_rail(browser, server):
+def test_custom_part_without_citation_is_fed_by_the_battery(browser, server):
+    """A custom 5 V part is added without any source; no grade, no rail on screen: the API
+    puts it behind a 5 V converter from the battery."""
     pid = project(server)
     page, errors = open_page(browser, server, pid, "equipment")
     page.click("[data-action=custom]")
     page.fill("#cu-name", "lab_sensor")
-    page.fill("#cu-vlo", "5")
+    page.fill("#cu-v", "5")
     page.fill("#cs-p-0", "2.5")
     page.click("#custom-form button[type=submit]")
     page.wait_for_selector("#equipment-lab_sensor")
     row = page.inner_text("#equipment-lab_sensor")
-    assert "User supplied" in row and "Needs 5 V" in row
-    assert page.locator("#equipment-lab_sensor .grade-D").count() == 1
-    page.click("#equipment-lab_sensor [data-action=create-rail]")
-    page.click("dialog[open] button[type=submit]")
-    page.wait_for_selector("#equipment-lab_sensor .compat.ok")
-    assert "rail_5V" in page.inner_text("#rails")
+    assert "Custom part" in row and "2.5 W" in row
+    assert page.locator("#equipment-lab_sensor .grade, #rails, .compat").count() == 0
+    document = api(server, f"/api/projects/{pid}")["project"]["robot"]["document"]
+    sensor = next(c for c in document["components"] if c.get("name") == "lab_sensor")
+    rail = next(r for r in document["rails"] if r["name"] == sensor["rail"])
+    assert rail["output_V"] == 5.0 and "efficiency" not in rail
     assert errors == []
-    page.close()
-
-
-def test_documented_datasheet_needs_a_link_in_the_dialog(browser, server):
-    pid = project(server)
-    page, _ = open_page(browser, server, pid, "equipment")
-    page.click("[data-action=custom]")
-    page.fill("#cu-name", "pinger")
-    page.fill("#cs-p-0", "2")
-    page.check("input[name=prov][value=documented]")
-    page.fill("#cu-cite", "Pinger datasheet rev B")
-    page.click("#custom-form button[type=submit]")
-    page.wait_for_selector("dialog[open] .issue.error")
-    assert "DOI or URL" in page.inner_text("dialog[open] [data-dialog-error]")
     page.close()
 
 
@@ -341,7 +329,8 @@ def test_mission_scenario_phases_and_equipment_states(browser, server):
     assert mission["phases"][-1]["objective"]["type"] == "waypoint"
     assert mission["phases"][-1]["equipment"] == {"light_1": "ACTIVE"}
     labels = page.inner_text("#environment")
-    assert "applied by HoloOcean" in labels and "recorded only" in labels
+    # HoloOcean's own values, one plain hint per field, no offline mode any more.
+    assert "HoloOcean default: no current" in labels and "offline" not in labels.lower()
     assert errors == []
     page.close()
 
@@ -506,12 +495,13 @@ def test_gui_offline_run_matches_python_and_results_render(browser, server, tmp_
         },
     ]
     project_doc = apply(server, pid, "mission.update", mission=mission)["project"]
-    page, errors = open_page(browser, server, pid, "simulation", width=1440)
-    page.click("#offline summary")
-    page.fill("#off-label", "gui-a")
-    page.click("[data-action=offline]")
-    page.wait_for_selector("#offline-status a", timeout=120_000)
-    page.click("#offline-status a")
+    # The application no longer starts offline analyses; the endpoint still makes a run
+    # without HoloOcean for the Results checks below.
+    job = api(server, f"/api/projects/{pid}/offline", {"label": "gui-a"})
+    while job["status"] == "running":
+        time.sleep(0.2)
+        job = api(server, f"/api/job/{job['job_id']}")
+    page, errors = open_page(browser, server, pid, "results", width=1440)
     page.wait_for_selector(".tiles")
     expected = run_scenario(
         load_config(data=project_doc["robot"]["document"]),
@@ -521,7 +511,7 @@ def test_gui_offline_run_matches_python_and_results_render(browser, server, tmp_
     saved = api(server, f"/api/projects/{pid}")["runs"][-1]
     assert saved["terminal_energy_Wh"] == pytest.approx(expected.terminal_energy_Wh, rel=1e-12)
     text = page.inner_text("main")
-    assert "offline (no HoloOcean dynamics)" in text and "e-1" not in text
+    assert "Offline analysis" in text and "e-1" not in text
     widths = [
         page.locator(f"#{c} svg.chart").bounding_box()
         for c in ("ch-power", "ch-energy", "ch-soc", "ch-volt")
@@ -544,7 +534,8 @@ def test_gui_offline_run_matches_python_and_results_render(browser, server, tmp_
     page.click("#cmp-form button[type=submit]")
     page.wait_for_selector("#cmp-out .conclusion")
     out = page.inner_text("#cmp-out")
-    assert "Feasibility" in out and ("Ranking not supported" in out or "uses less energy" in out)
+    assert "fit in the battery" in out
+    assert any(w in out for w in ("Too close to call", "uses less energy", "No difference"))
     assert errors == []
     page.close()
 
@@ -603,37 +594,6 @@ def test_project_menu_dialog_is_accessible_and_closes_with_escape(browser, serve
 # ---------------------------------------------------------------- re-render regressions
 
 
-def test_typed_offline_inputs_survive_readiness_and_saves(browser, server):
-    """C1: values typed in the offline panel (not yet committed) and the run label are not
-    discarded when readiness answers or when another field's save re-renders the page."""
-    pid = _with_scenario(server, robot="custom")
-    held = []
-    page = browser.new_page(viewport={"width": 1280, "height": 900})
-    page.route("**/readiness", lambda route: held.append(route))
-    page.goto(f"{server.url}#/p/{pid}/simulation")
-    page.wait_for_selector("#offline")
-    page.click("#offline summary")
-    page.fill("#off-label", "my label")
-    page.fill("#off-0-0", "37")  # typed, no change event yet
-    deadline = time.monotonic() + 10
-    while not held and time.monotonic() < deadline:
-        page.wait_for_timeout(50)
-    assert held, "readiness was not requested"
-    for route in held:
-        route.continue_()
-    page.wait_for_selector("#readiness .ready, #readiness .issue")
-    page.wait_for_timeout(200)
-    assert page.input_value("#off-0-0") == "37" and page.input_value("#off-label") == "my label"
-    page.unroute("**/readiness")
-    page.press("#off-0-0", "Tab")  # commits 37 (mission.update), focus on the next field
-    page.keyboard.type("5")
-    wait_saved(page)
-    assert page.input_value("#off-0-1") == "5" and page.input_value("#off-label") == "my label"
-    saved = api(server, f"/api/projects/{pid}")["project"]["mission"]["phases"][0]["offline"]
-    assert saved["thrust_N"][0] == 37
-    page.close()
-
-
 def test_results_are_not_redrawn_without_a_change_and_readiness_is_fetched_once(browser, server):
     """C2 and C3: opening Results draws it once (open details and a comparison survive a
     project reload); Simulation asks for readiness once per project revision."""
@@ -652,14 +612,12 @@ def test_results_are_not_redrawn_without_a_change_and_readiness_is_fetched_once(
     page.wait_for_selector("main .tiles")
     page.wait_for_timeout(500)
     assert sum(u.startswith("result/") for u in seen) == 1, seen
-    page.click("main details.panel summary >> nth=0")
     page.click("#cmp-form button[type=submit]")
     page.wait_for_selector("#cmp-out .conclusion")
     page.evaluate("document.querySelector('main section.page').dataset.mark = 'kept'")
     page.evaluate("window.dispatchEvent(new CustomEvent('he:render'))")  # a project reload
     page.wait_for_timeout(300)
     assert page.evaluate("document.querySelector('main section.page')?.dataset.mark") == "kept"
-    assert page.locator("main details.panel[open]").count() == 1
     assert page.locator("#cmp-out .conclusion").count() == 1
     seen.clear()
     page.click("#rail a[href$='/simulation']")
@@ -670,32 +628,6 @@ def test_results_are_not_redrawn_without_a_change_and_readiness_is_fetched_once(
     page.wait_for_selector("#readiness .ready, #readiness .issue")
     page.wait_for_timeout(300)
     assert sum(u.endswith("/readiness") for u in seen) == 1, seen
-    page.close()
-
-
-def test_offline_analysis_shows_progress_and_can_be_cancelled(browser, server):
-    pid = _with_scenario(server, robot="custom")
-    view = api(server, f"/api/projects/{pid}")
-    mission = view["project"]["mission"]
-    mission["phases"] = [
-        {
-            "name": "long hold",
-            "objective": {"type": "hold"},
-            "transition": {"type": "time", "duration_s": 1500},
-            "equipment": {},
-            "offline": {"thrust_N": [5, 5, 0, 0]},
-        }
-    ]
-    apply(server, pid, "mission.update", mission=mission)
-    page, errors = open_page(browser, server, pid, "simulation")
-    page.click("#offline summary")
-    page.click("[data-action=offline]")
-    page.wait_for_selector("#offline-status progress")
-    page.click("[data-action=offline-cancel]")
-    page.wait_for_selector("#offline-status >> text=Cancelled", timeout=30_000)
-    assert not page.locator("[data-action=offline]").is_disabled()
-    assert api(server, f"/api/projects/{pid}")["runs"] == []
-    assert errors == []
     page.close()
 
 
@@ -831,18 +763,17 @@ def test_robot_cards_stack_the_schematic_on_narrow_phones(browser, server):
 
 
 def test_plain_language_help_on_robot_equipment_and_mission(browser, server):
-    """C13: no internal identifiers in the dynamics text, a legend for the grades, a custom
-    robot explains how to reach HoloOcean, and the depth fields name each other."""
-    pid = project(server, robot="custom")
+    """C13 (round 4): no dynamics panel and no grade legend at all, battery choices read
+    differently, and the depth fields name each other."""
+    pid = project(server)
+    apply(server, pid, "robot.customize")
     page, errors = open_page(browser, server, pid, "robot")
-    dynamics = page.inner_text("#dynamics")
-    assert "wrench_equivalent" not in dynamics and "energy_only" not in dynamics
-    assert "Customize configuration" in dynamics
+    assert page.locator("#dynamics, #dyn-choice").count() == 0
     options = page.locator("#bat-choice option").all_inner_texts()
     assert len(options) == len(set(options))
     page.click("#rail a[href$='/equipment']")
-    page.wait_for_selector(".grade-legend")
-    assert page.locator(".grade-legend .grade").count() == 4
+    page.wait_for_selector("#installed")
+    assert page.locator(".grade-legend, .grade").count() == 0
     page.click("#rail a[href$='/mission']")
     page.wait_for_selector("#ph-0-depth_m")
     assert page.get_attribute("#ph-0-depth_m", "placeholder") == "or depth change"
@@ -853,14 +784,14 @@ def test_plain_language_help_on_robot_equipment_and_mission(browser, server):
 
 
 def test_minor_fixes_not_found_blank_template_dates_and_default_name(browser, server):
-    """Unknown addresses get a 'Page not found' page; after Customize the blank custom
-    template is still offered; dates read 2026-12-01 13:48; a new project's suggested name is
-    not one already taken."""
+    """Unknown addresses get a 'Page not found' page; after Customize the project's robot has
+    its own card next to the base (no blank template: every robot starts from a base); dates
+    read 2026-12-01 13:48; a new project's suggested name is not one already taken."""
     pid = project(server, name="Inspection mission")
     page, errors = open_page(browser, server, pid, "robot")
     page.click("[data-action=customize]")
-    page.wait_for_selector("text=derived from BlueROV2 Heavy")
-    assert page.locator("[data-action=select][data-blank=true]").count() == 1
+    page.wait_for_selector("text=Custom · from BlueROV2 Heavy")
+    assert page.locator("[data-action=select][data-blank=true]").count() == 0
     assert page.locator(".robot-card.selected").count() == 1
     for address in ("#/nowhere", f"#/p/{pid}/bogus"):
         page.goto(server.url + address)

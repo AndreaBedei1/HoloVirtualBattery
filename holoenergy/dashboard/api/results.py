@@ -156,7 +156,12 @@ def device_names(report):
 def breakdowns(report):
     total = report.get("terminal_energy_Wh")
     categories = report.get("category_energy_Wh") or {}
-    devices = report.get("device_energy_Wh") or {}
+    # Devices without a power value were excluded from the model: not shown as 0 Wh bars
+    # (the technical notes list them).
+    excluded = {
+        u.get("component") for u in report.get("incomplete") or [] if isinstance(u, dict)
+    } | {u for u in report.get("incomplete") or [] if isinstance(u, str)}
+    devices = {k: v for k, v in (report.get("device_energy_Wh") or {}).items() if k not in excluded}
     states = report.get("device_state_energy_Wh") or {}
     actuators = [d for d in devices if "THRUST" in (states.get(d) or {})]
     loads = sorted((d for d in devices if d not in actuators), key=lambda d: -(devices[d] or 0))

@@ -302,17 +302,17 @@ def test_rail_compatibility_and_nonexistent_rail_refusal(server):
         "states": [{"state": "ACTIVE", "power_W": 1}],
         "supply_V": [5, 5],
     }
+    # Round 4: the app shows no rails, so a part the battery cannot feed directly is put
+    # behind a converter at once (a voltage inside its range; efficiency left unknown).
     view = ok(server, view, "equipment.custom", **body)
     row = next(r for r in view["equipment"]["installed"] if r["name"] == "sensor5v")
-    assert (
-        row["compatibility"]["status"] == "incompatible"
-        and row["compatibility"]["suggested_V"] == 5
-    )
+    assert row["compatibility"]["status"] == "ok" and row["rail"].startswith("rail_5V")
     status, out = op(server, view, "equipment.rail", name="sensor5v", rail="ghost")
     assert status == 422 and "no rail" in out["error"]["summary"]
     view = ok(server, view, "equipment.rail_compatible", name="sensor5v")
     row = next(r for r in view["equipment"]["installed"] if r["name"] == "sensor5v")
     assert row["compatibility"]["status"] == "ok" and row["rail"].startswith("rail_5V")
+    assert len([r for r in view["equipment"]["rails"] if r["name"].startswith("rail_5V")]) == 1
     rail = next(r for r in view["equipment"]["rails"] if r["name"] == row["rail"])
     assert rail["efficiency"] is None and "lower bound" in rail["efficiency_note"]
     status, out = op(server, view, "rails.remove", name=row["rail"])
@@ -884,12 +884,15 @@ def test_readiness_and_warnings_are_worded_without_internal_identifiers(server):
     )
     status, ready = post(server, f"/api/projects/{view['project']['id']}/readiness", {})
     assert status == 200, ready
+    # Round 4: the 5 V part is fed through a converter at once, so no supply mismatch is
+    # left to report; limits and background go to the run's technical notes.
     issues = ready["attention"] + ready["limits"] + ready["technical"]
-    text = " ".join(i["message"] for i in issues)
-    assert "sensor_5v requires 5 V; the battery pack spans" in text
+    text = json.dumps(ready)
+    assert not any("sensor_5v requires" in i["message"] for i in issues)
     assert "pack bus" not in text and "5-5 V" not in text and "simulator_literal" not in text
-    supply = next(i for i in issues if "sensor_5v requires" in i["message"])
-    assert "the pack bus" in supply["technical"]
+    assert plain("sensor_5v requires 5-5 V; the pack bus spans 12-16.8 V") == (
+        "sensor_5v requires 5 V; the battery pack spans 12-16.8 V"
+    )
     assert plain("placeholder: battery.capacity_temperature_curve") == (
         "Placeholder value, not calibrated: battery: capacity temperature curve"
     )

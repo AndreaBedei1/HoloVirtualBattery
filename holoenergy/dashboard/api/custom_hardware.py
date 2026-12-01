@@ -168,6 +168,16 @@ def custom_hardware(robot, body):
         raise error(422, "Choose a category from the list.", None, repr(category))
     supply = _supply(body.get("supply_V"))
     states = custom_states(body.get("states"), supply)
+    missing = [state for state, watts in states.items() if watts is None]
+    if missing:
+        # A state without a value would leave the part out of the energy model (and the
+        # application does not show such parts), so every state needs its consumption.
+        raise error(
+            422,
+            f"State {missing[0]} has no power or current.",
+            "Enter what the part draws in each state, or remove the state.",
+            f"states without a value: {', '.join(missing)}",
+        )
     initial = str(body.get("initial_state") or next(iter(states))).upper()
     if initial not in states and initial != "OFF":
         raise error(422, f"The initial state {initial} is not one of the device's states.", None)

@@ -42,7 +42,8 @@ _RULES = (
     (r"gnss|gps", "gnss"),
     (r"depth|pressure|ctd|temperature", "depth"),
     (r"camera", "cameras"),
-    (r"light|lamp|lumen", "lighting"),
+    # Word boundary: "Flight controller" (Navigator) is computing, not lighting.
+    (r"\blights?\b|lamp|lumen", "lighting"),
     (r"computer|controller|processor", "computing"),
     (r"converter|dc/dc|regulator|bec", "converters"),
 )
@@ -71,13 +72,22 @@ def category_of(card):
     )
 
 
+def has_power(card):
+    """A catalogue item the energy model can use: at least one state with a power value."""
+    states = card.get("states") or []
+    return card.get("energy_model", "available") == "available" and any(
+        s.get("power_W") is not None or s.get("max_W") is not None for s in states
+    )
+
+
 def catalogue():
-    """Catalogue rows for the browser (no propulsion, no batteries)."""
+    """Catalogue rows for the browser (no propulsion, no batteries, and no item without a
+    power value: the energy model would exclude it)."""
     from .profiles_io import library_cards
 
     rows = []
     for card in library_cards():
-        if card["kind"] not in ("component", "modem"):
+        if card["kind"] not in ("component", "modem") or not has_power(card):
             continue
         rows.append(
             {

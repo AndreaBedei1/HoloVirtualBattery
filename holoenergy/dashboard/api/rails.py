@@ -126,4 +126,34 @@ def create_compatible_rail(robot, name, output_V=None):
     return set_rail(robot, name, rail_name)
 
 
+def auto_supply(robot):
+    """The application shows no rails: every device is fed by the battery. A device on the
+    battery whose recorded supply range excludes the battery's voltage gets a converter rail
+    at a voltage inside its range (:func:`create_compatible_rail`; the efficiency stays
+    unknown, never invented). Devices without a recorded range, or a battery whose voltage
+    range is not known, are left as they are."""
+    from ...evidence.runtime import _bus_voltage_range
+    from .errors import CONFIG_ERRORS, ApiError
+    from .robots import resolve
+
+    try:
+        config = resolve(robot["document"])
+    except CONFIG_ERRORS:
+        return robot
+    low, high = _bus_voltage_range(config.get("battery") or {})
+    if low is None or high is None:
+        return robot
+    for comp in config.get("components") or []:
+        supply = comp.get("supply_V")
+        if comp.get("rail") or not supply or supply[0] is None or supply[1] is None:
+            continue
+        if supply[0] - 1e-9 <= low and high <= supply[1] + 1e-9:
+            continue
+        try:
+            robot = create_compatible_rail(robot, comp.get("name"))
+        except ApiError:
+            continue
+    return robot
+
+
 # ---------------------------------------------------------------- user evidence

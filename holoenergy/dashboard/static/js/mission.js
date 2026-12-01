@@ -1,14 +1,25 @@
-/* Mission stage: HoloOcean scenario (create or import), environment, objective phases with
-   transitions and equipment states, and DESERT communications when a modem is installed. */
-import { $, api, confirmDialog, download, errorBox, html, icon, num, readFile, toast } from "./core.js";
-import { S, attempt, op } from "./state.js";
+/* Mission stage. First the user picks how the vehicle is driven: piloting it (gamepad or
+   keyboard), planning their own route (phases A, B, C…) or a ready scenario (presets.js).
+   Then: HoloOcean scenario (create or import), environment (HoloOcean's own values, editable),
+   objective phases with transitions and equipment states, and DESERT communications when a
+   modem is installed. */
+import { $, api, confirmDialog, download, errorBox, html, icon, num, raw, readFile, toast } from "./core.js";
+import { S, attempt, go, op } from "./state.js";
+import { bindPresets, currentPreset, presetPanels } from "./presets.js";
+import { letter, routeList, routeMap, routePoints } from "./route.js";
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const ENV = [
-  ["current_speed_m_s", "Current speed", "m/s", "current_m_s", 'min="0" max="10" step="0.05"'],
-  ["current_direction_deg", "Current direction", "deg", "current_m_s", 'min="-360" max="360" step="1"'],
-  ["water_temperature_C", "Water temperature", "°C", "water_temperature_C", 'min="-5" max="40" step="0.5"'],
-  ["water_density_kg_m3", "Water density", "kg/m³", "water_density_kg_m3", 'min="900" max="1100" step="0.5"'],
+  ["current_speed_m_s", "Current speed", "m/s", 'min="0" max="3" step="0.05"'],
+  ["current_direction_deg", "Current direction", "deg", 'min="-360" max="360" step="1"'],
+  ["water_temperature_C", "Water temperature", "°C", 'min="-5" max="40" step="0.5"'],
+  ["water_density_kg_m3", "Water density", "kg/m³", 'min="900" max="1100" step="0.5"'],
+];
+const svg = (d) => raw(`<svg class="ico mode-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${d}</svg>`);
+const MODES = [
+  ["pilot", "Pilot it yourself", "Drive the vehicle in HoloOcean with a gamepad or the keyboard.", svg('<path d="M7 9h10a4 4 0 0 1 4 4v2a3 3 0 0 1-5.3 1.9L14 15h-4l-1.7 1.9A3 3 0 0 1 3 15v-2a4 4 0 0 1 4-4z"/><path d="M8 11v3M6.5 12.5h3"/><circle cx="16" cy="12" r=".8"/>')],
+  ["plan", "Plan your own mission", "Go from point A to B, C… with the depth, speed and equipment you choose.", svg('<circle cx="5" cy="18" r="2"/><circle cx="12" cy="8" r="2"/><circle cx="19" cy="15" r="2"/><path d="M6.4 16.6l4.2-7.2M13.6 9.3l4 4.2"/>')],
+  ["preset", "Use a ready scenario", "Dam, seabed, pier or a simple out-and-back: world and route set for you.", svg('<path d="M4 6h16M4 12h10M4 18h7"/><path d="M15 17l2 2 4-4"/>')],
 ];
 
 function scenarioCreateForm(sc) {
@@ -63,18 +74,21 @@ function scenarioPanel() {
     <div id="scenario-err"></div></section>`;
 }
 
+/* Each field shows HoloOcean's own value until the user changes it; a value equal to
+   HoloOcean's is stored as "not set" (the run then uses HoloOcean's behaviour unchanged). */
 function environmentPanel() {
   const env = S.view.project.mission.environment || {};
-  const labels = S.view.mission.environment_labels;
+  const fields = S.view.mission.environment_labels;
   return html`<section class="panel" id="environment" aria-labelledby="env-h"><h2 id="env-h">Environment</h2>
-    <p class="hint">Your own values; leave empty when not stated. Each line says what the run does with it.</p>
-    <div class="env-grid">${ENV.map(([key, label, u, lkey, attrs]) => {
-      const l = labels[lkey];
-      return html`<div class="field env-field"><label for="env-${key}">${label} (${u})</label>
-        <input id="env-${key}" type="number" ${attrs} value="${env[key] ?? ""}" data-env="${key}" placeholder="not set">
-        <span class="env-use"><span class="use-tag">${l.native.label}</span> <span class="muted small">in HoloOcean runs · offline: ${l.offline.label}</span></span>
-        ${key === "current_direction_deg" ? html`<span class="hint">Direction the water flows to, from +x towards +y.</span>` : ""}</div>`;
-    })}</div></section>`;
+    <p class="hint">Filled in with HoloOcean's own values. Change any of them; it is saved when you leave the field.</p>
+    <div class="env-grid">${ENV.map(([key, label, u, attrs]) => {
+      const f = fields[key] || {}, own = env[key] !== null && env[key] !== undefined;
+      const changed = own && env[key] !== f.default;
+      return html`<div class="field env-field${changed ? " changed" : ""}"><label for="env-${key}">${label} (${u})</label>
+        <input id="env-${key}" type="number" ${raw(attrs)} value="${own ? env[key] : f.default ?? ""}" data-env="${key}" placeholder="${f.default === null ? "not simulated" : ""}" aria-describedby="env-${key}-hint">
+        <span class="hint" id="env-${key}-hint">${f.hint}</span>
+        ${changed ? html`<button type="button" class="link small env-reset" data-action="env-reset" data-key="${key}">Back to ${f.default === null ? "empty" : `HoloOcean's ${num(f.default)} ${u}`}</button>` : ""}</div>`;
+    })}</div><div id="env-err"></div></section>`;
 }
 
 function paramField(p, i, objective) {
@@ -88,7 +102,7 @@ function paramField(p, i, objective) {
     <input id="ph-${i}-${p.key}" type="number" step="any" value="${objective[p.key] ?? ""}" placeholder="${hint}" data-phase="${i}" data-param="${p.key}" ${required ? "required" : ""}></div>`;
 }
 
-function phaseRow(p, i, n) {
+function phaseRow(p, i, n, reach) {
   const obj = S.ref.objectives.find((o) => o.type === p.objective.type);
   const devices = Object.entries(S.view.mission.states || {});
   const set = Object.keys(p.equipment || {}).length;
@@ -99,6 +113,7 @@ function phaseRow(p, i, n) {
       <div class="field inline"><label for="ph-name-${i}" class="sr-only">Phase ${i + 1} name</label><input id="ph-name-${i}" value="${p.name}" maxlength="60" data-phase="${i}" data-key="name"></div>
       <div class="field inline grow"><label for="ph-obj-${i}" class="sr-only">Phase ${i + 1} objective</label><select id="ph-obj-${i}" data-phase="${i}" data-key="objective">
         ${S.ref.objectives.map((o) => html`<option value="${o.type}" ${o.type === p.objective.type ? "selected" : ""}>${o.label}</option>`)}</select></div>
+      ${reach ? html`<span class="rt-reach" title="This phase ends at point ${reach} of the route"><span class="sr-only">Ends at point </span>${reach}</span>` : ""}
       <div class="phase-tools">
         <button type="button" class="btn icon-only quiet" data-action="up" data-phase="${i}" ${i === 0 ? "disabled" : ""} aria-label="Move phase ${i + 1} up">${icon("up")}</button>
         <button type="button" class="btn icon-only quiet" data-action="down" data-phase="${i}" ${i === n - 1 ? "disabled" : ""} aria-label="Move phase ${i + 1} down">${icon("down")}</button>
@@ -135,20 +150,58 @@ function commsPanel() {
       <div class="span-2"><button type="submit" class="btn">Apply</button></div></form>` : ""}</section>`;
 }
 
-export function renderMission(main) {
-  S.ui.mission = S.ui.mission || { scMode: "create", openEq: {} };
-  const m = S.view.project.mission, sum = S.view.mission.summary;
-  main.innerHTML = String(html`<section class="page" aria-labelledby="page-h">
-    <header class="page-head"><h1 id="page-h">Mission</h1><p class="lede">${sum.phase_count} phases · up to ${num(sum.max_duration_s)} s${sum.duration_is_upper_bound ? " (arrival phases may end earlier)" : ""}</p></header>
-    <div class="two-col">${scenarioPanel()}${environmentPanel()}</div>
-    <section class="panel" id="phases" aria-labelledby="ph-h"><div class="panel-head"><h2 id="ph-h">Phases</h2>
+const modeOf = (m) => (MODES.some(([k]) => k === m.mode) ? m.mode : "plan");
+
+function modePanel(mode) {
+  return html`<section class="panel mode-panel" id="mission-mode" aria-labelledby="mode-h"><h2 id="mode-h">How do you want to run it?</h2>
+    <div class="mode-grid" role="group" aria-labelledby="mode-h">${MODES.map(([key, title, text, ico]) => html`<button type="button" class="mode-card" data-action="set-mode" data-mode="${key}" aria-pressed="${key === mode}">
+      <span class="mode-icon">${ico}</span><span class="mode-text"><span class="mode-title">${title}</span><span class="mode-desc">${text}</span></span>
+      <span class="mode-check" aria-hidden="true">${icon("check", "ico tiny")}</span></button>`)}</div></section>`;
+}
+
+function pilotPanel() {
+  return html`<section class="panel next-step" id="pilot-next" aria-labelledby="pn-h"><div><h2 id="pn-h">Ready to pilot</h2>
+    <p class="statement">Choose the world and the start position below. On the Simulation page HoloOcean opens its window and your gamepad or keyboard drives the vehicle; the live view shows the battery while you pilot.</p></div>
+    <button type="button" class="btn primary big" data-action="go-pilot">${icon("gamepad")} Go to piloting</button></section>`;
+}
+
+function phasesPanel(m) {
+  const pts = routePoints(m.scenario?.location, m.phases);
+  const reach = {};
+  pts.forEach((q, k) => { if (k) reach[q.index] = letter(k); });
+  return html`<section class="panel" id="phases" aria-labelledby="ph-h"><div class="panel-head"><h2 id="ph-h">Phases</h2>
       <div class="field inline"><label for="mission-name">Mission name</label><input id="mission-name" value="${m.name}" maxlength="60" data-key="mission-name"></div></div>
-      <ol class="phase-list">${m.phases.map((p, i) => phaseRow(p, i, m.phases.length))}</ol>
+      ${m.scenario ? html`<div class="plan-route">${routeMap({ points: pts, id: "plan-route", title: "Your route seen from above" })}<div>${routeList(pts)}${pts.length < 2 ? html`<p class="hint">Add a “Go to waypoint”, “Transit” or “Change depth” phase: each point it reaches gets the next letter.</p>` : ""}</div></div>`
+        : html`<p class="hint">Create the HoloOcean scenario above to see the route: it starts at the scenario's start position (point A).</p>`}
+      <ol class="phase-list">${m.phases.map((p, i) => phaseRow(p, i, m.phases.length, reach[i]))}</ol>
       <div id="phase-err"></div>
       <button type="button" class="btn" data-action="add-phase">${icon("plus")} Add phase</button>
-    </section>
-    ${commsPanel()}
+    </section>`;
+}
+
+const LEDE = {
+  pilot: () => "You drive the vehicle in HoloOcean.",
+  preset: () => (currentPreset() ? `Ready scenario: ${currentPreset().title}.` : "Pick one of the ready scenarios."),
+  plan: (sum) => `${sum.phase_count} phases · up to ${num(sum.max_duration_s)} s${sum.duration_is_upper_bound ? " (arrival phases may end earlier)" : ""}`,
+};
+
+export function renderMission(main) {
+  S.ui.mission = S.ui.mission || { scMode: "create", openEq: {} };
+  const m = S.view.project.mission, sum = S.view.mission.summary, mode = modeOf(m);
+  const body = {
+    pilot: () => html`${pilotPanel()}<div class="two-col">${scenarioPanel()}${environmentPanel()}</div>`,
+    plan: () => html`<div class="two-col">${scenarioPanel()}${environmentPanel()}</div>${phasesPanel(m)}${commsPanel()}`,
+    preset: () => html`${presetPanels()}${environmentPanel()}`,
+  }[mode];
+  main.innerHTML = String(html`<section class="page" aria-labelledby="page-h">
+    <header class="page-head"><h1 id="page-h">Mission</h1><p class="lede">${LEDE[mode](sum)}</p></header>
+    ${modePanel(mode)}${body()}
   </section>`);
+}
+
+async function setMode(mode) {
+  if (modeOf(S.view.project.mission) === mode) return;
+  await attempt(() => op("mission.update", { mission: { mode, preset: mode === "preset" ? S.view.project.mission.preset : null } }));
 }
 
 async function save(mission, box = "#phase-err") {
@@ -181,12 +234,16 @@ async function savePose(form) {
 }
 
 export function bindMission(main) {
+  bindPresets(main, { setMode });
   const on = (type, fn) => main.addEventListener(type, (e) => { if (S.route.stage === "mission") fn(e); });
   main.addEventListener("toggle", (e) => { if (S.route.stage === "mission" && e.target.dataset?.eq !== undefined) S.ui.mission.openEq[e.target.dataset.eq] = e.target.open; }, true);
   on("click", async (e) => {
     const t = e.target.closest("[data-action]");
     if (!t) return;
     const a = t.dataset.action, m = clone(S.view.project.mission), i = Number(t.dataset.phase);
+    if (a === "set-mode") { await setMode(t.dataset.mode); return; }
+    if (a === "go-pilot") { S.ui.sim = { ...(S.ui.sim || {}), pilotOpen: true }; go("simulation"); return; }
+    if (a === "env-reset") { m.environment = { ...m.environment, [t.dataset.key]: null }; await save(m, "#env-err"); return; }
     if (a === "sc-mode") { S.ui.mission.scMode = t.dataset.mode; window.dispatchEvent(new CustomEvent("he:render")); }
     if (a === "sc-replace") { S.ui.mission.replace = true; window.dispatchEvent(new CustomEvent("he:render")); }
     if (a === "sc-cancel") { S.ui.mission.replace = false; window.dispatchEvent(new CustomEvent("he:render")); }
@@ -232,10 +289,12 @@ export function bindMission(main) {
     if (t.closest("#scenario-pose")) { await savePose(t.form); return; }
     if (t.dataset.change === "agent") { await attempt(() => op("mission.scenario", { action: "update", fields: { agent_name: t.value } })); return; }
     if (t.dataset.env) {
-      const env = { ...m.environment, [t.dataset.env]: t.value === "" ? null : t.value };
+      const own = S.view.mission.environment_labels[t.dataset.env]?.default;
+      const same = t.value !== "" && own !== null && own !== undefined && Number(t.value) === own;
+      const env = { ...m.environment, [t.dataset.env]: t.value === "" || same ? null : t.value };
       if (t.dataset.env === "current_speed_m_s" && t.value === "") env.current_direction_deg = null;
       m.environment = env;
-      await save(m, "#scenario-err");
+      await save(m, "#env-err");
       return;
     }
     if (t.id === "com-on") { m.communications = { ...(m.communications || {}), enabled: t.checked }; await save(m); return; }

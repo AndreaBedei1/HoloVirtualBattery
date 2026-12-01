@@ -87,7 +87,7 @@ Job (all keys; unknown keys are refused):
 | `environment` | `{current_m_s, water_temperature_C}` (overrides the plan's) |
 | `initial_component_states` | `{component: STATE}` |
 | `telemetry_port`, `publish_hz` | dashboard telemetry UDP port (default rate 10 Hz) |
-| `show_viewport`, `realtime` | booleans; default `true` for manual, `false` for automatic. Manual is always realtime (`realtime: false` is refused) |
+| `show_viewport`, `realtime` | booleans; default `true` for manual, `false` for automatic. Manual is always realtime (`realtime: false` is refused). The web application sends `true` for both on every run (Simulation option "Show the HoloOcean window", on by default; off gives the library default for automatic runs): the window follows the vehicle; pacing only waits, the physics stays at 100 ticks/s |
 | `max_duration_s` | simulated-time cap of the job, 1 s to 4 h. Manual: session limit (default 1800 s). Automatic: default = the plan's bound (sum of durations, timeouts, manual limits); reaching it ends the run `stopped_at_limit` |
 | `max_wall_time_s` | wall-clock cap (default 3 x `max_duration_s` + 600 s) |
 | `manual_options` | `{dead_zone [0, 0.5], max_fraction [0.01, 1], rate_per_s [0.01, 100], watchdog_s [0.05, 2]}` |
@@ -189,6 +189,19 @@ conditional integration (anti-windup): while the applied body wrench differs fro
 requested one (allocation residual, clamp or power derating), the integral may only unwind.
 The integral bound is `integral_clip_m_times_s` (units m*s; called `integral_clip_m_s` in the
 campaign). Manual piloting: the watchdog runs on wall time, the rate limit on simulated time.
+
+## 5b. Ready scenarios (web application)
+
+`holoenergy/dashboard/presets/*.json` (loaded by `holoenergy.dashboard.api.presets`, served in
+`/api/reference` as `scenario_presets`, applied by `POST /api/projects/<id>/preset`): Dam
+inspection (Dam), Seabed survey (OpenWater), Pier inspection (PierHarbor), Out-and-back transect
+(SimpleUnderwater). Each start pose is the `auv0` pose of the package's own `<World>-Hovering.json`;
+waypoints are read from the HoloOcean world documentation maps (`client/docs/packages/Ocean/*`);
+each file records its sources and `verified: false` ("to be verified in a native run").
+Applying one sets the world, start pose and phases, disables DESERT communications and switches
+cameras, sonars, lights and modems OFF in the first phase (computing and navigation keep their
+states). No sensor is added to the scenario. `tests/test_ui_mission_modes.py` checks every preset
+against the package config bounds and scenario files and through `NativeLauncher.validate`.
 
 ## 6. Communication hook
 

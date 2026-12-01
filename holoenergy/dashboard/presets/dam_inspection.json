@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "id": "dam-inspection",
+  "order": 1,
+  "title": "Dam inspection",
+  "summary": "Approach the concrete block in front of the dam, sweep 20 m along it facing the dam at two depths, then come back.",
+  "world": "Dam",
+  "start": {"location": [31.5, 91.5, -37.0], "rotation": [0.0, 0.0, -135.0]},
+  "world_bounds": {"env_min": [-332.0, -332.0, -300.0], "env_max": [332.0, 332.0, 100.0]},
+  "sources": {
+    "start": "Agent auv0 location and rotation of HoloOcean's own Dam-Hovering.json scenario (Ocean package, C:/HOB/packages/patched-after/Ocean/Dam-Hovering.json; identical in the installed package).",
+    "world_bounds": "Dam env_min / env_max of the Ocean package config.json.",
+    "waypoints": "HoloOcean documentation maps of the Dam world (client/docs/packages/Ocean/Dam: dam_landmarks.png lists the outlets on the block face at x = 22.6 to 23.2, y = -125.5 to 66.2, z = -55; dam_water_level.png shows the reservoir water for x below about 80 at these y; dam_depth.png shows the block top near z = -48 and the sloped dam face from about x = 60). The legs stay at x = 45 (about 20 m from the face), y 71.5 to 91.5, z -37 and -40, at least 8 m above the block top read from the map."
+  },
+  "verified": false,
+  "verification": "To be verified in a native run: the waypoints are read from documentation maps, not from a run.",
+  "mission": {
+    "name": "dam-inspection",
+    "phases": [
+      {"name": "approach", "objective": {"type": "waypoint", "x_m": 45.0, "y_m": 91.5, "z_m": -37.0, "speed_m_s": 0.5, "heading_deg": 0}, "transition": {"type": "arrival", "timeout_s": 90, "tolerance_m": 0.5}},
+      {"name": "sweep_upper", "objective": {"type": "waypoint", "x_m": 45.0, "y_m": 71.5, "z_m": -37.0, "speed_m_s": 0.4, "heading_deg": 0}, "transition": {"type": "arrival", "timeout_s": 120, "tolerance_m": 0.5}},
+      {"name": "step_down", "objective": {"type": "waypoint", "x_m": 45.0, "y_m": 71.5, "z_m": -40.0, "speed_m_s": 0.2, "heading_deg": 0}, "transition": {"type": "arrival", "timeout_s": 60, "tolerance_m": 0.5}},
+      {"name": "sweep_lower", "objective": {"type": "waypoint", "x_m": 45.0, "y_m": 91.5, "z_m": -40.0, "speed_m_s": 0.4, "heading_deg": 0}, "transition": {"type": "arrival", "timeout_s": 120, "tolerance_m": 0.5}},
+      {"name": "return", "objective": {"type": "return", "speed_m_s": 0.5, "heading_deg": 180}, "transition": {"type": "arrival", "timeout_s": 120, "tolerance_m": 0.5}}
+    ]
+  }
+}

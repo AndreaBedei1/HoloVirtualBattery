@@ -440,3 +440,76 @@ def result(runs_dir, name):
         "environment": environment,
         "view": result_view(report, rows),
     }
+
+
+def run_notes(runs_dir, name):
+    """``{"name", "text"}``: the technical notes of a saved run (Markdown, on demand)."""
+    from .technical_notes import notes_file, technical_notes
+
+    report = load_run(runs_dir, name)
+    run_file = SAFE_NAME.sub("-", str(name))
+    return {"name": notes_file(run_file), "text": technical_notes(report, run_file)}
+
+
+def _inside(path, folder):
+    """``path`` resolves to an entry directly inside ``folder`` (no link leads elsewhere)."""
+    try:
+        return path.resolve(strict=True).parent == folder.resolve(strict=True)
+    except OSError:
+        return False
+
+
+def _is_link(path):
+    return path.is_symlink() or (hasattr(path, "is_junction") and path.is_junction())
+
+
+def delete_run(runs_dir, workspace, name, active_run_id=None):
+    """Remove a saved run: ``<runs>/<run_id>.json`` and its log folder ``<runs>/<run_id>/``.
+
+    Only the workspace's runs folder is touched: the name is reduced to a plain file name,
+    the runs folder must lie inside the workspace, and each target must resolve to an entry
+    directly inside the runs folder (a link pointing elsewhere is refused, never followed).
+    """
+    folder = Path(runs_dir)
+    text = str(name or "")
+    run_file = SAFE_NAME.sub("-", text)
+    if not run_file.endswith(".json") or run_file != text or run_file.startswith("."):
+        raise error(404, "run not found", None, text[:80])
+    try:
+        inside_workspace = folder.resolve(strict=True).is_relative_to(
+            Path(workspace).resolve(strict=True)
+        )
+    except OSError:
+        inside_workspace = False
+    if not inside_workspace:
+        raise error(
+            409,
+            "Runs can be deleted only from the workspace's own runs folder.",
+            "Delete the files by hand, or start the application with its default runs folder.",
+            "runs folder outside the workspace",
+        )
+    report_path = folder / run_file
+    if not report_path.is_file() or _is_link(report_path) or not _inside(report_path, folder):
+        raise error(404, "run not found", None, run_file)
+    run_id = run_file.removesuffix(".json")
+    if active_run_id and run_id == str(active_run_id):
+        raise error(
+            409,
+            "This run is still being simulated.",
+            "Stop the simulation first, then delete the run.",
+            run_id,
+        )
+    log_dir = folder / run_id
+    if log_dir.exists():
+        if _is_link(log_dir) or not log_dir.is_dir() or not _inside(log_dir, folder):
+            raise error(
+                409,
+                "The run's log folder is not a plain folder inside the runs folder.",
+                "Remove it by hand.",
+                run_id,
+            )
+        shutil.rmtree(log_dir)
+    report_path.unlink()
+    with _SUMMARIES_LOCK:
+        _SUMMARIES.pop(report_path, None)
+    return {"deleted": run_file}

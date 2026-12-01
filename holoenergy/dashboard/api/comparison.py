@@ -7,18 +7,21 @@ from __future__ import annotations
 from .errors import CONFIG_ERRORS, error, is_number, plain
 from .results import SUBSYSTEMS, clean
 
+# The application's words for the verdicts of :mod:`holoenergy.decision` (the evidence
+# intervals behind them go into the technical notes, not on screen).
 VERDICTS = {
-    "A_LOWER_SUPPORTED": "{a} uses less energy; the evidence supports this ranking.",
-    "B_LOWER_SUPPORTED": "{b} uses less energy; the evidence supports this ranking.",
-    "RANKING_NOT_SUPPORTED": "Ranking not supported: the evidence intervals overlap.",
-    "NO_DIFFERENCE": "No difference: every contribution is identical.",
+    "A_LOWER_SUPPORTED": "{a} uses less energy than {b}.",
+    "B_LOWER_SUPPORTED": "{b} uses less energy than {a}.",
+    "RANKING_NOT_SUPPORTED": "Too close to call: the difference is within the uncertainty of "
+    "the hardware values.",
+    "NO_DIFFERENCE": "No difference: both runs use the same energy.",
 }
 
 
 FEASIBILITY = {
-    "SUPPORTED_PASS": "Fits the battery's rated energy (supported by the evidence)",
-    "SUPPORTED_FAIL": "Exceeds the battery's rated energy (supported by the evidence)",
-    "INDETERMINATE": "Undetermined: the evidence interval straddles the rated energy",
+    "SUPPORTED_PASS": "Fits in the battery",
+    "SUPPORTED_FAIL": "Needs more energy than the battery holds",
+    "INDETERMINATE": "Close to the battery's capacity: it may or may not fit",
 }
 
 

@@ -285,9 +285,9 @@ def compatibility(scenario, robot_view, document=None):
             {
                 "severity": "error",
                 "stage": "robot",
-                "message": "The robot has no HoloOcean vehicle (offline energy analysis only). "
-                "On the Robot page choose 'Emulate on HoloOcean BlueROV2' or a predefined "
-                "BlueROV2.",
+                "message": "The robot has no HoloOcean vehicle, so nothing can move in "
+                "HoloOcean. On the Robot page choose 'Emulate on HoloOcean BlueROV2' or a "
+                "predefined BlueROV2.",
             }
         )
     elif scenario.get("agent_type") and scenario["agent_type"] != agent:

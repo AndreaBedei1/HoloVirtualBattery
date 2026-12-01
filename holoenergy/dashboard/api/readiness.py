@@ -1,16 +1,18 @@
 """Simulation readiness and the offline energy analysis.
 
-Readiness lists blocking errors (each with the stage that fixes it), things that need the
-user, interpretation limits and technical detail. It combines the robot resolution, the
-scenario/robot fit, the native launcher's own offline job check and the scientific pre-flight
-(:func:`holoenergy.preflight.preflight`, presentation categories only).
+Readiness lists blocking errors (each with the stage that fixes it) and things that need the
+user. It combines the robot resolution, the scenario/robot fit, the native launcher's own
+offline job check and the scientific pre-flight (:func:`holoenergy.preflight.preflight`,
+presentation categories only). Interpretation limits and technical background are not shown
+in the application: they go into each run's technical notes (:mod:`.technical_notes`), so
+``limits`` and ``technical`` stay empty here.
 """
 
 from __future__ import annotations
 
 from . import missions, robots, runs, scenarios
 from .errors import CONFIG_ERRORS, config_failure, error, plain
-from .wording import plain_issue
+from .wording import NO_VEHICLE, NO_VEHICLE_FIX, plain_issue
 
 
 def _block(summary, fix, technical, stage, anchor=None):
@@ -37,13 +39,11 @@ def readiness(project, manager):
             robot_side = note.get("stage") == "robot"
             blocking.append(
                 _block(
-                    note["message"],
-                    "Open Robot > Relation to HoloOcean dynamics."
-                    if robot_side
-                    else "Open Mission > HoloOcean scenario.",
+                    NO_VEHICLE if robot_side else note["message"],
+                    NO_VEHICLE_FIX if robot_side else "Open Mission > HoloOcean scenario.",
                     note["message"],
                     "robot" if robot_side else "mission",
-                    "dynamics" if robot_side else "scenario",
+                    None if robot_side else "scenario",
                 )
             )
     if not manager.available:
@@ -62,7 +62,7 @@ def readiness(project, manager):
             blocking.append(
                 _block(
                     "The HoloOcean runner refuses this configuration.",
-                    "Check the robot's HoloOcean relation, the scenario agent and the phases.",
+                    "Check the scenario's agent and the mission phases.",
                     refusal,
                     "mission",
                     "phases",
@@ -77,21 +77,17 @@ def readiness(project, manager):
         raise config_failure(exc) from exc
     for item in check["errors"]:
         blocking.append({**item, "target": {"stage": item.get("stage", "robot"), "anchor": None}})
-    limits, attention, technical = [], [], []
-    for issue in check["issues"]:
-        target = {"action": attention, "limit": limits}.get(issue.get("category"), technical)
-        target.append(plain_issue(issue))
-    technical.append(
-        {"kind": "backend", "message": check["backend"]["message"], "severity": "info"}
-    )
+    attention = [
+        plain_issue(issue) for issue in check["issues"] if issue.get("category") == "action"
+    ]
     return plain(
         {
             "ready": not blocking,
             "blocking": blocking,
             "attention": attention,
-            "limits": limits,
-            "technical": technical,
-            "scope": check.get("scope"),
+            "limits": [],
+            "technical": [],
+            "scope": None,
             "session": manager.status(),
         }
     )

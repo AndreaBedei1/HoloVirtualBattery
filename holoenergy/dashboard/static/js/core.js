@@ -110,7 +110,10 @@ export function openDialog(content, { label = "Dialog", drawer = false, onSubmit
   dlg.innerHTML = String(content);
   dlg.setAttribute("aria-label", label);
   const close = () => { if (dlg.open) dlg.close(); };
-  dlg.onclose = () => { dlg.innerHTML = ""; if (opener && opener.isConnected) opener.focus(); };
+  /* The browser delivers "close" after a task. When a dialog is opened right after another one
+     closed (Project menu -> Rename), the old close event arrives while the new dialog is open:
+     it must not empty the new dialog, so a close event seen while open is ignored. */
+  dlg.onclose = () => { if (dlg.open) return; dlg.innerHTML = ""; if (opener && opener.isConnected) opener.focus(); };
   dlg.onclick = async (e) => {
     if (e.target === dlg) { close(); return; }
     const btn = e.target.closest("[data-close]");
@@ -141,7 +144,12 @@ export function confirmDialog(title, text, action = "Continue") {
       <header class="dlg-head"><h2>${title}</h2></header><p>${text}</p>
       <div class="dlg-actions"><button type="button" class="btn" data-close>Cancel</button><button type="submit" class="btn primary" autofocus>${action}</button></div></form>`,
     { label: title, onSubmit: async () => { answered = true; resolve(true); } });
-    dialog.addEventListener("close", () => { if (!answered) resolve(false); }, { once: true });
+    const onClose = () => {
+      if (dialog.open) return; /* a previous dialog's late close event, not this one */
+      dialog.removeEventListener("close", onClose);
+      if (!answered) resolve(false);
+    };
+    dialog.addEventListener("close", onClose);
   });
 }
 
@@ -197,5 +205,3 @@ export function restoreFocus(f, root) {
   el.focus({ preventScroll: true });
   if (f.sel) { try { el.setSelectionRange(f.sel[0], f.sel[1]); } catch (e) { /* not a text field */ } }
 }
-export const GRADE_WORDS = { A: "A: measured or exact", B: "B: representative", C: "C: proxy", D: "D: user value or assumption" };
-export const gradeChip = (g, title) => (g ? html`<span class="grade grade-${g}" title="${title || `Evidence grade ${g}`}"><span class="sr-only">Evidence grade </span>${g}</span>` : html`<span class="grade grade-none" title="No defensible power value">–<span class="sr-only">no grade</span></span>`);

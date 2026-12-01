@@ -200,6 +200,8 @@ def custom_thruster(values):
 
 
 def thruster_models():
+    """Thruster models the application offers: real products only (demonstration and
+    literature-proxy models stay usable from Python; the user's own thruster is "Custom")."""
     index = hardware_index().get("actuators", {})
     return [
         {
@@ -209,6 +211,7 @@ def thruster_models():
             "type": index.get(key, {}).get("type", "Thruster"),
         }
         for key in actuator_catalog()
+        if not key.startswith(("proxy-", "demo-"))
     ]
 
 

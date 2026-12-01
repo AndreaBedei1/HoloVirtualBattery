@@ -16,6 +16,7 @@ from . import api
 from .api import (
     comparison,
     missions,
+    presets,
     project_ops,
     projects,
     readiness,
@@ -29,6 +30,9 @@ from .store import compare_reports
 
 PROJECT = re.compile(r"^/api/projects/(p-[0-9a-f]{12})(?:/([a-z-]+))?$")
 RUN = re.compile(r"^/api/(result|runs)/([^/]+)$")
+RUN_NOTES = re.compile(r"^/api/notes/([^/]+)$")
+RUN_DELETE = re.compile(r"^/api/runs/([^/]+)/delete$")
+ACTIVE_SESSION = ("starting", "running", "stopping")
 
 
 class App:
@@ -55,6 +59,7 @@ class App:
             data["worlds"] = scenarios.installed_worlds(self.holoocean_package)
             data["native_available"] = self.manager.available
             data["telemetry_port"] = self.manager.telemetry_port
+            data["scenario_presets"] = presets.catalogue()
             self._reference = data
         return self._reference
 
@@ -119,6 +124,16 @@ class App:
             saved = self.projects.save(changed)
         return project_ops.project_view(saved, self.project_runs(saved))
 
+    def apply_preset(self, project_id, body):
+        """Replace the project's world, start pose and phases with a ready scenario."""
+        with self.projects.lock_for(project_id):
+            project = self.projects.get(project_id)
+            mission = presets.preset_mission(project, body.get("preset"))
+            saved = self.projects.save(
+                {**project, "mission": projects.refit_mission(project, mission)}
+            )
+        return project_ops.project_view(saved, self.project_runs(saved))
+
     def create(self, body):
         project = self.projects.create(
             body.get("name"), body.get("robot") or projects.DEFAULT_ROBOT
@@ -175,6 +190,12 @@ class App:
             }
         raise error(400, "Unknown export.", None, repr(kind))
 
+    def delete_run(self, name):
+        """Remove a saved run from the workspace's runs folder (not one being simulated)."""
+        status = self.manager.status()
+        active = status.get("run_id") if status.get("state") in ACTIVE_SESSION else None
+        return runs.delete_run(self.runs_dir, self.workspace, name, active)
+
     def compare(self, body):
         a = runs.load_run(self.runs_dir, str(body.get("a", "")))
         b = runs.load_run(self.runs_dir, str(body.get("b", "")))
@@ -203,6 +224,9 @@ class App:
         if path.startswith("/api/catalog/") and path.count("/") == 4:
             _, _, _, kind, key = path.split("/")
             return (api.catalog_item, kind, key)
+        found = RUN_NOTES.match(path)
+        if found:
+            return (runs.run_notes, self.runs_dir, found.group(1))
         found = RUN.match(path)
         if found:
             func = api.result if found.group(1) == "result" else api.load_run
@@ -236,6 +260,9 @@ class App:
         }
         if path in fixed:
             return fixed[path]
+        found = RUN_DELETE.match(path)
+        if found:
+            return (lambda body: self.delete_run(found.group(1)),)
         if path.startswith("/api/job/") and path.endswith("/cancel") and path.count("/") == 4:
             return (lambda body: runs.cancel_job(path.split("/")[3]),)
         found = PROJECT.match(path)
@@ -249,12 +276,18 @@ class App:
             ),
             "delete": lambda body: self.projects.delete(pid),
             "readiness": lambda body: self.readiness(pid),
+            # Not offered by the application any more; kept for scripts and the tests that
+            # create runs without HoloOcean (Results and comparison).
             "offline": lambda body: readiness.start_offline(
                 self.projects.get(pid), self.runs_dir, body.get("label")
             ),
             "simulate": lambda body: self.manager.start(
-                self.projects.get(pid), body.get("mode"), body.get("label")
+                self.projects.get(pid),
+                body.get("mode"),
+                body.get("label"),
+                body.get("viewport", True),
             ),
+            "preset": lambda body: self.apply_preset(pid, body),
             "export": lambda body: self.export(pid, body),
         }
         return (table[action],) if action in table else None

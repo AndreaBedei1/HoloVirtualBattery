@@ -18,6 +18,14 @@ from .errors import CONFIG_ERRORS, config_failure, error, humanize, plain, requi
 from .profiles_io import hardware_index, key_of, raw_profile
 
 BLUEROV2 = ("bluerov2-standard", "bluerov2-heavy")
+# Bases the application offers: robots HoloOcean runs natively. HoloOcean has one BlueROV2
+# agent, with the Heavy's 8 thrusters; the 6-thruster Standard exists only as a
+# wrench-equivalent emulation on that body (packaged profile, still usable from Python).
+APP_BASES = ("bluerov2-heavy",)
+# A trailing remark naming the simulator ("(HoloOcean 2.3.0)", "(6T, emulated on the
+# HoloOcean BlueROV2 body)") is profile bookkeeping, not part of the robot's name.
+_SIMULATOR_REMARK = re.compile(r"\s*\([^()]*HoloOcean[^()]*\)")
+_VERSION = re.compile(r"HoloOcean\s+v?\d+(?:\.\d+)+")
 T200 = "package:actuators/bluerobotics_t200.yaml"
 CUSTOM_TEMPLATE = {
     "allow_placeholders": True,
@@ -135,6 +143,17 @@ def custom_document(base_key=None):
     return document
 
 
+def display_name(name):
+    """A robot's name as the application prints it: no simulator version or remark."""
+    text = _VERSION.sub("HoloOcean", _SIMULATOR_REMARK.sub("", str(name or "")))
+    return text.strip() or "Robot"
+
+
+def clean_label(label):
+    """A battery label without its bracketed remark ("(30Q cell OCV proxy)")."""
+    return re.sub(r"\s*\([^()]*\)", "", str(label or "")).strip() or str(label or "")
+
+
 def short_name(key):
     names = {"bluerov2-heavy": "BlueROV2 Heavy", "bluerov2-standard": "BlueROV2 Standard"}
     return names.get(key, str(key).replace("-", " "))
@@ -195,7 +214,8 @@ def _battery_view(document, config):
     meta = hardware_index().get("batteries", {}).get(library_key or "", {})
     user = (raw.get("metadata") or {}).get("user_supplied")
     fallback = f"Profile battery ({key.replace('-', ' ')})" if key else "Profile battery"
-    label = meta.get("model") or ("Custom pack (user supplied)" if user else fallback)
+    label = clean_label(meta.get("model")) if meta.get("model") else None
+    label = label or ("Custom battery (your values)" if user else fallback)
     return {
         "library_key": library_key,
         "custom": library_key is None,
@@ -218,6 +238,11 @@ def robot_view(robot):
             config_failure(exc).payload if isinstance(exc, (TypeError, KeyError)) else humanize(exc)
         )
     name = ((config or document).get("vehicle") or {}).get("name") or "Robot"
+    name = (
+        short_name(robot["key"])
+        if robot["kind"] == "predefined" and robot.get("key") in BLUEROV2
+        else display_name(name)
+    )
     rows = actuator_rows(robot, config)
     return plain(
         {
@@ -251,10 +276,11 @@ def _actuator_summary(rows):
     return ", ".join(f"{n} x {label}" for label, n in counts.items())
 
 
-def robot_cards():
-    """Cards of the robot picker: every packaged vehicle plus Custom (resolved here)."""
+def robot_cards(keys=APP_BASES):
+    """Cards of the robot picker: the bases the application offers (resolved here). Every
+    packaged vehicle stays selectable through the API and from Python."""
     cards = []
-    for key in vehicle_keys():
+    for key in keys:
         view = robot_view(new_robot("predefined", key))
         cards.append(
             {
@@ -265,27 +291,6 @@ def robot_cards():
                 **{k: view[k] for k in CARD_KEYS},
             }
         )
-    # Two cards must never read the same: a bare name that another card also starts with
-    # ("BlueROV2 Heavy" next to "BlueROV2 Heavy (HoloOcean 2.3.0)") gets its profile tag.
-    bases = [c["name"].split(" (")[0] for c in cards]
-    for c in cards:
-        if bases.count(c["name"].split(" (")[0]) > 1 and " (" not in c["name"]:
-            version = re.search(r"-(v\d[\w.]*)$", c["key"])
-            c["name"] = (
-                f"{c['name']} ({version.group(1)} profile)"
-                if version
-                else f"{c['name']} ({c['key']})"
-            )
-    custom = robot_view(new_robot("custom"))
-    cards.append(
-        {
-            "key": "custom",
-            "group": "Custom",
-            "summary": "Your own layout, actuators and battery; starts from a 4-thruster ROV.",
-            "relation": "user",
-            **{k: custom[k] for k in CARD_KEYS},
-        }
-    )
     return cards
 
 
@@ -301,8 +306,14 @@ def set_battery_library(robot, key):
 
 
 def set_battery_custom(robot, fields):
-    """Custom pack from user values. Without advanced parameters the pack is an energy store
-    (its rated energy, capacity x nominal voltage, is formed by :class:`BatteryProfile`)."""
+    """Custom pack from user values, stored as user supplied; nothing is filled in.
+
+    The energy model needs only the capacity and the nominal voltage: the pack is then an
+    energy store (rated energy = capacity x nominal voltage, :class:`BatteryProfile`). The
+    maximum current is optional; left empty, no current limit is enforced and the report
+    says so (``max_power_W: null`` declares the limit unpublished). Voltage sag needs the
+    electrochemical model, which takes the cutoff voltage, the internal resistance and the
+    OCV curve together (and then the maximum current)."""
     from ...robot import BatteryProfile
 
     capacity = require_number(
@@ -315,7 +326,11 @@ def set_battery_custom(robot, fields):
         fields.get("cutoff_voltage_V"), "Cutoff voltage (V)", positive=True, allow_none=True
     )
     current = require_number(
-        fields.get("max_current_A"), "Maximum current (A)", positive=True, maximum=1e5
+        fields.get("max_current_A"),
+        "Maximum current (A)",
+        positive=True,
+        maximum=1e5,
+        allow_none=True,
     )
     if cutoff is not None and cutoff >= nominal:
         raise error(
@@ -331,20 +346,23 @@ def set_battery_custom(robot, fields):
         allow_none=True,
     )
     ocv = _ocv_curve(fields.get("ocv_curve"))
-    if (resistance is None) != (ocv is None):
+    given = [v is not None for v in (cutoff, resistance, ocv)]
+    if any(given) and not all(given):
         raise error(
             422,
-            "The electrochemical model needs both the internal resistance and the OCV curve.",
-            "Enter both under Advanced, or leave both empty for an energy-store pack.",
-            "internal_resistance_ohm and ocv_curve go together",
+            "Voltage sag needs the cutoff voltage, the internal resistance and the OCV curve "
+            "together.",
+            "Enter all three under Advanced, or leave all three empty: the pack is then "
+            "simulated from its capacity and nominal voltage.",
+            "cutoff_voltage_V, internal_resistance_ohm and ocv_curve go together",
         )
-    advanced = resistance is not None
-    if advanced and cutoff is None:
+    advanced = all(given)
+    if advanced and current is None:
         raise error(
             422,
-            "The electrochemical model needs a cutoff voltage.",
-            "Enter the cutoff voltage.",
-            "cutoff missing",
+            "Voltage sag also needs the maximum current of the pack.",
+            "Enter the maximum current.",
+            "max_current_A missing",
         )
     section = BatteryProfile(
         nominal_voltage_V=nominal,
@@ -352,9 +370,11 @@ def set_battery_custom(robot, fields):
         model="rint" if advanced else "energy_bucket",
         max_current_A=current,
         internal_resistance_ohm=resistance,
-        cutoff_voltage_V=cutoff if advanced else None,
+        cutoff_voltage_V=cutoff,
         ocv_curve=ocv,
     ).to_section()
+    if current is None:
+        section["max_power_W"] = None  # unpublished limit: none enforced, reported
     section["metadata"] = {
         "status": "USER-SUPPLIED",
         "user_supplied": {
@@ -362,6 +382,8 @@ def set_battery_custom(robot, fields):
             "nominal_voltage_V": nominal,
             "cutoff_voltage_V": cutoff,
             "max_current_A": current,
+            "internal_resistance_ohm": resistance,
+            "ocv_curve": [list(p) for p in ocv] if ocv else None,
         },
     }
     document = copy.deepcopy(robot["document"])
@@ -393,20 +415,23 @@ def _ocv_curve(value):
     return tuple(points)
 
 
-def battery_options():
+APP_BATTERIES = ("bluerobotics-4s-18ah",)
+
+
+def battery_options(keys=APP_BATTERIES):
+    """Packs the application offers by name (the others stay usable from Python); labels
+    without bracketed remarks."""
     from .profiles_io import library_cards
 
     return [
         {
             "key": c["id"],
-            "label": c["model"],
+            "label": " ".join(x for x in (c.get("manufacturer"), clean_label(c["model"])) if x),
             "manufacturer": c.get("manufacturer"),
-            "proxy": "proxy" in c["id"],
-            "grade": c.get("grade"),
             "fields": {
                 f["field"]: f["value"] for f in c.get("fields", []) if f["value"] is not None
             },
         }
         for c in library_cards()
-        if c["kind"] == "battery"
+        if c["kind"] == "battery" and c["id"] in keys
     ]

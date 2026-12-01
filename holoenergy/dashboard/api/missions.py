@@ -1,12 +1,15 @@
 """Mission stage: objective-based phases, environment and communications.
 
-A project mission is ``{"name", "scenario", "environment", "phases", "communications"}``. Each
-phase has an objective (hold, waypoint, depth, transit, return, drift, manual), a transition
-(fixed duration, or on arrival with a timeout) and the equipment states it sets. Two outputs:
+A project mission is ``{"name", "mode", "preset", "scenario", "environment", "phases",
+"communications"}``. ``mode`` is how the user drives the run: ``pilot`` (manual piloting),
+``plan`` (own phases) or ``preset`` (a ready scenario, :mod:`.presets`). Each phase has an
+objective (hold, waypoint, depth, transit, return, drift, manual), a transition (fixed
+duration, or on arrival with a timeout) and the equipment states it sets. Outputs:
 
 * :func:`native_plan` - the phases for the HoloOcean runner (``holoenergy.native.plan``);
-* :func:`offline_mission` - a :class:`holoenergy.mission.Mission` for the energy-only offline
-  analysis, where propulsion is the user's prescribed thrust (no dynamics).
+* :func:`offline_mission` - a :class:`holoenergy.mission.Mission` with the user's prescribed
+  thrust (no dynamics). The web application no longer offers it; the Python API and the
+  ``/api/projects/<id>/offline`` endpoint keep it for scripts and tests.
 """
 
 from __future__ import annotations
@@ -42,6 +45,35 @@ NATIVE_TYPE = {"waypoint": "goto"}
 MAX_PHASES = 50
 MAX_DURATION_S = 24 * 3600
 TICKS_PER_SEC = 100
+MISSION_MODES = ("pilot", "plan", "preset")
+# What HoloOcean itself does with each environment field when the user leaves it empty, with
+# the source in HoloOcean (C:/HOB/src/after) for each statement:
+# * current: no current acts unless the client calls ``set_ocean_currents``
+#   (client/src/holoocean/environments.py); the runner sets zero when none is given.
+# * water density: a fixed ``WaterDensity = 997`` kg/m^3 for buoyancy and drag
+#   (engine/Source/Holodeck/HolodeckCore/Public/HolodeckBuoyantAgent.h); no setting changes it.
+# * water temperature: not simulated by HoloOcean; HoloEnergy uses it as the battery's thermal
+#   ambient (holoenergy.mission.ENVIRONMENT_STATUS), else the robot profile's own value.
+ENVIRONMENT_FIELDS = {
+    "current_speed_m_s": {
+        "default": 0.0,
+        "hint": "HoloOcean default: no current. A current here pushes the vehicle in HoloOcean.",
+    },
+    "current_direction_deg": {
+        "default": 0.0,
+        "hint": "Where the water flows to: 0 = +x, 90 = +y.",
+    },
+    "water_temperature_C": {
+        "default": None,
+        "hint": "HoloOcean does not simulate water temperature. If you enter one, HoloEnergy "
+        "uses it around the battery; empty: the robot's own setting.",
+    },
+    "water_density_kg_m3": {
+        "default": 997.0,
+        "hint": "HoloOcean always uses 997 kg/m³ for buoyancy and drag; another value is only "
+        "noted with the project.",
+    },
+}
 
 
 def objective_catalog():
@@ -66,6 +98,8 @@ def default_mission(name="inspection"):
     return {
         "schema_version": 1,
         "name": name,
+        "mode": "plan",
+        "preset": None,
         "scenario": None,
         "environment": {},
         "communications": {"enabled": False},
@@ -267,11 +301,20 @@ def clean_mission(value, equipment_states, modems):
     names = [p["name"] for p in cleaned]
     if len(set(names)) != len(names):
         raise error(422, "Two phases have the same name.", "Give every phase its own name.")
+    from .presets import preset_ids
     from .scenarios import clean_scenario
 
+    mode = value.get("mode") or "plan"
+    if mode not in MISSION_MODES:
+        raise error(422, "Choose how the mission is run.", None, repr(mode)[:40])
+    chosen = value.get("preset") if mode == "preset" else None
+    if chosen is not None and chosen not in preset_ids():
+        raise error(422, f"Unknown ready scenario {chosen!r}.", "Choose one of the listed ones.")
     return {
         "schema_version": 1,
         "name": require_text(value.get("name") or "mission", "Mission name", max_length=60),
+        "mode": mode,
+        "preset": chosen,
         "scenario": clean_scenario(value.get("scenario")),
         "environment": clean_environment(value.get("environment")),
         "communications": clean_communications(value.get("communications"), modems),
@@ -362,23 +405,20 @@ def offline_mission(mission, action_mode="thrusters", actuator_count=0):
         raise config_failure(exc) from exc
 
 
-def _short(text):
-    if "applied by HoloEnergy" in text:
-        return "applied by HoloEnergy"
-    if "applied by HoloOcean" in text:
-        return "applied by HoloOcean"
-    return "recorded only"
-
-
 def environment_labels():
-    """How each quantity is used, from :data:`holoenergy.mission.ENVIRONMENT_STATUS`."""
-    out = {}
-    for key, modes in ENVIRONMENT_STATUS.items():
-        out[key] = {
-            "native": {"label": _short(modes["holoocean"]), "detail": modes["holoocean"]},
-            "offline": {"label": _short(modes["energy-only"]), "detail": modes["energy-only"]},
-        }
-    return out
+    """Per environment field: HoloOcean's own default (``None`` when HoloOcean has none) and
+    one plain hint; the HoloOcean-run status of :data:`holoenergy.mission.ENVIRONMENT_STATUS`
+    is kept as ``detail`` (``current_m_s`` covers speed and direction)."""
+    status = {
+        "current_speed_m_s": "current_m_s",
+        "current_direction_deg": "current_m_s",
+        "water_temperature_C": "water_temperature_C",
+        "water_density_kg_m3": "water_density_kg_m3",
+    }
+    return {
+        key: {**spec, "detail": ENVIRONMENT_STATUS[status[key]]["holoocean"]}
+        for key, spec in ENVIRONMENT_FIELDS.items()
+    }
 
 
 def mission_summary(mission):

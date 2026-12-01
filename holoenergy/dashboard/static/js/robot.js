@@ -1,28 +1,24 @@
-/* Robot stage: predefined robots as cards, the configuration (read-only or editable), the
-   actuator editor beside the live schematic, the battery and the dynamics relation. */
-import { $, $$, confirmDialog, errorBox, html, icon, invalidFields, raw, unit, vec } from "./core.js";
+/* Robot stage: the base robot as a card (plus the project's own custom robot), the
+   configuration (read-only or editable), the actuator editor beside the live schematic and the
+   battery. The run always uses this configuration in HoloOcean: no dynamics choice here. */
+import { $, $$, confirmDialog, errorBox, html, icon, invalidFields, raw, toast, unit, vec } from "./core.js";
 import { S, attempt, op } from "./state.js";
 import { schematic } from "./schematic.js";
 
-const DYN_LABEL = {
-  native: (a) => `HoloOcean ${a}: native geometry`,
-  wrench_equivalent: (a) => `Emulate on HoloOcean ${a} (wrench-equivalent: net force and moment of your thrusters)`,
-  energy_only: () => "No HoloOcean vehicle (offline energy analysis only)",
-};
-
 function card(r, current) {
-  const selected = current === r.key && !r.blank;
-  const id = r.blank ? "blank" : r.key;
-  return html`<article class="robot-card${selected ? " selected" : ""}" aria-labelledby="rc-${id}">
+  const selected = current === r.key;
+  const mine = r.key === "custom";
+  return html`<article class="robot-card${selected ? " selected" : ""}" aria-labelledby="rc-${r.key}">
     <div class="rc-schematic">${raw(schematic(r.actuators, { compact: true, label: r.name }))}</div>
     <div class="rc-body">
-      <h3 id="rc-${id}">${r.blank ? "New blank custom robot" : r.key === "custom" ? (selected ? r.name : "Custom robot") : r.name}</h3>
+      <h3 id="rc-${r.key}">${r.name}</h3>
+      ${mine && r.derived_label ? html`<p class="muted small">Your robot, started from ${r.derived_label}</p>` : ""}
       <dl class="facts">
         <div><dt>Actuators</dt><dd>${r.actuator_summary}</dd></div>
         <div><dt>Battery</dt><dd>${r.battery.label}</dd></div>
-        <div><dt>Dynamics</dt><dd>${r.dynamics.text}</dd></div>
       </dl>
-      <button type="button" class="btn ${selected ? "" : "primary"}" data-action="select" data-key="${r.key}" aria-pressed="${selected}" ${r.blank ? html`data-blank="true"` : ""}>${selected ? "Selected" : r.blank ? "Start from the template" : "Use this robot"}</button>
+      ${mine ? html`<p class="rc-state"><span class="tag">In use</span></p>`
+        : html`<button type="button" class="btn ${selected ? "" : "primary"}" data-action="select" data-key="${r.key}" aria-pressed="${selected}">${selected ? "Selected" : current === "custom" ? "Start again from this base" : "Use this base"}</button>`}
     </div></article>`;
 }
 
@@ -48,7 +44,7 @@ function customThruster(r) {
       ${numberField(`th-pr-${i}`, "Power at max reverse (W)", u.power_reverse_W, 'name="power_reverse_W" step="any" min="0" required')}
       ${numberField(`th-vl-${i}`, "Supply from (V)", u.supply_min_V, 'name="supply_min_V" step="any" min="0" required')}
       ${numberField(`th-vh-${i}`, "Supply to (V)", u.supply_max_V, 'name="supply_max_V" step="any" min="0" required')}
-      <p class="hint span-3">Power between zero and the stated maximum is interpolated linearly between your two points; graded D (user supplied, not measured). The energy model needs both directions.</p>
+      <p class="hint span-3">Power between zero and the stated maximum is interpolated linearly between your two points. Both directions are needed.</p>
       <div class="span-3"><button type="submit" class="btn">Apply thruster values</button></div>
       <div class="span-3" id="th-err-${i}"></div>
     </form></details>`;
@@ -65,7 +61,7 @@ function actuatorRow(r, models, presets) {
         <select id="act-model-${i}" data-field="model" data-index="${i}">
           ${models.map((m) => html`<option value="${m.key}" ${m.key === r.model_key && !picking ? "selected" : ""}>${m.label}${m.manufacturer && !m.label.startsWith(m.manufacturer) ? ` (${m.manufacturer})` : ""}</option>`)}
           <option value="custom" ${r.custom || picking ? "selected" : ""}>Custom thruster (user supplied)…</option>
-          ${!r.model_key ? html`<option value="" selected disabled>${r.model_label}</option>` : ""}
+          ${!r.model_key || (!r.custom && !models.some((m) => m.key === r.model_key)) ? html`<option value="${r.model_key || ""}" selected disabled>${r.model_label}</option>` : ""}
         </select></div>
       <button type="button" class="btn icon-only quiet" data-action="remove-act" data-index="${i}" aria-label="Remove actuator ${i + 1} (${r.id})">${icon("trash")}</button>
     </div>
@@ -86,76 +82,75 @@ function actuatorRow(r, models, presets) {
   </li>`;
 }
 
-function batteryPanel(rv) {
-  const b = rv.battery;
-  const editable = rv.editable;
-  const batteries = S.ref.batteries || [];
-  const facts = html`<dl class="facts cols">
+const known = (v) => v !== null && v !== undefined;
+
+function batteryFacts(b) {
+  return html`<dl class="facts cols">
     <div><dt>Nominal voltage</dt><dd>${unit(b.nominal_voltage_V, "V")}</dd></div>
-    <div><dt>Capacity</dt><dd>${b.capacity_Ah !== null && b.capacity_Ah !== undefined ? unit(b.capacity_Ah, "Ah") : unit(b.capacity_Wh, "Wh")}</dd></div>
-    <div><dt>Cutoff voltage</dt><dd>${b.cutoff_voltage_V === null || b.cutoff_voltage_V === undefined ? "not stated" : unit(b.cutoff_voltage_V, "V")}</dd></div>
-    <div><dt>Max current</dt><dd>${b.max_current_A === null || b.max_current_A === undefined ? "not stated" : unit(b.max_current_A, "A")}</dd></div></dl>`;
-  const proxy = b.proxy ? html`<p class="note">Literature-derived proxy: cell-level OCV data scaled to the pack (grade C).</p>` : "";
-  if (!editable) {
-    return html`<section class="panel" id="battery" aria-labelledby="bat-h"><h2 id="bat-h">Battery</h2>
-      <p><strong>${b.label}</strong>${b.manufacturer ? html` <span class="muted">· ${b.manufacturer}</span>` : ""}</p>${facts}${proxy}</section>`;
-  }
-  const custom = b.custom;
-  const u = b.user_supplied || {};
-  return html`<section class="panel" id="battery" aria-labelledby="bat-h"><h2 id="bat-h">Battery</h2>
-    <div class="field"><label for="bat-choice">Pack</label><select id="bat-choice" data-action-change="battery">
-      ${batteries.map((x) => html`<option value="${x.key}" ${x.key === b.library_key && !S.ui.robot?.customBattery ? "selected" : ""}>${x.label}${x.proxy ? " (literature-derived proxy)" : ""}</option>`)}
-      <option value="custom" ${custom || S.ui.robot?.customBattery ? "selected" : ""}>Custom pack (your values)…</option></select></div>
-    ${facts}${proxy}
-    ${custom || S.ui.robot?.customBattery ? html`<form id="bat-form" class="grid-2" novalidate>
-      ${numberField("bat-ah", "Capacity (Ah)", u.capacity_Ah ?? b.capacity_Ah, 'name="capacity_Ah" step="any" min="0" required')}
-      ${numberField("bat-v", "Nominal voltage (V)", u.nominal_voltage_V ?? b.nominal_voltage_V, 'name="nominal_voltage_V" step="any" min="0" required')}
-      ${numberField("bat-cut", "Cutoff voltage (V)", u.cutoff_voltage_V ?? "", 'name="cutoff_voltage_V" step="any" min="0"')}
-      ${numberField("bat-i", "Max current (A)", u.max_current_A ?? b.max_current_A, 'name="max_current_A" step="any" min="0" required')}
-      <details class="sub span-2"><summary>Advanced: electrochemical parameters</summary>
-        <div class="grid-2">${numberField("bat-r", "Internal resistance (ohm)", "", 'name="internal_resistance_ohm" step="any" min="0"')}
-        <div class="field small"><label for="bat-ocv">OCV curve (one “SOC, V” pair per line)</label><textarea id="bat-ocv" name="ocv_curve" rows="4" placeholder="0, 12.0&#10;1, 16.8"></textarea></div></div>
-        <p class="hint">Both or neither. Without them the pack is an energy store (capacity × nominal voltage).</p></details>
-      <div class="span-2"><button type="submit" class="btn primary">Apply custom pack</button></div>
-      <div id="bat-err" class="span-2"></div></form>` : ""}
-  </section>`;
+    <div><dt>Capacity</dt><dd>${known(b.capacity_Ah) ? unit(b.capacity_Ah, "Ah") : unit(b.capacity_Wh, "Wh")}</dd></div>
+    ${known(b.cutoff_voltage_V) ? html`<div><dt>Cutoff voltage</dt><dd>${unit(b.cutoff_voltage_V, "V")}</dd></div>` : ""}
+    ${known(b.max_current_A) ? html`<div><dt>Max current</dt><dd>${unit(b.max_current_A, "A")}</dd></div>` : ""}</dl>`;
 }
 
-function dynamicsPanel(rv) {
-  const d = rv.dynamics;
-  return html`<section class="panel" id="dynamics" aria-labelledby="dyn-h"><h2 id="dyn-h">Relation to HoloOcean dynamics</h2>
-    <p><strong>${d.text}</strong></p>
-    ${rv.editable && d.options ? html`<div class="field"><label for="dyn-choice">Simulate on</label><select id="dyn-choice" data-action-change="dynamics">
-      ${d.options.map((o) => html`<option value="${o.mode}|${o.agent || ""}" ${o.mode === d.mode && (o.agent || null) === (d.agent || null) ? "selected" : ""} ${o.available ? "" : "disabled"}>${DYN_LABEL[o.mode](o.agent)}${o.available ? "" : ` (unavailable: ${o.reason})`}</option>`)}
-    </select></div>` : ""}
-    <p class="hint">${d.mode === "wrench_equivalent" ? "HoloOcean moves its own vehicle with the force and moment your layout produces; your actuators' power is computed from your layout." : d.mode === "native" ? "The simulator's own thrusters are the robot's thrusters." : `Only the offline energy analysis is possible: no HoloOcean vehicle moves. To run this layout in HoloOcean, choose “${DYN_LABEL.wrench_equivalent("BlueROV2")}” above (when offered), or start from a predefined BlueROV2 robot and press Customize configuration.`}</p>
+function batteryForm(b) {
+  const u = b.user_supplied || {};
+  const ocv = (u.ocv_curve || []).map((p) => p.join(", ")).join("\n");
+  return html`<form id="bat-form" class="bat-form" novalidate>
+    <div class="grid-2">
+      ${numberField("bat-ah", "Capacity (Ah)", u.capacity_Ah ?? b.capacity_Ah, 'name="capacity_Ah" step="any" min="0" required')}
+      ${numberField("bat-v", "Nominal voltage (V)", u.nominal_voltage_V ?? b.nominal_voltage_V, 'name="nominal_voltage_V" step="any" min="0" required')}
+      ${numberField("bat-i", "Max current (A), optional", u.max_current_A ?? "", 'name="max_current_A" step="any" min="0"', "Empty: no current limit is applied.")}
+    </div>
+    <details class="sub" ${known(u.internal_resistance_ohm) ? "open" : ""}><summary>Voltage sag (optional)</summary>
+      <div class="grid-2">
+        ${numberField("bat-cut", "Cutoff voltage (V)", u.cutoff_voltage_V ?? "", 'name="cutoff_voltage_V" step="any" min="0"')}
+        ${numberField("bat-r", "Internal resistance (ohm)", u.internal_resistance_ohm ?? "", 'name="internal_resistance_ohm" step="any" min="0"')}
+        <div class="field small span-2"><label for="bat-ocv">Open-circuit voltage curve (one “SOC, V” pair per line, SOC 0 to 1)</label><textarea id="bat-ocv" name="ocv_curve" rows="4" placeholder="0, 12.0&#10;1, 16.8">${ocv}</textarea></div>
+      </div>
+      <p class="hint">Fill in all three, or none: without them the battery drains from its capacity and nominal voltage, with no voltage sag.</p></details>
+    <div class="actions-row"><button type="submit" class="btn primary">Use this battery</button></div>
+    <div id="bat-err"></div></form>`;
+}
+
+function batteryPanel(rv) {
+  const b = rv.battery;
+  const choosing = S.ui.robot?.customBattery;
+  const head = html`<h2 id="bat-h">Battery</h2>`;
+  if (!rv.editable) {
+    return html`<section class="panel" id="battery" aria-labelledby="bat-h">${head}
+      <p><strong>${b.label}</strong>${b.manufacturer ? html` <span class="muted">· ${b.manufacturer}</span>` : ""}</p>${batteryFacts(b)}
+      <p class="hint">Press Customize configuration above to change the battery.</p></section>`;
+  }
+  const options = [...(S.ref.batteries || [])];
+  if (b.library_key && !options.some((x) => x.key === b.library_key)) options.push({ key: b.library_key, label: `${b.label} (current)` });
+  const custom = b.custom || choosing;
+  return html`<section class="panel" id="battery" aria-labelledby="bat-h">${head}
+    <div class="field"><label for="bat-choice">Battery</label><select id="bat-choice" data-action-change="battery">
+      ${options.map((x) => html`<option value="${x.key}" ${x.key === b.library_key && !choosing ? "selected" : ""}>${x.label}</option>`)}
+      <option value="custom" ${custom ? "selected" : ""}>Custom battery (your values)…</option></select></div>
+    ${custom ? batteryForm(b) : batteryFacts(b)}
   </section>`;
 }
 
 export function renderRobot(main) {
-  const v = S.view, rv = v.robot, ref = S.ref;
+  const rv = S.view.robot, ref = S.ref;
   S.ui.robot = S.ui.robot || {};
   const current = rv.kind === "custom" ? "custom" : rv.key;
-  // The Custom card shows the project's own custom robot once there is one.
-  const mine = rv.kind === "custom" ? { key: "custom", name: rv.name, actuators: rv.actuators, actuator_summary: rv.actuator_summary, battery: rv.battery, dynamics: rv.dynamics } : null;
-  const main4 = ref.robots.filter((r) => r.group !== "Other profiles").map((r) => (r.key === "custom" && mine ? mine : r));
-  // ...and the blank template stays available next to it.
-  const template = ref.robots.find((r) => r.key === "custom");
-  if (mine && template) main4.push({ ...template, blank: true });
-  const others = ref.robots.filter((r) => r.group === "Other profiles");
+  // The bases, plus the project's own robot: its custom copy, or an older predefined profile.
+  const cards = [...ref.robots];
+  if (rv.kind === "custom") cards.push({ key: "custom", name: rv.name, derived_label: rv.derived_label, actuators: rv.actuators, actuator_summary: rv.actuator_summary, battery: rv.battery });
+  else if (!cards.some((r) => r.key === rv.key)) cards.push({ key: rv.key, name: rv.name, actuators: rv.actuators, actuator_summary: rv.actuator_summary, battery: rv.battery });
   const sel = S.ui.robot.selected ?? null;
   main.innerHTML = String(html`<section class="page" aria-labelledby="page-h">
-    <header class="page-head"><h1 id="page-h">Robot</h1><p class="lede">${rv.name} · ${rv.actuator_summary}</p></header>
-    <section class="panel" aria-labelledby="pick-h"><h2 id="pick-h">Choose a robot</h2>
-      <div class="robot-grid">${main4.map((r) => card(r, current))}</div>
-      <details class="others" ${others.some((r) => r.key === current) ? "open" : ""}><summary>Other profiles (${others.length}): demonstrations and literature proxies</summary>
-        <div class="robot-grid">${others.map((r) => card(r, current))}</div></details>
+    <header class="page-head"><h1 id="page-h">Robot</h1><p class="lede">Choose a base robot, then customise it: thrusters, battery and equipment.</p></header>
+    <section class="panel" aria-labelledby="pick-h"><h2 id="pick-h">Choose a base robot</h2>
+      <div class="robot-grid">${cards.map((r) => card(r, current))}</div>
     </section>
     <section class="panel" id="robot-config" aria-labelledby="cfg-h">
       <div class="panel-head"><h2 id="cfg-h">${rv.name}</h2>
         ${rv.editable
-          ? html`<span class="tag">Custom${rv.derived_label ? ` · derived from ${rv.derived_label}` : ""}</span>`
-          : html`<span class="tag">Predefined · read-only</span><button type="button" class="btn primary" data-action="customize">Customize configuration</button>`}</div>
+          ? html`<span class="tag">Custom${rv.derived_label ? ` · from ${rv.derived_label}` : ""}</span>`
+          : html`<span class="tag">Base robot · read-only</span><button type="button" class="btn primary" data-action="customize">Customize configuration</button>`}</div>
       <div id="robot-errors">${rv.errors.map((e) => errorBox({ payload: e }))}</div>
       ${rv.editable ? html`<div class="field inline-label"><label for="robot-name">Robot name</label><input id="robot-name" value="${rv.name}" maxlength="80" data-action-change="rename"></div>` : ""}
       <div class="config-grid">
@@ -163,16 +158,14 @@ export function renderRobot(main) {
           <h3>Actuators <span class="count">${rv.actuators.length}</span></h3>
           ${rv.editable && rv.actuators.length
             ? html`<ol class="act-list">${rv.actuators.map((r) => actuatorRow(r, ref.thruster_models, ref.presets))}</ol>
-              <p class="hint">Every actuator thrusts forward and in reverse: the energy model needs both directions.</p>
               <div class="add-row"><div class="field inline"><label for="add-preset">Orientation</label><select id="add-preset">${ref.presets.map((p) => html`<option value="${p.key}">${p.label}</option>`)}</select></div>
               <button type="button" class="btn" data-action="add-act">${icon("plus")} Add actuator</button></div>`
             : actuatorTable(rv.actuators)}
         </div>
-        <div class="schematic-col" id="schematic">${raw(schematic(rv.actuators, { selected: sel }))}
-          <p class="hint">Numbers match the actuator list. Arrow: thrust direction for a positive command; dot / cross: towards / away from the viewer.</p></div>
+        <div class="schematic-col" id="schematic">${raw(schematic(rv.actuators, { selected: sel }))}</div>
       </div>
     </section>
-    <div class="two-col">${batteryPanel(rv)}${dynamicsPanel(rv)}</div>
+    ${batteryPanel(rv)}
   </section>`);
 }
 
@@ -236,10 +229,6 @@ export function bindRobot(main) {
       S.ui.robot.customBattery = false;
       await attempt(() => op("robot.battery", { key: t.value }));
     }
-    if (act === "dynamics") {
-      const [mode, agent] = t.value.split("|");
-      await attempt(() => op("robot.dynamics", { mode, agent: agent || null }));
-    }
     if (act === "rename") await attempt(() => op("robot.rename", { name: t.value }));
   });
   on("submit", async (e) => {
@@ -258,7 +247,8 @@ export function bindRobot(main) {
       const fields = Object.fromEntries(new FormData(form));
       fields.ocv_curve = parseOcv(fields.ocv_curve);
       if (!fields.ocv_curve.length) delete fields.ocv_curve;
-      await attempt(() => op("robot.battery", { fields }), (err) => { $("#bat-err").innerHTML = String(errorBox(err)); });
+      const done = await attempt(() => op("robot.battery", { fields }), (err) => { $("#bat-err").innerHTML = String(errorBox(err)); });
+      if (done) { S.ui.robot.customBattery = false; toast("Custom battery in use"); }
     }
   });
 }

@@ -6,7 +6,13 @@ port, label, project id) and calls ``factory(settings).start(job)``; the handle 
 ``status()``, ``send(command)`` and ``stop()``. Commands: ``{"type": "manual", "axes":
 {surge, sway, heave, yaw}}``, ``{"type": "state", "component", "state"}``, ``{"type": "stop"}``.
 The factory is injectable (tests use a fake); without ``holoenergy.native`` the HoloOcean
-actions report that the runner is missing and the offline analysis stays available.
+actions report that the runner is missing.
+
+Runs started from the application show the HoloOcean window (``show_viewport``) and are paced
+to the wall clock (``realtime``), so the vehicle is seen moving while the live view shows the
+battery: the physics stays at the scenario's 100 ticks per second (pacing only waits, it never
+changes the step) and no sensor is added. ``viewport=False`` gives the library default of an
+automatic run (hidden window, as fast as possible). Manual piloting always shows the window.
 """
 
 from __future__ import annotations
@@ -65,11 +71,11 @@ class SimulationManager:
             raise error(
                 503,
                 "The HoloOcean runner is not installed in this build.",
-                "Use 'Advanced: offline energy analysis' meanwhile, or install holoenergy.native.",
+                "Install holoenergy.native (and HoloOcean) to run missions.",
                 "holoenergy.native.launcher not importable",
             )
 
-    def build_job(self, project, mode, label=None):
+    def build_job(self, project, mode, label=None, viewport=True):
         mission = project["mission"]
         scenario = mission.get("scenario")
         if not scenario:
@@ -91,6 +97,8 @@ class SimulationManager:
             "telemetry_port": self.telemetry_port,
             "label": run_label,
             "project_id": project["id"],
+            "show_viewport": True if mode == "manual" else viewport,
+            "realtime": True if mode == "manual" else viewport,
         }
         if mode == "auto":
             job["mission"] = plan
@@ -103,7 +111,7 @@ class SimulationManager:
         return job
 
     def validate(self, project):
-        """Offline check of the automatic job by the native launcher (no process started):
+        """Check of the automatic job by the native launcher (no process started):
         ``None`` when it passes or cannot be checked here, else the refusal text."""
         if self.factory is None or not project["mission"].get("scenario"):
             return None
@@ -141,13 +149,17 @@ class SimulationManager:
             session["saved"] = index_native_run(self.runs_dir, session, detail)
         return state, detail
 
-    def start(self, project, mode, label=None):
+    def start(self, project, mode, label=None, viewport=True):
         self._require()
         if not isinstance(mode, str) or mode not in NATIVE_MODE:
             raise error(
                 400, "Choose the automatic mission or manual piloting.", None, repr(mode)[:40]
             )
-        job = self.build_job(project, mode, label)
+        if not isinstance(viewport, bool):
+            raise error(
+                422, "Showing the HoloOcean window is on or off.", None, repr(viewport)[:40]
+            )
+        job = self.build_job(project, mode, label, viewport)
         with self.lock:
             if self.session is not None:
                 if self.session.get("handle") is None:

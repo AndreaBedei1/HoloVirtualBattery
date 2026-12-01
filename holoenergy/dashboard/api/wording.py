@@ -53,3 +53,21 @@ def plain_issue(issue):
     if text == issue["message"]:
         return issue
     return {**issue, "message": text, "technical": issue.get("technical") or issue["message"]}
+
+
+# The robot-side scenario note (the robot moves no HoloOcean vehicle) in the application's
+# words: the app has no dynamics choice; a robot started from a BlueROV2 base always runs in
+# HoloOcean.
+NO_VEHICLE = "This robot cannot move in HoloOcean."
+NO_VEHICLE_FIX = (
+    "On the Robot page choose the BlueROV2 Heavy base, then customise it; a robot imported "
+    "without a HoloOcean vehicle cannot be simulated."
+)
+
+
+def plain_robot_note(note):
+    """A scenario/robot note with the robot-side message reworded (the original is kept as
+    ``technical``)."""
+    if not isinstance(note, dict) or note.get("stage") != "robot":
+        return note
+    return {**note, "message": NO_VEHICLE, "fix": NO_VEHICLE_FIX, "technical": note["message"]}
