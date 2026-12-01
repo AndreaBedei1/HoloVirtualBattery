@@ -1,7 +1,7 @@
 /* Results stage: summary tiles, power / energy / SOC / voltage charts on one time axis,
    breakdowns by subsystem, device, actuator and phase, evidence and limits on demand, and the
    comparison with another run of the project or of its variants. */
-import { $, api, download, errorBox, html, num } from "./core.js";
+import { $, api, download, errorBox, GRADE_WORDS, html, num } from "./core.js";
 import { S, attempt, href } from "./state.js";
 import { barChart, bindCharts, lineChart } from "./charts.js";
 
@@ -45,8 +45,8 @@ function disclosure(view) {
       ${e.interval.open_high.length ? html`<p class="small muted">Open above: ${e.interval.open_high.join(", ")}</p>` : ""}
       ${e.interval.open_low.length ? html`<p class="small muted">Open below: ${e.interval.open_low.join(", ")}</p>` : ""}
       <div class="table-wrap"><table class="data"><caption>Share of energy by evidence grade</caption><thead><tr><th scope="col">Grade</th><th scope="col">Share (%)</th></tr></thead>
-        <tbody>${e.shares.map((g) => html`<tr><td>${g.grade}</td><td>${g.percent === null ? "unavailable" : num(g.percent)}</td></tr>`)}</tbody></table></div>
-      ${e.dynamics ? html`<p class="small">Dynamics evidence: validation ${e.dynamics.validation || "absent"}${e.dynamics.source ? `, source ${e.dynamics.source}` : ""}.</p>` : ""}
+        <tbody>${e.shares.map((g) => html`<tr><td>${GRADE_WORDS[g.grade] || g.grade}</td><td>${g.percent === null ? "unavailable" : num(g.percent)}</td></tr>`)}</tbody></table></div>
+      ${e.dynamics ? html`<p class="small">Dynamics evidence: validation ${e.dynamics.validation || "absent"}${e.dynamics.source ? `, source: ${e.dynamics.source_text || e.dynamics.source}` : ""}.</p>` : ""}
     </details>
     <details class="panel"><summary><h2>Battery internals</h2></summary><dl class="facts cols">
       <div><dt>Initial SOC</dt><dd>${bat.soc_initial === null ? "unavailable" : `${num(100 * bat.soc_initial)} %`}</dd></div>

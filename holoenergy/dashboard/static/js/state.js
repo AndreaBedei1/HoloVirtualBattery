@@ -22,9 +22,10 @@ function emit(kind) { for (const fn of S.listeners) fn(kind); }
 export function parseHash() {
   const h = location.hash.replace(/^#\/?/, "");
   const m = h.match(/^p\/(p-[0-9a-f]{12})\/([a-z]+)(?:\/(.*))?$/);
-  if (m) return { project: m[1], stage: STAGES.some(([k]) => k === m[2]) ? m[2] : "robot", extra: m[3] || null };
+  if (m && STAGES.some(([k]) => k === m[2])) return { project: m[1], stage: m[2], extra: m[3] || null };
   if (h === "projects") return { project: null, stage: "projects", extra: null };
-  return { project: null, stage: null, extra: null };
+  if (h === "") return { project: null, stage: null, extra: null };
+  return { project: null, stage: "missing", extra: h };  // an unknown address: "Page not found"
 }
 export const href = (stage, extra = null, project = S.route.project) => `#/p/${project}/${stage}${extra ? `/${extra}` : ""}`;
 export function go(stage, extra = null) { location.hash = href(stage, extra); }

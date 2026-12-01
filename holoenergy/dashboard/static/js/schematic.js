@@ -114,8 +114,11 @@ export function effortBars(actuators) {
   if (!ids.length) return `<p class="muted">No actuator data in the telemetry yet.</p>`;
   const cmd = (a) => (typeof a.command === "number" && (a.action_units || "force_N") === "force_N" ? a.command : null);
   const max = Math.max(1e-9, ...ids.flatMap((k) => [Math.abs(cmd(actuators[k]) ?? 0), Math.abs(actuators[k].force_N ?? 0)]));
-  const W = 240, row = 22;
-  let out = `<svg class="effort" viewBox="0 0 ${W + 120} ${ids.length * row + 8}" role="img" aria-label="Commanded and applied force per actuator">`;
+  // One user unit = one CSS pixel (12 px labels stay 12 px): the bar span fits the panel's
+  // content width (page and panel padding: 66 px), at most 400 px.
+  const vw = document.documentElement.clientWidth || 360;
+  const W = Math.max(120, Math.min(400, vw - (vw >= 1440 ? 82 : 66) - 120)), row = 24;
+  let out = `<svg class="effort" width="${W + 120}" viewBox="0 0 ${W + 120} ${ids.length * row + 8}" role="img" aria-label="Commanded and applied force per actuator">`;
   ids.forEach((k, i) => {
     const a = actuators[k];
     const req = cmd(a);

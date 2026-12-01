@@ -8,7 +8,10 @@ report keeps the computed value). Missing values stay ``None`` and are shown as 
 
 from __future__ import annotations
 
-from .errors import is_number, plain
+from collections import Counter
+
+from . import wording
+from .errors import CONFIG_ERRORS, is_number, plain
 
 SUBSYSTEMS = (
     ("propulsion", "Propulsion"),
@@ -124,6 +127,32 @@ def _bars(pairs, unit, scale_total=None):
     return {"unit": f"{prefix}{unit}", "rows": rows}
 
 
+def device_names(report):
+    """Display name of each installed device of a run: its catalogue name, with the instance
+    name in brackets when two devices share that name (``light_1``, ``light_2``); devices
+    outside the catalogue keep their instance name."""
+    from .equipment import catalogue_key, entries, full_name
+    from .equipment_view import _library
+
+    robot = report.get("robot")
+    if not isinstance(robot, dict):
+        return {}
+    try:
+        items = [e for e in entries(robot) if isinstance(e, dict) and e.get("name")]
+        library = _library()
+    except (KeyError, TypeError, ValueError, OSError) + CONFIG_ERRORS:
+        return {}  # the bars then show the instance names, which are always correct
+    names = {}
+    for entry in items:
+        card = library.get(catalogue_key(entry))
+        names[entry["name"]] = full_name(card) if card else entry["name"]
+    counts = Counter(names.values())
+    return {
+        key: f"{label} ({key})" if counts[label] > 1 and label != key else label
+        for key, label in names.items()
+    }
+
+
 def breakdowns(report):
     total = report.get("terminal_energy_Wh")
     categories = report.get("category_energy_Wh") or {}
@@ -132,11 +161,12 @@ def breakdowns(report):
     actuators = [d for d in devices if "THRUST" in (states.get(d) or {})]
     loads = sorted((d for d in devices if d not in actuators), key=lambda d: -(devices[d] or 0))
     phases = report.get("phases") or {}
+    names = device_names(report)
     return {
         "subsystem": _bars(
             [(label, categories.get(key)) for key, label in SUBSYSTEMS], "Wh", total
         ),
-        "device": _bars([(d, devices.get(d)) for d in loads], "Wh", total),
+        "device": _bars([(names.get(d, d), devices.get(d)) for d in loads], "Wh", total),
         "actuator": _bars([(d, devices.get(d)) for d in actuators], "Wh", total),
         "phase": _bars(
             [(name, (info or {}).get("terminal_energy_Wh")) for name, info in phases.items()],
@@ -200,8 +230,14 @@ def evidence_view(report):
             "open_low": interval.get("open_low") or [],
             "open_high": interval.get("open_high") or [],
         },
-        "dynamics": evidence.get("dynamics_evidence"),
+        "dynamics": _dynamics(evidence.get("dynamics_evidence")),
     }
+
+
+def _dynamics(dyn):
+    if not isinstance(dyn, dict):
+        return dyn
+    return {**dyn, "source_text": wording.source_text(dyn.get("source"))}
 
 
 def provenance_view(report):
@@ -265,7 +301,7 @@ def result_view(report, rows):
             "breakdowns": breakdowns(report),
             "evidence": evidence_view(report),
             "battery": battery_view(report),
-            "warnings": report.get("warnings") or [],
+            "warnings": [wording.plain(w) for w in report.get("warnings") or []],
             "incomplete": report.get("incomplete") or [],
             "provenance": provenance_view(report),
         }

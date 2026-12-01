@@ -820,3 +820,76 @@ def test_malformed_import_is_refused_and_a_bad_file_never_breaks_the_listing(ser
     finally:
         (folder / "p-0123456789ab.json").unlink()
         (folder / "p-ba9876543210.json").unlink()
+
+
+def test_runs_differing_only_in_forces_compare_like_for_like(server):
+    """C9: two runs of one mission whose prescribed thrust differs are the same mission (the
+    forces are what is compared, said in plain words); residues of a few 1e-12 Wh are 0 with
+    no percentage; an open evidence interval is explained, not printed as 'open to open'."""
+    from holoenergy.dashboard.api.comparison import compare_runs, interval_text
+
+    view = new_project(server, robot="custom")
+    mission = copy.deepcopy(view["project"]["mission"])
+    mission["phases"] = [
+        {
+            "name": "hold",
+            "objective": {"type": "hold"},
+            "transition": {"type": "time", "duration_s": 20},
+            "equipment": {},
+            "offline": {"thrust_N": [10, 10, 2, 2]},
+        }
+    ]
+    view = ok(server, view, "mission.update", mission=mission)
+    pid = view["project"]["id"]
+    first = _wait_job(server, post(server, f"/api/projects/{pid}/offline", {"label": "f10"})[1])
+    mission["phases"][0]["offline"] = {"thrust_N": [20, 20, 2, 2]}
+    ok(server, view, "mission.update", mission=mission)
+    second = _wait_job(server, post(server, f"/api/projects/{pid}/offline", {"label": "f20"})[1])
+    status, cmp = post(
+        server,
+        "/api/compare/runs",
+        {"a": f"{first['run_id']}.json", "b": f"{second['run_id']}.json"},
+    )
+    assert status == 200, cmp
+    assert cmp["same_mission"] and cmp["same_propulsion"] is False
+    assert cmp["caveats"] == [] and "like-for-like" not in cmp["conclusion"]
+    assert "differ" not in cmp["conclusion"]
+    # Converter-loss residues (2e-9 vs 2.8e-8 Wh in a run of a few Wh) once read "-92.9 %".
+    a, b = first["result"]["report"], second["result"]["report"]
+    a["category_energy_Wh"] = {**a["category_energy_Wh"], "converters": 2.0e-9}
+    b["category_energy_Wh"] = {**b["category_energy_Wh"], "converters": 2.8e-8}
+    row = next(r for r in compare_runs(a, b)["rows"] if r["label"] == "Converter losses")
+    assert row["a"] == 0 and row["b"] == 0 and row["percent"] is None
+    assert "no published bound" in interval_text(None, None)
+    assert "open" not in interval_text(1.0, 2.0)
+    assert interval_text(-0.5, None).startswith("at least -0.5 Wh, with no upper bound")
+
+
+def test_readiness_and_warnings_are_worded_without_internal_identifiers(server):
+    """C13: no 'pack bus', no '5-5 V', no evidence identifiers such as 'simulator_literal'
+    and no raw configuration keys in what the application prints; the engine's own text is
+    kept as technical detail."""
+    from holoenergy.dashboard.api.wording import plain
+
+    view = new_project(server)
+    scenario(server, view)
+    view = ok(
+        server,
+        view,
+        "equipment.custom",
+        name="sensor_5v",
+        category="auxiliary",
+        states=[{"state": "ACTIVE", "power_W": 1.5}],
+        supply_V=[5, 5],
+    )
+    status, ready = post(server, f"/api/projects/{view['project']['id']}/readiness", {})
+    assert status == 200, ready
+    issues = ready["attention"] + ready["limits"] + ready["technical"]
+    text = " ".join(i["message"] for i in issues)
+    assert "sensor_5v requires 5 V; the battery pack spans" in text
+    assert "pack bus" not in text and "5-5 V" not in text and "simulator_literal" not in text
+    supply = next(i for i in issues if "sensor_5v requires" in i["message"])
+    assert "the pack bus" in supply["technical"]
+    assert plain("placeholder: battery.capacity_temperature_curve") == (
+        "Placeholder value, not calibrated: battery: capacity temperature curve"
+    )

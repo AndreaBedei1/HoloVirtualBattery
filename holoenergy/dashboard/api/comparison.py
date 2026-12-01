@@ -143,6 +143,8 @@ def compare_runs(a, b, *, min_grade=None, dynamics_policy="conditional"):
 def _difference(label, unit, va, vb, reference=0.0):
     scale = max(abs(va) if is_number(va) else 0, abs(vb) if is_number(vb) else 0, reference or 0.0)
     a, b = clean(va, scale), clean(vb, scale)
+    if reference:  # a share below 1e-6 of the run's energy is a numerical residue: shown as 0
+        a, b = (0.0 if v is not None and abs(v) < 1e-6 * reference else v for v in (a, b))
     diff = clean(a - b, scale) if a is not None and b is not None else None
     meaningful = b is not None and abs(b) >= 1e-6 * max(scale, 1e-300)
     return {

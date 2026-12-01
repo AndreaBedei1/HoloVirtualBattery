@@ -197,4 +197,5 @@ export function restoreFocus(f, root) {
   el.focus({ preventScroll: true });
   if (f.sel) { try { el.setSelectionRange(f.sel[0], f.sel[1]); } catch (e) { /* not a text field */ } }
 }
+export const GRADE_WORDS = { A: "A: measured or exact", B: "B: representative", C: "C: proxy", D: "D: user value or assumption" };
 export const gradeChip = (g, title) => (g ? html`<span class="grade grade-${g}" title="${title || `Evidence grade ${g}`}"><span class="sr-only">Evidence grade </span>${g}</span>` : html`<span class="grade grade-none" title="No defensible power value">–<span class="sr-only">no grade</span></span>`);

@@ -1,10 +1,9 @@
 /* Equipment stage: catalogue browser (search, category chips, Add, Source), installed
    instances (state, rail, supply compatibility with a fix), rails panel, custom hardware
    dialog and the evidence drawer. Compatibility and powers come from the API. */
-import { $, $$, api, confirmDialog, errorBox, gradeChip, html, icon, num, openDialog, raw, toast, volts, watts } from "./core.js";
+import { $, $$, api, confirmDialog, errorBox, GRADE_WORDS, gradeChip, html, icon, num, openDialog, raw, toast, volts, watts } from "./core.js";
 import { S, attempt, op } from "./state.js";
 
-const GRADE_WORDS = { A: "A: measured or exact", B: "B: representative", C: "C: proxy", D: "D: user value or assumption" };
 
 function statePowers(states) {
   if (!states?.length) return html`<span class="muted">no defensible power value</span>`;

@@ -293,14 +293,15 @@ details.others .robot-grid { margin-top: 8px; }
 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); display: inline-block; }
 .dot.live { background: var(--ok); }
 .dot.disconnected { background: var(--error); }
+@media (max-width: 639px) { .live-tiles > div:last-child:nth-child(odd) { grid-column: 1 / -1; } }  /* no empty cell */
 .live-grid { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); margin: 12px 0; }
 .live-eq { list-style: none; padding: 0; margin: 0; }
 .live-eq li { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--line-2); }
 .live-eq select { width: auto; min-height: 28px; padding: 2px 4px; }
 .eq-name { overflow-wrap: anywhere; min-width: 0; }
 .eq-power { font-variant-numeric: tabular-nums; text-align: right; min-width: 64px; }
-.effort { width: 100%; max-width: 520px; height: auto; display: block; }
-.effort .eff-label, .effort .eff-value { fill: var(--ink-2); font-size: 11px; font-family: var(--font); }
+.effort { max-width: 100%; height: auto; display: block; }
+.effort .eff-label, .effort .eff-value { fill: var(--ink-2); font-size: 12px; font-family: var(--font); }
 .effort .eff-zero { stroke: var(--axis); }
 .effort .eff-cmd { fill: var(--s1); }
 .effort .eff-app { fill: var(--s2); }
@@ -335,7 +336,6 @@ details.others .robot-grid { margin-top: 8px; }
 .live-tiles dd { font-size: 1.14rem; }
 .chart-stack { display: grid; gap: 16px; }
 .chart-fig { margin: 0; min-width: 0; }
-#live-power { max-width: 980px; }
 .chart-fig figcaption { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; flex-wrap: wrap; }
 .chart-title { font-weight: 600; }
 .chart-unit { color: var(--muted); font-size: 0.93rem; }

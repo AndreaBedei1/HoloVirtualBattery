@@ -11,17 +11,18 @@ const DYN_LABEL = {
 };
 
 function card(r, current) {
-  const selected = current === r.key;
-  return html`<article class="robot-card${selected ? " selected" : ""}" aria-labelledby="rc-${r.key}">
+  const selected = current === r.key && !r.blank;
+  const id = r.blank ? "blank" : r.key;
+  return html`<article class="robot-card${selected ? " selected" : ""}" aria-labelledby="rc-${id}">
     <div class="rc-schematic">${raw(schematic(r.actuators, { compact: true, label: r.name }))}</div>
     <div class="rc-body">
-      <h3 id="rc-${r.key}">${r.key === "custom" ? (selected ? r.name : "Custom robot") : r.name}</h3>
+      <h3 id="rc-${id}">${r.blank ? "New blank custom robot" : r.key === "custom" ? (selected ? r.name : "Custom robot") : r.name}</h3>
       <dl class="facts">
         <div><dt>Actuators</dt><dd>${r.actuator_summary}</dd></div>
         <div><dt>Battery</dt><dd>${r.battery.label}</dd></div>
         <div><dt>Dynamics</dt><dd>${r.dynamics.text}</dd></div>
       </dl>
-      <button type="button" class="btn ${selected ? "" : "primary"}" data-action="select" data-key="${r.key}" aria-pressed="${selected}">${selected ? "Selected" : "Use this robot"}</button>
+      <button type="button" class="btn ${selected ? "" : "primary"}" data-action="select" data-key="${r.key}" aria-pressed="${selected}" ${r.blank ? html`data-blank="true"` : ""}>${selected ? "Selected" : r.blank ? "Start from the template" : "Use this robot"}</button>
     </div></article>`;
 }
 
@@ -138,6 +139,9 @@ export function renderRobot(main) {
   // The Custom card shows the project's own custom robot once there is one.
   const mine = rv.kind === "custom" ? { key: "custom", name: rv.name, actuators: rv.actuators, actuator_summary: rv.actuator_summary, battery: rv.battery, dynamics: rv.dynamics } : null;
   const main4 = ref.robots.filter((r) => r.group !== "Other profiles").map((r) => (r.key === "custom" && mine ? mine : r));
+  // ...and the blank template stays available next to it.
+  const template = ref.robots.find((r) => r.key === "custom");
+  if (mine && template) main4.push({ ...template, blank: true });
   const others = ref.robots.filter((r) => r.group === "Other profiles");
   const sel = S.ui.robot.selected ?? null;
   main.innerHTML = String(html`<section class="page" aria-labelledby="page-h">

@@ -60,7 +60,7 @@ export function projectMenu() {
     if (!list) return;
     list.innerHTML = projects.length ? String(html`<ul>${projects.map((p) => html`<li>
       <button type="button" class="link" data-open="${p.id}" ${v && p.id === v.project.id ? html`aria-current="true"` : ""}>${p.name}</button>
-      <span class="muted small">${p.robot || ""}${p.variant_of ? " · variant" : ""} · ${p.modified || ""}</span></li>`)}</ul>`) : `<p class="muted">No saved projects.</p>`;
+      <span class="muted small">${p.robot || ""}${p.variant_of ? " · variant" : ""} · ${when(p.modified)}</span></li>`)}</ul>`) : `<p class="muted">No saved projects.</p>`;
   }).catch(fail);
   dialog.addEventListener("click", async (e) => {
     const open = e.target.closest("[data-open]");
@@ -102,6 +102,17 @@ export function projectMenu() {
   });
 }
 
+/* "2026-12-01T13:48:51" -> "2026-12-01 13:48" (ISO date, local time as saved). */
+const when = (iso) => (iso ? String(iso).replace("T", " ").slice(0, 16) : "");
+
+/* The first free "Inspection mission", "Inspection mission 2", ... among the saved projects. */
+function freeName(base, projects) {
+  const taken = new Set(projects.map((p) => p.name));
+  let name = base;
+  for (let k = 2; taken.has(name); k += 1) name = `${base} ${k}`;
+  return name;
+}
+
 export function newProjectDialog() {
   const robots = S.ref?.robots || [];
   openDialog(html`<form class="dlg">
@@ -115,6 +126,10 @@ export function newProjectDialog() {
     const view = await api("/api/projects", { name: fd.get("name"), robot: fd.get("robot") });
     openProject(view.project.id);
   } });
+  api("/api/projects").then(({ projects }) => {
+    const input = $("#np-name");
+    if (input && input.value === input.defaultValue) input.value = freeName(input.defaultValue, projects);
+  }).catch(() => { /* the default name stays; the server accepts duplicates */ });
 }
 
 function renameDialog() {
@@ -136,7 +151,7 @@ export function renderProjectsPage(main) {
     <div class="actions"><button type="button" class="btn primary" id="pp-new">New project</button></div></section>`);
   $("#pp-new").addEventListener("click", newProjectDialog);
   api("/api/projects").then(({ projects }) => {
-    $("#projects-page").innerHTML = projects.length ? String(html`<ul class="project-list">${projects.map((p) => html`<li><a href="#/p/${p.id}/robot">${p.name}</a> <span class="muted small">${p.robot || ""} · ${p.modified || ""}</span></li>`)}</ul>`)
+    $("#projects-page").innerHTML = projects.length ? String(html`<ul class="project-list">${projects.map((p) => html`<li><a href="#/p/${p.id}/robot">${p.name}</a> <span class="muted small">${p.robot || ""} · ${when(p.modified)}</span></li>`)}</ul>`)
       : `<p class="empty">No projects yet. Create one to start with a predefined robot and a default inspection mission.</p>`;
   }).catch((err) => { $("#projects-page").innerHTML = String(errorBox(err)); });
 }

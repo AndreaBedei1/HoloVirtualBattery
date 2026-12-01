@@ -36,6 +36,13 @@ async function route() {
   S.route = parseHash();
   try {
     await loadReference();
+    if (S.route.stage === "missing") {
+      S.view = null; renderShell(); document.title = "Page not found · HoloEnergy";
+      main.innerHTML = String(html`<section class="page" aria-labelledby="page-h"><header class="page-head"><h1 id="page-h">Page not found</h1>
+        <p class="lede">Nothing lives at <code>#/${S.route.extra}</code>. The link may be old or mistyped.</p></header>
+        <p class="actions"><a class="btn primary" href="#/projects">Open the project list</a></p></section>`);
+      main.focus({ preventScroll: true }); return;
+    }
     if (S.route.stage === "projects") {
       S.view = null; renderShell(); renderProjectsPage(main); document.title = "Projects · HoloEnergy"; return;
     }

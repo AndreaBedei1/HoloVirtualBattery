@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from . import missions, robots, runs, scenarios
 from .errors import CONFIG_ERRORS, config_failure, error, plain
+from .wording import plain_issue
 
 
 def _block(summary, fix, technical, stage, anchor=None):
@@ -78,7 +79,8 @@ def readiness(project, manager):
         blocking.append({**item, "target": {"stage": item.get("stage", "robot"), "anchor": None}})
     limits, attention, technical = [], [], []
     for issue in check["issues"]:
-        {"action": attention, "limit": limits}.get(issue.get("category"), technical).append(issue)
+        target = {"action": attention, "limit": limits}.get(issue.get("category"), technical)
+        target.append(plain_issue(issue))
     technical.append(
         {"kind": "backend", "message": check["backend"]["message"], "severity": "info"}
     )

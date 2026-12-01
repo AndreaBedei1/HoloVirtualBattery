@@ -386,9 +386,10 @@ def test_manual_piloting_with_a_synthetic_gamepad_forwards_axes(browser, server)
     page.close()
 
 
-def test_live_view_renders_native_telemetry(browser, server):
+@pytest.mark.parametrize("width", [1280, 320])
+def test_live_view_renders_native_telemetry(browser, server, width):
     pid = _with_scenario(server)
-    page, errors = open_page(browser, server, pid, "simulation")
+    page, errors = open_page(browser, server, pid, "simulation", width=width)
     sample = {
         "schema_version": 1,
         "event": "sample",
@@ -424,6 +425,17 @@ def test_live_view_renders_native_telemetry(browser, server):
     live = page.inner_text("#live-body")
     assert "87.3 %" in live and "35.4 W" in live and "15.4 W" in live and "12.5 s" in live
     assert "light_1" in live and page.locator("#live-body svg.effort rect.eff-app").count() == 1
+    effort_px = page.evaluate(
+        "(() => { const s = document.querySelector('svg.effort');"
+        " const k = s.getBoundingClientRect().width / s.viewBox.baseVal.width;"
+        " return Math.min(...[...s.querySelectorAll('text')]"
+        ".map((t) => parseFloat(getComputedStyle(t).fontSize) * k)); })()"
+    )
+    assert effort_px >= 12 - 1e-6, effort_px  # labels never shrink below 12 CSS px
+    page.wait_for_selector("#live-power svg.chart")
+    for chart in page.evaluate(CHART_JS):  # the live power chart too, and it fills its card
+        assert chart["min"] >= 12 - 1e-6 and chart["fill"] >= 0.95, chart
+    assert page.evaluate(OVERFLOW_JS) <= 0
     assert errors == []
     page.close()
 
@@ -685,3 +697,198 @@ def test_offline_analysis_shows_progress_and_can_be_cancelled(browser, server):
     assert api(server, f"/api/projects/{pid}")["runs"] == []
     assert errors == []
     page.close()
+
+
+# ---------------------------------------------------------------- third review round (C7-C14)
+
+# Per chart: smallest SVG text in CSS px (font size times the rendered scale) and the share of
+# its panel's content width the chart uses.
+CHART_JS = """[...document.querySelectorAll('svg.chart')].map((s) => {
+  const k = s.getBoundingClientRect().width / s.viewBox.baseVal.width;
+  const sizes = [...s.querySelectorAll('text')].map((t) => parseFloat(getComputedStyle(t).fontSize) * k);
+  const card = s.closest('.panel'), cs = getComputedStyle(card);
+  const inner = card.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  return {min: Math.min(...sizes), fill: s.getBoundingClientRect().width / inner};
+})"""
+
+
+def _offline_run(server, pid, label):
+    job = api(server, f"/api/projects/{pid}/offline", {"label": label})
+    while job["status"] == "running":
+        time.sleep(0.2)
+        job = api(server, f"/api/job/{job['job_id']}")
+    assert job["status"] == "done", job
+    return job
+
+
+@pytest.fixture(scope="module")
+def run_project(server):
+    pid = _with_scenario(server, robot="custom")
+    mission = api(server, f"/api/projects/{pid}")["project"]["mission"]
+    for phase, thrust in zip(mission["phases"], ([0, 0, 6, 6], [12, 12, 2, 2]), strict=False):
+        phase["offline"] = {"thrust_N": thrust}
+    apply(server, pid, "mission.update", mission=mission)
+    _offline_run(server, pid, "charts")
+    return pid
+
+
+@pytest.mark.parametrize("width", [320, 390, 1440])
+def test_power_chart_total_on_top_every_line_labelled_and_text_12px(
+    browser, server, run_project, width
+):
+    """C7, C8: the total is painted last, every drawn line has a dot and an end label in its
+    colour, an all-zero series is named under the chart instead of hiding the axis, the
+    charts fill their card and their text is at least 12 CSS px at every width."""
+    page, errors = open_page(browser, server, run_project, "results", width=width)
+    page.wait_for_selector("#ch-power svg.chart")
+    lines = page.eval_on_selector_all("#ch-power path.line", "ps => ps.map(p => p.classList[1])")
+    assert lines[-1] == "s1", lines  # Total on top
+    legend = page.locator("#ch-power .legend li").all_inner_texts()
+    labels = page.eval_on_selector_all(
+        "#ch-power text.end-label", "ts => ts.map(t => t.textContent)"
+    )
+    dots = page.eval_on_selector_all(
+        "#ch-power circle.end-dot", "cs => cs.map(c => c.classList[1])"
+    )
+    assert len(lines) == len(legend) == len(labels) == len(dots) == 3
+    assert sorted(dots) == sorted(lines)
+    assert all(any(t.startswith(name.strip()) for t in labels) for name in legend)
+    assert not any(t.startswith("Communications") for t in labels)
+    assert "Communications: 0 W" in page.inner_text("#ch-power .chart-note")
+    charts = page.evaluate(CHART_JS)
+    assert len(charts) == 4
+    for chart in charts:
+        assert chart["min"] >= 12 - 1e-6 and chart["fill"] >= 0.95, chart
+    # C13: devices by their catalogue names; C14: no "Next" advice on Results itself.
+    devices = page.inner_text("#br-dev")
+    assert "Raspberry Pi 4" in devices and "companion_computer" not in devices
+    assert page.locator(".next-action").count() == 0
+    assert page.evaluate(OVERFLOW_JS) <= 0 and errors == []
+    page.close()
+
+
+@pytest.mark.parametrize("width", [390, 1440])
+def test_added_equipment_is_scrolled_to_highlighted_and_named(browser, server, width):
+    """C10: a new device is brought into view, focused and highlighted; the toast uses its
+    catalogue name, not the internal instance name."""
+    pid = project(server)
+    page, errors = open_page(browser, server, pid, "equipment", width=width)
+    page.fill("#cat-q", "Lumen")
+    until(page, "document.querySelectorAll('.cat-item').length === 1")
+    page.click(".cat-item [data-action=add]")
+    until(page, "document.querySelector('.inst.just-added') !== null")
+    name = page.locator(".inst.just-added").get_attribute("id").removeprefix("equipment-")
+    assert page.locator(".inst").last.get_attribute("id") == f"equipment-{name}"  # list end
+    assert page.evaluate("document.activeElement.id") == f"equipment-{name}"
+    until(
+        page,
+        "(() => { const r = document.querySelector('.inst.just-added').getBoundingClientRect();"
+        " return r.top >= 0 && r.bottom <= innerHeight; })()",
+    )
+    toast = page.inner_text("#toast")
+    assert toast.startswith("Added Blue Robotics Lumen") and name not in toast
+    assert errors == []
+    page.close()
+
+
+def test_custom_thruster_choice_sticks_and_errors_are_inline(browser, server):
+    """C11: choosing 'Custom thruster' keeps the choice while the values are typed; missing
+    values are reported inline (no browser validation bubble) and the values then apply."""
+    pid = project(server, robot="custom")
+    page, errors = open_page(browser, server, pid, "robot")
+    page.select_option("#act-model-0", "custom")
+    page.wait_for_selector("form[data-thruster='0']")
+    assert page.input_value("#act-model-0") == "custom"
+    assert page.evaluate("document.querySelector(\"form[data-thruster='0']\").noValidate")
+    page.fill("#th-ff-0", "30")
+    page.click("form[data-thruster='0'] button[type=submit]")
+    page.wait_for_selector("#th-err-0 .issue")
+    assert "5 fields need a value" in page.inner_text("#th-err-0")
+    assert page.get_attribute("#th-rf-0", "aria-invalid") == "true"
+    assert page.input_value("#act-model-0") == "custom" and page.input_value("#th-ff-0") == "30"
+    for field, value in (("rf", 20), ("pf", 300), ("pr", 250), ("vl", 12), ("vh", 18)):
+        page.fill(f"#th-{field}-0", str(value))
+    page.click("form[data-thruster='0'] button[type=submit]")
+    wait_saved(page)
+    actuator = api(server, f"/api/projects/{pid}")["robot"]["actuators"][0]
+    assert actuator["custom"] and actuator["user_thruster"]["max_reverse_N"] == 20
+    assert page.input_value("#act-model-0") == "custom"
+    assert errors == []
+    page.close()
+
+
+def test_robot_cards_stack_the_schematic_on_narrow_phones(browser, server):
+    """C12: below 400 px the schematic sits above the text, so names do not wrap mid-word."""
+    pid = project(server)
+    page, errors = open_page(browser, server, pid, "robot", width=320)
+    for card in page.locator(".robot-grid > .robot-card").all()[:3]:
+        pic = card.locator(".rc-schematic").bounding_box()
+        body = card.locator(".rc-body").bounding_box()
+        assert pic["y"] + pic["height"] <= body["y"] + 1
+        assert body["width"] >= 200
+    assert errors == []
+    page.close()
+
+
+def test_plain_language_help_on_robot_equipment_and_mission(browser, server):
+    """C13: no internal identifiers in the dynamics text, a legend for the grades, a custom
+    robot explains how to reach HoloOcean, and the depth fields name each other."""
+    pid = project(server, robot="custom")
+    page, errors = open_page(browser, server, pid, "robot")
+    dynamics = page.inner_text("#dynamics")
+    assert "wrench_equivalent" not in dynamics and "energy_only" not in dynamics
+    assert "Customize configuration" in dynamics
+    options = page.locator("#bat-choice option").all_inner_texts()
+    assert len(options) == len(set(options))
+    page.click("#rail a[href$='/equipment']")
+    page.wait_for_selector(".grade-legend")
+    assert page.locator(".grade-legend .grade").count() == 4
+    page.click("#rail a[href$='/mission']")
+    page.wait_for_selector("#ph-0-depth_m")
+    assert page.get_attribute("#ph-0-depth_m", "placeholder") == "or depth change"
+    assert page.get_attribute("#ph-0-depth_change_m", "placeholder") == "or target depth"
+    assert page.get_attribute("#ph-0-speed_m_s", "placeholder") == ""
+    assert errors == []
+    page.close()
+
+
+def test_minor_fixes_not_found_blank_template_dates_and_default_name(browser, server):
+    """Unknown addresses get a 'Page not found' page; after Customize the blank custom
+    template is still offered; dates read 2026-12-01 13:48; a new project's suggested name is
+    not one already taken."""
+    pid = project(server, name="Inspection mission")
+    page, errors = open_page(browser, server, pid, "robot")
+    page.click("[data-action=customize]")
+    page.wait_for_selector("text=derived from BlueROV2 Heavy")
+    assert page.locator("[data-action=select][data-blank=true]").count() == 1
+    assert page.locator(".robot-card.selected").count() == 1
+    for address in ("#/nowhere", f"#/p/{pid}/bogus"):
+        page.goto(server.url + address)
+        until(page, "document.title.startsWith('Page not found')")
+        assert page.inner_text("h1") == "Page not found"
+    page.goto(server.url + "#/projects")
+    page.wait_for_selector(".project-list li")
+    dates = page.locator(".project-list .muted").all_inner_texts()
+    assert dates and all("T" not in d.split(" · ")[-1] for d in dates)
+    page.click("#pp-new")
+    until(page, "/^Inspection mission \d+$/.test(document.querySelector('#np-name').value)")
+    assert errors == []
+    page.close()
+
+
+def test_touch_screens_get_44px_targets(browser, server):
+    pid = _with_scenario(server)
+    context = browser.new_context(
+        viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True
+    )
+    page = context.new_page()
+    page.goto(f"{server.url}#/p/{pid}/mission")
+    page.wait_for_selector("#page-h")
+    until(page, "document.title.startsWith('Mission')")
+    small = page.evaluate(
+        "[...document.querySelectorAll('main .btn, main select, main input:not([type=checkbox])"
+        ":not([type=radio]):not([type=file])')].filter((e) => e.offsetParent)"
+        ".map((e) => e.getBoundingClientRect().height).filter((h) => h < 44)"
+    )
+    assert small == []
+    context.close()

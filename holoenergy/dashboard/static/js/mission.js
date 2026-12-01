@@ -80,7 +80,10 @@ function environmentPanel() {
 function paramField(p, i, objective) {
   const spec = S.ref.objectives.find((o) => o.type === objective.type).params.find((x) => x.key === p.key);
   const required = spec.required || (objective.type === "transit" && p.key === "heading_deg");
-  const hint = objective.type === "depth" ? "this or the other" : required ? "" : "optional";
+  // A depth phase takes a target depth or a depth change: each field names the other one.
+  const pair = { depth_m: "depth_change_m", depth_change_m: "depth_m" };
+  const other = objective.type === "depth" && pair[p.key] ? S.ref.objectives.find((o) => o.type === "depth").params.find((x) => x.key === pair[p.key]) : null;
+  const hint = other ? `or ${other.label.split(",")[0].toLowerCase()}` : required ? "" : "optional";
   return html`<div class="field small"><label for="ph-${i}-${p.key}">${spec.label} (${spec.unit})</label>
     <input id="ph-${i}-${p.key}" type="number" step="any" value="${objective[p.key] ?? ""}" placeholder="${hint}" data-phase="${i}" data-param="${p.key}" ${required ? "required" : ""}></div>`;
 }

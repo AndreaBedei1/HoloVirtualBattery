@@ -81,3 +81,60 @@ fix 8: ticks and end labels are readable and the four charts share one time axis
   exercised by `tests/test_dashboard_projects.py::test_manual_commands_cross_the_real_udp_channel`).
 * The native GUI end-to-end run on HoloOcean is left to the coordinator (one instance at a time).
 * Dark mode is not provided: REDESIGN_PLAN section 3 fixes a light, instrument-like surface.
+
+# Third review round (2026-12-01): items C7-C14 and minors
+
+Starting point: commit 03e6484 (round-2 work, C7-C14 touched but not verified, no tests).
+
+## How it was checked
+
+* Private server: `DashboardServer(8811, 8812)` on a scratch workspace with the test suite's
+  fake native launcher (no HoloOcean, no sonar). The user's servers were not touched.
+* Scenes: `tools/ui_audit.py` scene set (its own projects, synthetic UDP telemetry) captured at
+  1440, 390 and 320 px into `screenshots/after_round3/` (16 scenes x 3 widths + power-chart
+  crops; `manual_pilot` only at 1440: the fake manual session of the first width blocks the
+  next ones, a harness limit). The `AUDIT_JS` measures of `ui_audit.py` (overflow, clipping,
+  text < 12 px, WCAG contrast, targets < 24 px, unnamed controls, console errors) are clean on
+  all captured pages. They skip SVG text, so chart text was measured separately (font size x
+  rendered scale): 12.0 px minimum on every chart at every width.
+* Looked at (Read on the PNGs). Starting code: power-chart crops 1440/320 (round-2 set),
+  comparison 1440, robot selection 320, robot custom 390, actuators_5 1440, hardware 1440,
+  live 390. After the changes: power-chart crop 1440, results 320, robot custom 1440, live
+  320/1440.
+* Each new test was run against the code without its fix (files reverted in a scratch copy of
+  the repository, never in the served tree) and failed there; it passes with the fix.
+* Chart palette `#1d5fb5,#c2410c,#0d7d5d,#9b3a8c` on `#ffffff` with `validate_palette.js`: all
+  checks pass, contrast >= 3:1 for every slot; CVD worst adjacent dE 7.7 (purple/green, legal
+  with the direct labels the charts carry). There is no dark theme (`color-scheme: light`), so
+  the dark-surface check does not apply.
+
+## Status per item
+
+| Item | Before this round | Now | Test |
+| --- | --- | --- | --- |
+| C7 power chart | fixed in code, unverified | verified: Total drawn last (on top), one dot + end label per drawn line, all-zero series named under the chart ("Communications: 0 W throughout (not drawn)") | `test_power_chart_total_on_top_every_line_labelled_and_text_12px[320/390/1440]` |
+| C8 chart size and text | partial: Results charts fine, but the live power chart was capped at 980 px (text 8.4 px at 1440) and the live actuator bars scaled to 7.8 px at 320 | live chart fills its card; actuator bars drawn at 1 unit = 1 CSS px, 12 px labels | same test + `test_live_view_renders_native_telemetry[1280/320]` |
+| C9 comparison | partial: "missions differ" and the open interval fixed; converter-loss residues still printed (2e-9 vs 2.8e-8 Wh) | a subsystem share below 1e-6 of the run's energy is shown as 0 with no percentage; forces-only runs compare like-for-like | `test_runs_differing_only_in_forces_compare_like_for_like` |
+| C10 equipment add | partial: scroll/focus/highlight, catalogue name in the toast, supply range only when known | verified; rows were not compacted further (about 120 px per installed device at 1440) | `test_added_equipment_is_scrolled_to_highlighted_and_named[390/1440]` |
+| C11 custom thruster | fixed in code, unverified | verified: the choice sticks, inline errors, no browser bubbles | `test_custom_thruster_choice_sticks_and_errors_are_inline` |
+| C12 robot cards at 320 | fixed in code, unverified | verified: schematic above the text below 400 px | `test_robot_cards_stack_the_schematic_on_narrow_phones` |
+| C13 jargon | partial | readiness and warnings reworded (`api/wording.py`: no "pack bus", "5-5 V", `simulator_literal`, raw config keys; the original kept as technical detail); grade words in the Results table; "By device" uses catalogue names; depth fields say "or depth change" / "or target depth" (the old "this or the other" also sat on the speed field); custom-robot dynamics text explains Customize from a BlueROV2 | `test_plain_language_help_on_robot_equipment_and_mission`, `test_readiness_and_warnings_are_worded_without_internal_identifiers`, power-chart test (device names) |
+| C14 circular messages | fixed in code | verified on Mission and Results | `test_rail_shows_status_and_next_action`, power-chart test (no "Next" on Results) |
+
+Minors: fixed now: real "Page not found" page for unknown addresses and stages; blank Custom
+template card kept after Customize; dates shown as `2026-12-01 13:48`; the new-project dialog
+suggests the first free name; no empty cell in the 7-tile live grid on phones
+(`test_minor_fixes_not_found_blank_template_dates_and_default_name`). Verified: 44 px targets on
+touch screens (`test_touch_screens_get_44px_targets`); Show/Hide table label (not separately
+tested).
+
+## Still open
+
+* Robot side view: numbers of actuators at nearly the same projected point still touch the
+  arrows ("3,4" and "1,2" in the custom BlueROV2 Heavy at 1440).
+* Stage rail at 320-390 px truncates names ("Equipme…", "Simulati…").
+* Installed equipment rows are not compacted (C10, layout only).
+* Precision: Results use three significant digits throughout; not otherwise harmonised.
+* The `direct:` identifier reported in round 2 was not seen in any screen opened here (all runs
+  were offline; no HoloOcean report was available), so its wording is unverified.
+* Long device names are ellipsised in the 320 px "By device" bars (full name in the table view).
