@@ -1,9 +1,9 @@
 {
-  "run_id": "20261126-194419-dcd652-native-still-water",
+  "run_id": "20261201-222816-a384cd-native-still-water",
   "outcome": "completed",
   "sim_time_s": 35.000000000001606,
-  "wall_time_s": 65.18175270000938,
-  "real_time_factor": 0.7033912235863179,
+  "wall_time_s": 58.022415999905206,
+  "real_time_factor": 0.7602704637705554,
   "binary_sha256": "9575fb022403130844a5758bb72168402cb872e61ddf8146995510a97b064120",
   "mapping": "direct",
   "terminal_energy_Wh": 0.09756944444444651,

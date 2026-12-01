@@ -1,0 +1,20 @@
+{
+ "battery_states": [
+  "NORMAL"
+ ],
+ "definitions": {
+  "rows_wrench_not_met": "max |requested - applied wrench| > 1e-06 (N, N m)",
+  "stalled_s": "row time with speed < 0.01 m/s and propulsion power > 100.0 W (analysis policy)"
+ },
+ "energy_jsonl_sha256": "44132b6a604ecef3b968250cd3148ad17522efbfc15eaeabb6fa3e7e28fa464b",
+ "max_abs_pitch_deg": 7.229737093439326e-05,
+ "max_abs_roll_deg": 0.001167731243185699,
+ "min_derating_factor": 1.0,
+ "row_interval_s": 0.09999999999990905,
+ "rows": 2748,
+ "rows_power_limited": 0,
+ "rows_wrench_not_met": 0,
+ "sampled_peak_propulsion_power_W": 521.3570246003592,
+ "sampled_peak_total_power_W": 526.0070246003592,
+ "stalled_s": 0.0
+}

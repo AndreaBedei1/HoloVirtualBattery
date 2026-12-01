@@ -515,7 +515,7 @@ DESERT is not attached [C37, C42].
 
 **Benchmark.** The benchmark fixes the vehicle and varies the mission. The vehicle is the BlueROV2
 Heavy profile of Section 8 on the simulator's own layout (L8-HV), with the placeholder OCV curve,
-sensors and lights off and no current; its resolved configuration has the same SHA256 in every run
+sensors and lights off in the four scenarios and no current; its resolved configuration has the same SHA256 in every run
 [C41, C46]. Four ready scenarios cover four HoloOcean worlds (Table 5). Their start poses are those
 of HoloOcean's own hovering scenarios. Their waypoints are read from the world documentation maps,
 so each scenario counts as verified only after an accepted native run [C41, C48].
@@ -538,7 +538,8 @@ configuration, scenario, plan, simulator binary and per-tick rows [C46].
 independently of it, such as the drag law of Eq. (17), a component record and the charge balance of
 Eq. (9) (Table 6) [C43, C44, C45]. A scenario run is accepted when no phase ends on a timeout, the
 report closes (Eq. 2) to below 1e-9 Wh, and no sampled row shows a stall (speed below 0.01 m/s with
-propulsion above 100 W) [C46, C48]. These run criteria were fixed after the first runs.
+propulsion above 100 W) [C46, C48]. These criteria were fixed after development runs; the
+reported results are a rerun of every test and scenario from clean commits with the criteria unchanged.
 
 ## 7 Verification and Validation Methodology
 
@@ -586,7 +587,7 @@ Table 1b maps every activity of this work to a level. Nothing in it is called va
 | EXP10; evidence intervals with open sides | Sensitivity analysis; uncertainty characterization by interval propagation | Sections 5.5, 12 [C8, C10, C12, C17, C26, C29] | One factor at a time; first order; no distributions or ensemble |
 | EXP11 and EXP12; EXP13 | Decision analysis under evidence uncertainty; structure comparison | Sections 10, 11.3 [C23, C34, C36] | Scenario choices grade D; not an accuracy ranking |
 | EXP14 TorpedoAUV cruise | V0 of the coupling on a second dynamic class | Section 9.7 [C37] | Drag of this agent not covered by the backend check |
-| EXP15 acceptance tests and benchmark runs | V0 of the execution layer and the closed loop | Drag balance within 1.4 %; derating under an imposed limit; closed reports; identical repeats (Section 9.8) [C43–C47] | One machine; uncommitted changes; no derating in any benchmark run |
+| EXP15 acceptance tests and benchmark runs | V0 of the execution layer and the closed loop | Drag balance within 1.4 %; derating under an imposed limit; closed reports; identical repeats (Section 9.8) [C43–C47] | One machine; criteria fixed after development runs; no derating in any benchmark run |
 
 ### 7.3 Absence of physical validation
 
@@ -683,7 +684,7 @@ four ready scenarios and the application's default inspection mission, on one ma
 (81b91ea). The cross-layer run started from a clean commit (b73ae9f), but
 files committed while it ran make its reports record later commits with a dirty tree; the only code
 change in between is an analysis script the run does not use. EXP11 to EXP14 record clean commits
-of their own, and every EXP15 run records uncommitted changes (Data and code availability).
+of their own, and the reported EXP15 runs record clean commits (Data and code availability).
 
 ## 9 Results
 
@@ -844,17 +845,17 @@ C45].
 | Current limit 1.5 A, 15 s at 0.6 m/s | Derating below 0.9; over 10 % of ticks limited; shorter distance | 0.123; 78.3 %; 2.52 against 5.63 m |
 | Passive drift, 0.3 m/s current | Zero propulsion; drift speed above 0 and at most the current | 0.189 m/s |
 | Default mission | Every phase ends on arrival or on time | 51.31 s, 0.381 Wh |
-| Manual mode, synthetic commands | Zero wrench after input loss | Zero over 76 ticks |
+| Manual mode, synthetic commands | Zero wrench after input loss | Zero over 95 ticks |
 
 In the accepted benchmark runs (Table 7), every report closes (Eq. 2) to below 1e-9 Wh, no run
 stalled, and no run reached the power limit (minimum sampled derating 1.000) [C46]. In the four
 ready scenarios, 95.7 to 96.2 % of the energy depends on the dynamics and 98.0 to 98.2 % is grade B;
 the benchmark therefore compares scenarios through simulator-conditional propulsion (Section 5.4)
-[C22, C46]. In the default inspection mission, two lights during the 60 s inspection phase add 0.500
-Wh, the 30 W of the component test [C46].
+[C22, C46]. In the default inspection mission, the two lights of the 60 s inspection phase account
+for 0.500 Wh, the 30 W of the component test [C46].
 
-**Table 7.** Accepted benchmark runs; BlueROV2 Heavy profile, no current; every phase ended on
-arrival or on time [C46, C47].
+**Table 7.** Accepted benchmark runs from clean commits; BlueROV2 Heavy profile, no current; every
+phase ended on arrival or on time [C46, C47].
 
 | Scenario (world) | Simulated time (s) | Terminal energy (Wh) | SOC loss (%) | Peak current (A) |
 | --- | --- | --- | --- | --- |
@@ -862,17 +863,17 @@ arrival or on time [C46, C47].
 | Dam inspection (Dam) | 235.31 | 10.993 | 3.71 | 28.4 |
 | Pier inspection (PierHarbor) | 274.71 | 14.266 | 4.83 | 32.5 |
 | Seabed survey (OpenWater) | 274.27 | 13.082 | 4.43 | 31.5 |
-| Default inspection mission, lights off (SimpleUnderwater) | 125.38 | 0.803 | 0.27 | 5.2 |
-| Default inspection mission, lights on, two runs (SimpleUnderwater) | 125.38 | 1.303 | 0.43 | 5.2 |
+| Default inspection mission, two runs (SimpleUnderwater) | 125.38 | 1.303 | 0.43 | 5.2 |
 
 The run criteria led to one revision. With seabed-survey lanes ending at x = 55 m, the vehicle met
 the seabed or an object at x = 54 to 55 m; two phases ended on timeout, the pitch reached 41° and
 the vehicle stalled for 73.1 s, so the energy was not a survey energy [C48]. With the lanes ending
 at x = 50 m, every phase ended on arrival, the three lanes took 2.778 to 2.828 Wh each, and roll and
-pitch stayed below 0.01° [C48]. Two pairs of runs with the same world, plan and resolved
-configuration, the default inspection mission and the original seabed layout with and without
-rendering, gave a terminal-energy spread of 0 Wh and identical phase logs. This is determinism on
-one machine and one simulator build, not across machines [C47].
+pitch stayed below 0.01° [C48]. Every accepted run has a twin with the same world, plan and resolved
+configuration: a development run from another commit, or, for the default mission, a second run from
+the same commit. Each group, like the original seabed layout run with and without rendering, gives
+a terminal-energy spread of 0 Wh and identical phase logs. This is determinism on one machine and one
+simulator build, not across machines [C47].
 
 **Answer to RQ7.** Yes, on one machine: the loop meets its acceptance criteria, an imposed power
 limit reaches the motion, and accepted runs are closed, provenance-stamped and repeatable [C43, C44,
@@ -1129,12 +1130,11 @@ second as a coupling demonstration [C37].
   Derating was observed only under an imposed current limit [C44]. DESERT is not attached, the
   supported HoveringAUV agent was not run natively, manual mode was tested only with synthetic
   commands, and the application cannot express a forward-only thruster [C41, C42]. Runs are slower
-  than real time (real-time factor 0.51 to 0.70) [C46]. The station-keeping spread criterion of
+  than real time (real-time factor 0.54 to 0.74 in the benchmark runs) [C46]. The station-keeping spread criterion of
   1.0 N was set after a first execution gave 0.64 N against an initial 0.5 N [C43].
 - **Reproducibility.** The patched HoloOcean build is not distributed, the 100 Hz traces are not yet
-  deposited, and the cross-layer reports record later commits (Section 8). Every EXP15 run records
-  uncommitted changes, and the acceptance tests ran before the execution layer was committed [C43,
-  C46]. HoloOcean's launcher waits a fixed 100 s for a world to load; with rendering on, loading
+  deposited, and the cross-layer reports record later commits (Section 8). The EXP15 criteria were
+  fixed after development runs, which the clean rerun reproduced exactly [C43, C46, C47]. HoloOcean's launcher waits a fixed 100 s for a world to load; with rendering on, loading
   exceeded this wait on the machine used [C46].
 
 ## 14 Conclusion
@@ -1169,8 +1169,9 @@ their SHA256, rerunning the recorded commit regenerates them, and an archive has
 not yet deposited. The patched HoloOcean build is not distributed; the patch, the build procedure,
 the binary hashes and the backend check are in the repository. EXP15 is summarised, with every run
 identifier, in `experiments/results/native_app/` by `tools/summarise_native_runs.py`; the per-tick
-rows are represented by their SHA256 only. The benchmark runs record commits 5b98bfc, eb926d3,
-0c42e12 and 14ca7fe, and the acceptance tests 2f702c8, all with uncommitted changes [C46].
+rows are represented by their SHA256 only. The reported acceptance tests and benchmark runs record
+clean commits 72a8c28 and 50041b2 and are regenerated by `tools/native_smoke.py` and
+`tools/run_benchmark.py`; development runs with uncommitted changes are kept beside them [C46].
 
 ## References
 

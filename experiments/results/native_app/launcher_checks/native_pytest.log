@@ -1,18 +1,2 @@
-.....F..                                                                 [100%]
-================================== FAILURES ===================================
-___________ test_station_keeping_against_current_balances_the_drag ____________
-
-smoke = <module 'native_smoke' from '<repo>\\tools\\native_smoke.py'>
-
-    def test_station_keeping_against_current_balances_the_drag(smoke):
-        r = checked(smoke, "station_current")
-        astern, facing, still = r["astern"], r["facing"], r["still_water"]
-        assert still["propulsion_Wh"] == 0.0
-        # settled: net applied body force equals the SI drag k U^2 (zero velocity: no damping)
->       assert astern["tail_Fx_spread_N"] < 0.5 and facing["tail_Fx_spread_N"] < 0.5
-E       assert (0.6395577762974369 < 0.5)
-
-tests\test_native_holoocean.py:93: AssertionError
-=========================== short test summary info ===========================
-FAILED tests/test_native_holoocean.py::test_station_keeping_against_current_balances_the_drag
-1 failed, 7 passed in 604.39s (0:10:04)
+........                                                                 [100%]
+8 passed in 504.56s (0:08:24)

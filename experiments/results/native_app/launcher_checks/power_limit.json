@@ -1,10 +1,10 @@
 {
   "nominal": {
-    "run_id": "20261126-195031-e527b3-native-power-limit-nominal",
+    "run_id": "20261201-223325-ac2054-native-power-limit-nominal",
     "outcome": "completed",
     "sim_time_s": 14.999999999999725,
-    "wall_time_s": 38.27747470000759,
-    "real_time_factor": 0.6335310525859379,
+    "wall_time_s": 29.901292399968952,
+    "real_time_factor": 0.784706862567762,
     "binary_sha256": "9575fb022403130844a5758bb72168402cb872e61ddf8146995510a97b064120",
     "mapping": "direct",
     "terminal_energy_Wh": 0.9038206584317833,
@@ -24,11 +24,11 @@
     "distance_x_m": 5.625439167022705
   },
   "limited": {
-    "run_id": "20261126-195114-2a3054-native-power-limit-limited",
+    "run_id": "20261201-223357-fba4bb-native-power-limit-limited",
     "outcome": "completed",
     "sim_time_s": 14.999999999999725,
-    "wall_time_s": 38.985926499939524,
-    "real_time_factor": 0.6315124590852927,
+    "wall_time_s": 32.05524010001682,
+    "real_time_factor": 0.742848828287472,
     "binary_sha256": "9575fb022403130844a5758bb72168402cb872e61ddf8146995510a97b064120",
     "mapping": "direct",
     "terminal_energy_Wh": 0.09305268589162305,

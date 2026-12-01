@@ -26,23 +26,33 @@ draws more than 100 W (analysis policy). Commit: the report's `provenance.git`.
 | 20261201-174239-893326 | OpenWater | seabed-survey | yes | failed: HoloOceanException: Timed out waiting for binary to load | - | 102.8 | - | - | - | - | - | - | - | - | - | - | not recorded (no report) |
 | 20261201-180431-be8819 | OpenWater | seabed-survey | yes | completed | 371.56 | 677.2 | 0.59 | 36.396 | 12.62 | 45.8 | 719 | 1.000 | 35.917 / 0.480 / 0.000 / 0.000 | 0.903 | shift_1, lane_3 | 73.1 | 0c42e12 (dirty) |
 | 20261201-201806-876ec9 | OpenWater | seabed-survey | no | completed | 274.27 | 504.9 | 0.59 | 13.082 | 4.43 | 31.5 | 509 | 1.000 | 12.728 / 0.354 / 0.000 / 0.000 | 0.212 | - | 0.0 | 14ca7fe (dirty) |
+| 20261201-223503-98903f | Dam | dam-inspection | no | completed | 235.31 | 365.9 | 0.71 | 10.993 | 3.71 | 28.4 | 462 | 1.000 | 10.689 / 0.304 / 0.000 / 0.000 | 0.149 | - | 0.0 | 72a8c28 (clean) |
+| 20261201-224114-a91f04 | OpenWater | seabed-survey | no | completed | 274.27 | 450.1 | 0.66 | 13.082 | 4.43 | 31.5 | 509 | 1.000 | 12.728 / 0.354 / 0.000 / 0.000 | 0.212 | - | 0.0 | 72a8c28 (clean) |
+| 20261201-224851-9e100e | PierHarbor | pier-inspection | no | completed | 274.71 | 552.4 | 0.54 | 14.266 | 4.83 | 32.5 | 526 | 1.000 | 13.911 / 0.355 / 0.000 / 0.000 | 0.214 | - | 0.0 | 72a8c28 (clean) |
+| 20261201-225807-717040 | SimpleUnderwater | out-and-back | no | completed | 159.39 | 241.5 | 0.72 | 9.203 | 3.11 | 27.8 | 454 | 1.000 | 8.997 / 0.206 / 0.000 / 0.000 | 0.149 | - | 0.0 | 72a8c28 (clean) |
+| 20261201-230427-612bf3 | SimpleUnderwater | inspection | no | completed | 125.38 | 199.4 | 0.70 | 1.303 | 0.43 | 5.2 | 87 | 1.000 | 0.602 / 0.162 / 0.038 / 0.500 | 0.003 | - | 0.0 | 50041b2 (clean) |
+| 20261201-230754-64ce0e | SimpleUnderwater | inspection | no | completed | 125.38 | 187.2 | 0.74 | 1.303 | 0.43 | 5.2 | 87 | 1.000 | 0.602 / 0.162 / 0.038 / 0.500 | 0.003 | - | 0.0 | 50041b2 (clean) |
 
 ## Runs repeated with the same world, plan and configuration
 
 | Runs | Plan | Commits | Window shown | Terminal energy spread (Wh) | Identical categories | Identical phase log |
 | --- | --- | --- | --- | --- | --- | --- |
-| 20261127-113629-1f9e17-native-inspection-auto, 20261127-114449-5aabbd-native-inspection-auto | inspection | eb926d3, eb926d3 | no, no | 0 | yes | yes |
+| 20261127-113629-1f9e17-native-inspection-auto, 20261127-114449-5aabbd-native-inspection-auto, 20261201-230427-612bf3-native-benchmark-default-inspection, 20261201-230754-64ce0e-native-benchmark-default-inspection | inspection | eb926d3, eb926d3, 50041b2, 50041b2 | no, no, no, no | 0 | yes | yes |
+| 20261201-163553-19e700-native-viewport-False, 20261201-225807-717040-native-benchmark-out-and-back | out-and-back | 0c42e12, 72a8c28 | no, no | 0 | yes | yes |
 | 20261201-164038-9fba01-native-seabed-survey-hidden, 20261201-180431-be8819-native-seabed-survey-auto | seabed-survey | 0c42e12, 0c42e12 | no, yes | 0 | yes | yes |
+| 20261201-165106-f2bc2b-native-dam-inspection-hidden, 20261201-223503-98903f-native-benchmark-dam-inspection | dam-inspection | 0c42e12, 72a8c28 | no, no | 0 | yes | yes |
+| 20261201-165732-993410-native-pier-inspection-hidden, 20261201-224851-9e100e-native-benchmark-pier-inspection | pier-inspection | 0c42e12, 72a8c28 | no, no | 0 | yes | yes |
+| 20261201-201806-876ec9-native-seabed-survey-corrected, 20261201-224114-a91f04-native-benchmark-seabed-survey | seabed-survey | 14ca7fe, 72a8c28 | no, no | 0 | yes | yes |
 
 ## Launcher checks (`tools/native_smoke.py`)
 
 | Check | Runs | Result | Commit |
 | --- | --- | --- | --- |
-| components | 20261126-194419-dcd652-native-still-water | delta_W 30; expected_delta_W 30 | 2f702c8 (dirty, holoenergy/native untracked) |
-| default_mission | 20261126-194230-c12c68-native-default-mission | outcome completed; sim_time_s 51.31; terminal_energy_Wh 0.3811; soc_loss 0.001263 | 2f702c8 (dirty, holoenergy/native untracked) |
-| drift_current | 20261126-194529-0b5e5c-native-drift-current | drift 0.1893 m/s in 0.30 m/s current (ratio 0.631); propulsion 0.000 Wh | 2f702c8 (dirty, holoenergy/native untracked) |
-| manual | 20261126-195158-a6711a-native-manual-synthetic | status_sequence ['waiting_for_input', 'active', 'input_lost', 'active']; input_lost_ticks 76; input_lost_max_abs_wrench 0 | 2f702c8 (dirty, holoenergy/native untracked) |
-| power_limit | 20261126-195031-e527b3-native-power-limit-nominal, 20261126-195114-2a3054-native-power-limit-limited | min derating 0.123, limited ticks 78.3 %, applied/commanded 0.198, distance 2.52 m against 5.63 m unlimited | 2f702c8 (dirty, holoenergy/native untracked) |
-| soc | 20261126-194419-dcd652-native-still-water | relative_error 1.105e-12 | 2f702c8 (dirty, holoenergy/native untracked) |
-| station_current | 20261126-195413-58c9d6-native-hold-current-astern, 20261126-195619-bf5ff4-native-hold-current-facing | expected drag 16.15 N; applied Fx astern -16.38 N, facing 16.37 N; propulsion 67.0 W astern, 50.1 W facing | 2f702c8 (dirty, holoenergy/native untracked) |
-| still_neutral | 20261126-194419-dcd652-native-still-water | drift_propulsion_Wh 0; drift_displacement_m [0.0, 0.0, 0.0]; max_abs_roll_pitch_deg 0 | 2f702c8 (dirty, holoenergy/native untracked) |
+| components | 20261201-222816-a384cd-native-still-water | delta_W 30; expected_delta_W 30 | 72a8c28 (clean) |
+| default_mission | 20261201-222637-6b83c4-native-default-mission | outcome completed; sim_time_s 51.31; terminal_energy_Wh 0.3811; soc_loss 0.001263 | 72a8c28 (clean) |
+| drift_current | 20261201-222917-bdcf22-native-drift-current | drift 0.1893 m/s in 0.30 m/s current (ratio 0.631); propulsion 0.000 Wh | 72a8c28 (clean) |
+| manual | 20261201-223431-ae30db-native-manual-synthetic | status_sequence ['waiting_for_input', 'active', 'input_lost', 'active']; input_lost_ticks 95; input_lost_max_abs_wrench 0 | 72a8c28 (clean) |
+| power_limit | 20261201-223325-ac2054-native-power-limit-nominal, 20261201-223357-fba4bb-native-power-limit-limited | min derating 0.123, limited ticks 78.3 %, applied/commanded 0.198, distance 2.52 m against 5.63 m unlimited | 72a8c28 (clean) |
+| soc | 20261201-222816-a384cd-native-still-water | relative_error 1.105e-12 | 72a8c28 (clean) |
+| station_current | 20261201-223006-1c49ef-native-hold-current-astern, 20261201-223146-442420-native-hold-current-facing | expected drag 16.15 N; applied Fx astern -16.38 N, facing 16.37 N; propulsion 67.0 W astern, 50.1 W facing | 72a8c28 (clean) |
+| still_neutral | 20261201-222816-a384cd-native-still-water | drift_propulsion_Wh 0; drift_displacement_m [0.0, 0.0, 0.0]; max_abs_roll_pitch_deg 0 | 72a8c28 (clean) |

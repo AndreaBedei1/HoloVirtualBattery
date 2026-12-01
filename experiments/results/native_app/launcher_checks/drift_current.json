@@ -1,9 +1,9 @@
 {
-  "run_id": "20261126-194529-0b5e5c-native-drift-current",
+  "run_id": "20261201-222917-bdcf22-native-drift-current",
   "outcome": "completed",
   "sim_time_s": 25.00000000000111,
-  "wall_time_s": 58.025690100039355,
-  "real_time_factor": 0.6026664194531018,
+  "wall_time_s": 46.689682799973525,
+  "real_time_factor": 0.7079856855301994,
   "binary_sha256": "9575fb022403130844a5758bb72168402cb872e61ddf8146995510a97b064120",
   "mapping": "direct",
   "terminal_energy_Wh": 0.039930555555557114,

@@ -15,11 +15,11 @@
     "propulsion_Wh": 0.0
   },
   "astern": {
-    "run_id": "20261126-195413-58c9d6-native-hold-current-astern",
+    "run_id": "20261201-223006-1c49ef-native-hold-current-astern",
     "outcome": "completed",
     "sim_time_s": 59.99999999999663,
-    "wall_time_s": 121.09685870003887,
-    "real_time_factor": 0.5897250586996235,
+    "wall_time_s": 97.06850799999665,
+    "real_time_factor": 0.7132569498147775,
     "binary_sha256": "9575fb022403130844a5758bb72168402cb872e61ddf8146995510a97b064120",
     "mapping": "direct",
     "terminal_energy_Wh": 1.2302383947827815,
@@ -41,11 +41,11 @@
     "propulsion_Wh": 1.1344050614493817
   },
   "facing": {
-    "run_id": "20261126-195619-bf5ff4-native-hold-current-facing",
+    "run_id": "20261201-223146-442420-native-hold-current-facing",
     "outcome": "completed",
     "sim_time_s": 59.99999999999663,
-    "wall_time_s": 143.03504960006103,
-    "real_time_factor": 0.5060687622571199,
+    "wall_time_s": 95.34661749994848,
+    "real_time_factor": 0.7304088870442359,
     "binary_sha256": "9575fb022403130844a5758bb72168402cb872e61ddf8146995510a97b064120",
     "mapping": "direct",
     "terminal_energy_Wh": 0.9287698565916233,

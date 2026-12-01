@@ -35,11 +35,14 @@ the benchmark; scientific register; no redundancy; no local paths; fix errors):
 
 What remains (author):
 - Length is about 150 words above the 13,500 target.
-- Every EXP15 run records uncommitted changes, and the acceptance tests ran with
-  `holoenergy/native/` untracked. A clean rerun of the four scenarios and the acceptance tests from
-  a tagged commit (one instance, no sonar) would remove this caveat.
+- Resolved 2026-12-01: the acceptance tests and the four scenarios were rerun from clean commit
+  72a8c28 and the default inspection mission twice from 50041b2 (`tools/run_benchmark.py`,
+  `runs/` now git-ignored). All eight tests pass, every scenario is accepted, and every value equals
+  its development run (spread 0 Wh); Table 7 and C43-C47 cite the clean runs, and C48 cites the
+  corrected seabed run together with its clean repeat.
 - The run criteria and the station-keeping spread tolerance (1.0 N after a first 0.64 N failure
-  against 0.5 N) were fixed after the first runs; the paper says so.
+  against 0.5 N) were fixed after the development runs; the clean rerun applied them unchanged, and
+  the paper says so.
 - Not shown: physical validity, another machine, DESERT in native runs, a physical gamepad,
   forward-only thrusters, the HoveringAUV natively, a benchmark run that reaches the power limit
   without an imposed test limit.

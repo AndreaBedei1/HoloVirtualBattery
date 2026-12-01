@@ -1,9 +1,9 @@
 {
-  "run_id": "20261126-194230-c12c68-native-default-mission",
+  "run_id": "20261201-222637-6b83c4-native-default-mission",
   "outcome": "completed",
   "sim_time_s": 51.30999999999836,
-  "wall_time_s": 103.70768110000063,
-  "real_time_factor": 0.601801480966208,
+  "wall_time_s": 94.97656109998934,
+  "real_time_factor": 0.6645953053485633,
   "binary_sha256": "9575fb022403130844a5758bb72168402cb872e61ddf8146995510a97b064120",
   "mapping": "direct",
   "terminal_energy_Wh": 0.38113889691946606,
@@ -87,17 +87,17 @@
   ],
   "telemetry": {
     "runner_counters": {
-      "sent": 806,
+      "sent": 733,
       "dropped": 0
     },
-    "samples_received": 804,
+    "samples_received": 731,
     "events_received": [
       "reset",
       "end_mission"
     ],
-    "max_datagram_bytes": 17428,
+    "max_datagram_bytes": 17441,
     "dashboard_status": "ended",
-    "dashboard_history_points": 805,
+    "dashboard_history_points": 731,
     "native_block_keys": [
       "actuators",
       "components",
@@ -116,6 +116,6 @@
       "sim_time_s",
       "velocity_m_s"
     ],
-    "sample_rate_hz": 7.7525598053314795
+    "sample_rate_hz": 7.696635796598473
   }
 }

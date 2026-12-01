@@ -88,20 +88,25 @@ lights OFF, no current; same resolved-configuration SHA256 in every run), four r
 (`holoenergy/dashboard/presets/`: out-and-back in SimpleUnderwater, dam inspection in Dam, pier
 inspection in PierHarbor, seabed survey in OpenWater), 100 Hz on the drag-checked binary. Acceptance
 tests: eight checks (`tools/native_smoke.py`, criteria in `tests/test_native_holoocean.py`,
-SimpleUnderwater, 2026-11-26, commit 2f702c8 with `holoenergy/native/` untracked). Run criteria
-(fixed after the first runs): no phase ends on a timeout, report closure below 1e-9 Wh, no stall
-(speed below 0.01 m/s with propulsion above 100 W in the sampled rows). Inputs: 16 starts from the
-application (2026-11-26 to 2026-12-01, commits 5b98bfc, eb926d3, 0c42e12, 14ca7fe, all with
-uncommitted changes); the benchmark result for each scenario is its accepted run (claims C46, C48).
+SimpleUnderwater). Run criteria (fixed after the development runs): no phase ends on a timeout,
+report closure below 1e-9 Wh, no stall (speed below 0.01 m/s with propulsion above 100 W in the
+sampled rows). Reported results: a rerun from clean commits with the criteria unchanged, the
+acceptance tests and the four scenarios at 72a8c28 and the default inspection mission twice at
+50041b2 (2026-12-01; `HOLOENERGY_NATIVE=1 uv run pytest tests/test_native_holoocean.py`, then
+`uv run python tools/run_benchmark.py` and `--preset default-inspection default-inspection`).
+Development inputs kept beside them: the first execution of the acceptance tests (2026-11-26,
+2f702c8, `holoenergy/native/` untracked) and 16 starts from the application (2026-11-26 to
+2026-12-01, commits 5b98bfc, eb926d3, 0c42e12, 14ca7fe, all with uncommitted changes), which the
+clean rerun reproduced exactly (claims C43, C46, C47, C48).
 The seabed-survey lanes were shortened from x = 55 m to x = 50 m after two runs met the seabed or
 an object at x = 54-55 m; those runs are used only for repeatability (C47) and as the reason for
 the revision. Six starts with the HoloOcean window shown failed under HoloOcean's fixed 100 s
 world-load wait (a launcher property, not a result).
-Summary: `uv run python tools/summarise_native_runs.py collect runs/gui_e2e/runs --checks
-runs/native_dev` (copies reports and provenance, needs the untracked `runs/` folder), then
+Summary: `uv run python tools/summarise_native_runs.py collect runs/benchmark/runs --checks
+runs/native_dev` (copies reports and provenance from the git-ignored `runs/` folder), then
 `uv run python tools/summarise_native_runs.py build` (repository only) ->
-`experiments/results/native_app/native_app_runs.{json,md}`. Claims C41-C48. Apart from the two
-repeat pairs the runs are single runs on one machine; the per-tick rows are not committed (SHA256
+`experiments/results/native_app/native_app_runs.{json,md}`. Claims C41-C48. Each clean run has at least
+one twin with equal energies (C47), all on one machine; the per-tick rows are not committed (SHA256
 only).
 
 ## What these experiments do not show

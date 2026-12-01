@@ -1,0 +1,365 @@
+{
+  "run_id": "20261201-223503-98903f-native-benchmark-dam-inspection",
+  "mode": "automatic",
+  "holoenergy_version": "0.2.0",
+  "holoocean_version": "2.3.0",
+  "python": "3.10.20",
+  "python_executable": "<holoocean-venv>\\Scripts\\python.exe",
+  "platform": "Windows-10-10.0.26200-SP0",
+  "started_utc": "2026-12-01T21:35:05.561027+00:00",
+  "world": "Dam",
+  "agent_name": "rov0",
+  "agent_type": "BlueROV2",
+  "ticks_per_sec": 100,
+  "mapping": "direct",
+  "compatibility": {
+    "ok": true,
+    "agent_name": "rov0",
+    "agent_type": "BlueROV2",
+    "control_scheme": 0,
+    "mapping": "direct",
+    "configured_actuators": 8,
+    "native_actuators": 8,
+    "backend_index": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "native_clamp_N": 28.75,
+    "vehicle_relation": "representative",
+    "errors": [],
+    "warnings": [
+      "Uncalibrated demo parameters: battery.capacity_temperature_curve, battery.max_current_temperature_curve, battery.ocv_curve, battery.resistance_temperature_curve, thermal.cooling_coeff_W_per_C, thermal.derating_temperature_C, thermal.thermal_capacity_J_per_C"
+    ],
+    "notes": [
+      "direct: the configured 8 actuators are the HoloOcean BlueROV2 thrusters (same positions and directions)"
+    ]
+  },
+  "scenario": {
+    "name": "HoloEnergy-Dam-BlueROV2",
+    "package_name": "Ocean",
+    "world": "Dam",
+    "main_agent": "rov0",
+    "ticks_per_sec": 100,
+    "frames_per_sec": false,
+    "agents": [
+      {
+        "agent_name": "rov0",
+        "agent_type": "BlueROV2",
+        "control_scheme": 0,
+        "location": [
+          31.5,
+          91.5,
+          -37.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          -135.0
+        ],
+        "sensors": [
+          {
+            "sensor_type": "PoseSensor"
+          },
+          {
+            "sensor_type": "VelocitySensor"
+          },
+          {
+            "sensor_type": "DynamicsSensor",
+            "configuration": {
+              "UseCOM": true,
+              "UseRPY": true
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "scenario_notes": [],
+  "control_contract": {
+    "agent_type": "BlueROV2",
+    "agent_name": "rov0",
+    "control_scheme": 0,
+    "action_units": "force_N",
+    "thruster_count": 8,
+    "dt_s": 0.01
+  },
+  "plan": {
+    "name": "dam-inspection",
+    "description": null,
+    "environment": {},
+    "phases": [
+      {
+        "name": "approach",
+        "objective": {
+          "type": "goto",
+          "target": [
+            45.0,
+            91.5,
+            -37.0
+          ],
+          "speed_m_s": 0.5,
+          "yaw_deg": 0.0
+        },
+        "transition": {
+          "type": "arrival",
+          "tolerance_m": 0.5,
+          "speed_tolerance_m_s": 0.1,
+          "timeout_s": 90.0
+        },
+        "component_states": {
+          "camera": "OFF",
+          "light_1": "OFF",
+          "light_2": "OFF"
+        }
+      },
+      {
+        "name": "sweep_upper",
+        "objective": {
+          "type": "goto",
+          "target": [
+            45.0,
+            71.5,
+            -37.0
+          ],
+          "speed_m_s": 0.4,
+          "yaw_deg": 0.0
+        },
+        "transition": {
+          "type": "arrival",
+          "tolerance_m": 0.5,
+          "speed_tolerance_m_s": 0.1,
+          "timeout_s": 120.0
+        },
+        "component_states": {}
+      },
+      {
+        "name": "step_down",
+        "objective": {
+          "type": "goto",
+          "target": [
+            45.0,
+            71.5,
+            -40.0
+          ],
+          "speed_m_s": 0.2,
+          "yaw_deg": 0.0
+        },
+        "transition": {
+          "type": "arrival",
+          "tolerance_m": 0.5,
+          "speed_tolerance_m_s": 0.1,
+          "timeout_s": 60.0
+        },
+        "component_states": {}
+      },
+      {
+        "name": "sweep_lower",
+        "objective": {
+          "type": "goto",
+          "target": [
+            45.0,
+            91.5,
+            -40.0
+          ],
+          "speed_m_s": 0.4,
+          "yaw_deg": 0.0
+        },
+        "transition": {
+          "type": "arrival",
+          "tolerance_m": 0.5,
+          "speed_tolerance_m_s": 0.1,
+          "timeout_s": 120.0
+        },
+        "component_states": {}
+      },
+      {
+        "name": "return",
+        "objective": {
+          "type": "return",
+          "speed_m_s": 0.5,
+          "yaw_deg": 180.0
+        },
+        "transition": {
+          "type": "arrival",
+          "tolerance_m": 0.5,
+          "speed_tolerance_m_s": 0.1,
+          "timeout_s": 120.0
+        },
+        "component_states": {}
+      }
+    ]
+  },
+  "show_viewport": false,
+  "realtime": false,
+  "max_duration_s": 510.0,
+  "max_wall_time_s": 2130.0,
+  "binary_path": "<holoocean-package>\\Windows\\Holodeck\\Binaries\\Win64\\Holodeck.exe",
+  "binary_sha256": "9575fb022403130844a5758bb72168402cb872e61ddf8146995510a97b064120",
+  "binary_size_bytes": 255722496,
+  "package_root": "<holoocean-package>",
+  "package_config_sha256": "f9830d1a259645a8671e26a614c5e8be8750afe7c0ccba4612ed84e01d660bcd",
+  "build_manifest_sha256": "219b74d4925a5fa1a4e9ad58e2a2031d60d47e6a2730d6b2715976b815dc234a",
+  "build_variant": "patched-after",
+  "build_source_commit": "49e70552dfd97273b7dfbe755fbe65d7738b24b7",
+  "build_patch_sha256": "00f1b30383f4f40544a44c8660b84c4ade31c25bf6409b0d662a21728ab488fa",
+  "other_holodeck_processes": [],
+  "instance_uuid": "345416b9-4850-41cc-8802-e307d37619db",
+  "holodeck_pid": 84244,
+  "simulation_wall_s": 353.5762684000656,
+  "outcome": "completed",
+  "partial": false,
+  "error": null,
+  "wall_time_s": 365.8975268000504,
+  "finished_utc": "2026-12-01T21:41:11.343678+00:00",
+  "sim_time_s": 235.30999999993097,
+  "ticks": 23531,
+  "env_step_wall_s": 333.52713962004054,
+  "real_time_factor": 0.7055197974833469,
+  "phase_log": [
+    {
+      "name": "approach",
+      "objective": "goto",
+      "start_s": 0.0,
+      "end_s": 44.31999999999975,
+      "outcome": "arrived",
+      "current_m_s": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "sweep_upper",
+      "objective": "goto",
+      "start_s": 44.31999999999975,
+      "end_s": 108.32000000001851,
+      "outcome": "arrived",
+      "current_m_s": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "step_down",
+      "objective": "goto",
+      "start_s": 108.32000000001851,
+      "end_s": 126.36000000002774,
+      "outcome": "arrived",
+      "current_m_s": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "sweep_lower",
+      "objective": "goto",
+      "start_s": 126.36000000002774,
+      "end_s": 190.35999999997185,
+      "outcome": "arrived",
+      "current_m_s": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "return",
+      "objective": "return",
+      "start_s": 190.35999999997185,
+      "end_s": 235.30999999993097,
+      "outcome": "arrived",
+      "current_m_s": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  ],
+  "events": [
+    {
+      "t_s": 0.0,
+      "type": "current",
+      "current_m_s": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "t_s": 0.0,
+      "type": "phase",
+      "phase": "approach",
+      "objective": "goto"
+    },
+    {
+      "t_s": 0.0,
+      "type": "state",
+      "component": "camera",
+      "state": "OFF",
+      "source": "phase approach"
+    },
+    {
+      "t_s": 0.0,
+      "type": "state",
+      "component": "light_1",
+      "state": "OFF",
+      "source": "phase approach"
+    },
+    {
+      "t_s": 0.0,
+      "type": "state",
+      "component": "light_2",
+      "state": "OFF",
+      "source": "phase approach"
+    },
+    {
+      "t_s": 44.31999999999975,
+      "type": "phase",
+      "phase": "sweep_upper",
+      "objective": "goto"
+    },
+    {
+      "t_s": 108.32000000001851,
+      "type": "phase",
+      "phase": "step_down",
+      "objective": "goto"
+    },
+    {
+      "t_s": 126.36000000002774,
+      "type": "phase",
+      "phase": "sweep_lower",
+      "objective": "goto"
+    },
+    {
+      "t_s": 190.35999999997185,
+      "type": "phase",
+      "phase": "return",
+      "objective": "return"
+    }
+  ],
+  "last_command_error": null,
+  "rows_written": 2354,
+  "control_channel": {
+    "port": 54019,
+    "accepted": 363,
+    "rejected": 0,
+    "last_rejection": null
+  },
+  "telemetry": {
+    "sent": 3150,
+    "dropped": 0
+  },
+  "status_channel": {
+    "sent": 690,
+    "failed": 0,
+    "last_failure": null
+  }
+}

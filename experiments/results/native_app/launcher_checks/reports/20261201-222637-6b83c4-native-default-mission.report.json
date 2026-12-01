@@ -1,58 +1,60 @@
 {
-  "run_id": "20261126-195114-2a3054-native-power-limit-limited",
+  "run_id": "20261201-222637-6b83c4-native-default-mission",
   "profile": {
     "profile_id": "bluerov2-heavy",
     "profile_version": "0.2.0",
     "vehicle": "BlueROV2 Heavy (HoloOcean 2.3.0)"
   },
-  "duration_s": 14.999999999999725,
-  "terminal_energy_Wh": 0.09305268589162305,
-  "total_ocv_work_Wh": 0.09315742358824677,
+  "duration_s": 51.30999999999836,
+  "terminal_energy_Wh": 0.38113889691946606,
+  "total_ocv_work_Wh": 0.3818550715143367,
   "soc_initial": 1.0,
-  "soc_final": 0.9996919228004187,
-  "peak_current_A": 1.4999999999999565,
-  "minimum_voltage_V": 16.77821792569532,
+  "soc_final": 0.998736966963629,
+  "peak_current_A": 4.525975366757567,
+  "minimum_voltage_V": 16.733786044855144,
   "category_energy_Wh": {
-    "propulsion": 0.06909435255828958,
-    "sensors": 0.004583333333333409,
-    "compute": 0.019375000000000062,
+    "propulsion": 0.2575187580305742,
+    "sensors": 0.015678055555553648,
+    "compute": 0.06627541666667164,
     "communications": 0.0,
-    "auxiliaries": 0.0,
-    "converters": -5.921189464667502e-20,
-    "battery_losses": 0.00010473769662371979
+    "auxiliaries": 0.04166666666666658,
+    "converters": -1.381610875089084e-19,
+    "battery_losses": 0.0007161745948706318
   },
   "device_energy_Wh": {
-    "V1": 0.0,
-    "V2": 0.0,
-    "V3": 0.0,
-    "V4": 0.0,
-    "H1": 0.017273588139572395,
-    "H2": 0.017273588139572395,
-    "H3": 0.017273588139572395,
-    "H4": 0.017273588139572395,
-    "navigator": 0.003125000000000104,
-    "companion_computer": 0.016249999999999903,
-    "camera": 0.004583333333333409,
-    "light_1": 0.0,
-    "light_2": 0.0,
+    "V1": 0.01267093730927636,
+    "V2": 0.012670937309276426,
+    "V3": 0.012670937308853918,
+    "V4": 0.012670937308853884,
+    "H1": 0.05170875219857851,
+    "H2": 0.05170875219857864,
+    "H3": 0.0517087521985785,
+    "H4": 0.05170875219857864,
+    "navigator": 0.010689583333332767,
+    "companion_computer": 0.05558583333333898,
+    "camera": 0.015678055555553648,
+    "light_1": 0.02083333333333329,
+    "light_2": 0.02083333333333329,
     "tether_interface": 0.0,
     "esc_standby": 0.0
   },
   "device_state_energy_Wh": {
     "navigator": {
-      "ACTIVE": 0.003125000000000104
+      "ACTIVE": 0.010689583333332767
     },
     "companion_computer": {
-      "VIDEO": 0.016249999999999903
+      "VIDEO": 0.05558583333333898
     },
     "camera": {
-      "ACTIVE": 0.004583333333333409
+      "ACTIVE": 0.015678055555553648
     },
     "light_1": {
-      "OFF": 0.0
+      "OFF": 0.0,
+      "ACTIVE": 0.02083333333333329
     },
     "light_2": {
-      "OFF": 0.0
+      "OFF": 0.0,
+      "ACTIVE": 0.02083333333333329
     },
     "tether_interface": {
       "OFF": 0.0
@@ -61,60 +63,80 @@
       "OFF": 0.0
     },
     "V1": {
-      "THRUST": 0.0
+      "THRUST": 0.01267093730927636
     },
     "V2": {
-      "THRUST": 0.0
+      "THRUST": 0.012670937309276426
     },
     "V3": {
-      "THRUST": 0.0
+      "THRUST": 0.012670937308853918
     },
     "V4": {
-      "THRUST": 0.0
+      "THRUST": 0.012670937308853884
     },
     "H1": {
-      "THRUST": 0.017273588139572395
+      "THRUST": 0.05170875219857851
     },
     "H2": {
-      "THRUST": 0.017273588139572395
+      "THRUST": 0.05170875219857864
     },
     "H3": {
-      "THRUST": 0.017273588139572395
+      "THRUST": 0.0517087521985785
     },
     "H4": {
-      "THRUST": 0.017273588139572395
+      "THRUST": 0.05170875219857864
     }
   },
   "phases": {
-    "go": {
-      "duration_s": 14.999999999999725,
-      "terminal_energy_Wh": 0.09305268589162283,
-      "battery_losses_Wh": 0.00010473769662371979
+    "descend": {
+      "duration_s": 8.359999999999866,
+      "terminal_energy_Wh": 0.03161828293373409,
+      "battery_losses_Wh": 2.232534505099955e-05
+    },
+    "transit": {
+      "duration_s": 16.659999999999805,
+      "terminal_energy_Wh": 0.11909018995742011,
+      "battery_losses_Wh": 0.0002035582544566411
+    },
+    "inspect": {
+      "duration_s": 4.999999999999938,
+      "terminal_energy_Wh": 0.05494668437946719,
+      "battery_losses_Wh": 0.00010287896581078124
+    },
+    "return": {
+      "duration_s": 18.29000000000006,
+      "terminal_energy_Wh": 0.1665386025390534,
+      "battery_losses_Wh": 0.0003827281568128648
+    },
+    "final_hold": {
+      "duration_s": 2.99999999999998,
+      "terminal_energy_Wh": 0.008945137109788637,
+      "battery_losses_Wh": 4.683872739344798e-06
     }
   },
   "evidence": {
     "energy_Wh": {
-      "A": 0.007708333333333513,
-      "B": 0.08534435255828948,
-      "C": 0.00010473769662371979,
-      "D": -5.921189464667502e-20
+      "A": 0.068034305555553,
+      "B": 0.31310459136391383,
+      "C": 0.0007161745948706318,
+      "D": -1.381610875089084e-19
     },
     "share_percent": {
-      "A": 8.274523957858836,
-      "B": 91.61304517770822,
-      "C": 0.11243086443293834,
-      "D": -6.356111232572295e-17
+      "A": 17.816787213469947,
+      "B": 81.99566137022164,
+      "C": 0.18755141630841,
+      "D": -3.618155101646225e-17
     },
-    "total_Wh": 0.09315742358824672,
+    "total_Wh": 0.38185507151433745,
     "definition": "Share of predicted energy whose electrical power model parameters carry each evidence grade; vehicle hydrodynamics are simulator-owned and excluded.",
-    "upper_bound_energy_Wh": 0.004583333333333409,
-    "upper_bound_share_percent": 4.919987218186301,
+    "upper_bound_energy_Wh": 0.05734472222222023,
+    "upper_bound_share_percent": 15.017404900452426,
     "proxy_energy_Wh": 0.0,
     "voltage_dependence": {
       "bus_voltage": "L1 OCV(SOC) - I R",
       "ocv_record": "bluerobotics_4s_18ah.ocv_curve",
       "ocv_grade": "D",
-      "voltage_dependent_energy_Wh": 0.0691990902549133,
+      "voltage_dependent_energy_Wh": 0.25823493262544545,
       "note": "propulsion and battery-loss energy depend on the bus voltage; the OCV curve is a placeholder (grade D)"
     },
     "proxy_share_percent": 0.0,
@@ -168,8 +190,8 @@
       "external_consistency": "conflicting",
       "validation": "absent",
       "notes": "EXP9 - published BlueROV2 resistance gives 0.11-0.22x (restrained standard) or 0.87-1.29x (identified Heavy) the HoloOcean propulsion power; the two references disagree by 6-9x.",
-      "dependent_energy_Wh": 0.06909435255828958,
-      "dependent_share_percent": 74.16945413141173,
+      "dependent_energy_Wh": 0.25751875803057483,
+      "dependent_share_percent": 67.43887334252828,
       "meaning": "energy whose value follows the dynamics model (the thrust demand); the grade shares above describe the electrical models only"
     },
     "scientific_warnings": [
@@ -195,16 +217,36 @@
         "states": [
           "ACTIVE"
         ],
-        "energy_Wh": 0.004583333333333409,
-        "share_percent": 4.919987218186301,
+        "energy_Wh": 0.015678055555553648,
+        "share_percent": 4.105760725758748,
+        "effect": "published maximum used as the value: biases the estimate upward"
+      },
+      {
+        "kind": "upper_bound_only",
+        "subject": "light_1",
+        "states": [
+          "ACTIVE"
+        ],
+        "energy_Wh": 0.02083333333333329,
+        "share_percent": 5.455822087346839,
+        "effect": "published maximum used as the value: biases the estimate upward"
+      },
+      {
+        "kind": "upper_bound_only",
+        "subject": "light_2",
+        "states": [
+          "ACTIVE"
+        ],
+        "energy_Wh": 0.02083333333333329,
+        "share_percent": 5.455822087346839,
         "effect": "published maximum used as the value: biases the estimate upward"
       },
       {
         "kind": "proxy",
         "subject": "battery_losses",
         "states": [],
-        "energy_Wh": 0.00010473769662371979,
-        "share_percent": 0.11243086443293834,
+        "energy_Wh": 0.0007161745948706318,
+        "share_percent": 0.18755141630841,
         "effect": "evidence for a different but related device or condition"
       },
       {
@@ -219,8 +261,8 @@
         "kind": "conversion_unverified",
         "subject": "payload rail",
         "states": [],
-        "energy_Wh": 0.023958333333333415,
-        "share_percent": 25.71811500415533,
+        "energy_Wh": 0.12362013888889198,
+        "share_percent": 32.3735752411633,
         "effect": "payload rail efficiency 1 has no evidence: conversion loss is not modelled from evidence and the energy of its loads is a lower bound"
       }
     ]
@@ -228,12 +270,14 @@
   "intervals": {
     "method": "Propagate published parameter ranges to mission energy (deterministic interval analysis).",
     "terminal_energy_Wh": {
-      "nominal": 0.09305268589162305,
-      "low": 0.09305268589162305,
-      "high": 0.09472976922495638,
+      "nominal": 0.38113889691946606,
+      "low": 0.38113889691946606,
+      "high": 0.3868756399750221,
       "open_low": [
         "camera.ACTIVE",
         "companion_computer.VIDEO",
+        "light_1.ACTIVE",
+        "light_2.ACTIVE",
         "navigator.ACTIVE"
       ],
       "open_high": [
@@ -247,11 +291,11 @@
         "esc_standby.unconfigured"
       ]
     },
-    "total_ocv_work_Wh_nominal": 0.09315742358824677,
+    "total_ocv_work_Wh_nominal": 0.3818550715143367,
     "battery_losses": {
       "record": "bluerobotics_4s_18ah.dc_resistance_cell_derived",
       "interval_Wh": [
-        9.425604602104506e-05,
+        0.0006445032471522014,
         null
       ],
       "open_upper": true,
@@ -261,7 +305,7 @@
       {
         "device": "navigator",
         "state": "ACTIVE",
-        "energy_Wh": 0.003125000000000104,
+        "energy_Wh": 0.010689583333332767,
         "rail": "payload",
         "scale": 1.0,
         "grade": "A",
@@ -274,7 +318,7 @@
       {
         "device": "companion_computer",
         "state": "VIDEO",
-        "energy_Wh": 0.016249999999999903,
+        "energy_Wh": 0.05558583333333898,
         "rail": "payload",
         "scale": 1.0,
         "grade": "B",
@@ -287,7 +331,7 @@
       {
         "device": "camera",
         "state": "ACTIVE",
-        "energy_Wh": 0.004583333333333409,
+        "energy_Wh": 0.015678055555553648,
         "rail": "payload",
         "scale": 1.0,
         "grade": "A",
@@ -296,13 +340,75 @@
           null,
           1.0
         ]
+      },
+      {
+        "device": "light_1",
+        "state": "ACTIVE",
+        "energy_Wh": 0.02083333333333329,
+        "rail": "payload",
+        "scale": 1.0,
+        "grade": "A",
+        "record": "bluerobotics_lumen.power_full",
+        "ratio": [
+          null,
+          1.0
+        ]
+      },
+      {
+        "device": "light_2",
+        "state": "ACTIVE",
+        "energy_Wh": 0.02083333333333329,
+        "rail": "payload",
+        "scale": 1.0,
+        "grade": "A",
+        "record": "bluerobotics_lumen.power_full",
+        "ratio": [
+          null,
+          1.0
+        ]
       }
     ],
     "point_contributions": [
       {
+        "device": "V1",
+        "state": "THRUST",
+        "energy_Wh": 0.01267093730927636,
+        "rail": "propulsion",
+        "scale": 1.0,
+        "grade": "B",
+        "voltage_grade": "D"
+      },
+      {
+        "device": "V2",
+        "state": "THRUST",
+        "energy_Wh": 0.012670937309276426,
+        "rail": "propulsion",
+        "scale": 1.0,
+        "grade": "B",
+        "voltage_grade": "D"
+      },
+      {
+        "device": "V3",
+        "state": "THRUST",
+        "energy_Wh": 0.012670937308853918,
+        "rail": "propulsion",
+        "scale": 1.0,
+        "grade": "B",
+        "voltage_grade": "D"
+      },
+      {
+        "device": "V4",
+        "state": "THRUST",
+        "energy_Wh": 0.012670937308853884,
+        "rail": "propulsion",
+        "scale": 1.0,
+        "grade": "B",
+        "voltage_grade": "D"
+      },
+      {
         "device": "H1",
         "state": "THRUST",
-        "energy_Wh": 0.017273588139572395,
+        "energy_Wh": 0.05170875219857851,
         "rail": "propulsion",
         "scale": 1.0,
         "grade": "B",
@@ -311,7 +417,7 @@
       {
         "device": "H2",
         "state": "THRUST",
-        "energy_Wh": 0.017273588139572395,
+        "energy_Wh": 0.05170875219857864,
         "rail": "propulsion",
         "scale": 1.0,
         "grade": "B",
@@ -320,7 +426,7 @@
       {
         "device": "H3",
         "state": "THRUST",
-        "energy_Wh": 0.017273588139572395,
+        "energy_Wh": 0.0517087521985785,
         "rail": "propulsion",
         "scale": 1.0,
         "grade": "B",
@@ -329,7 +435,7 @@
       {
         "device": "H4",
         "state": "THRUST",
-        "energy_Wh": 0.017273588139572395,
+        "energy_Wh": 0.05170875219857864,
         "rail": "propulsion",
         "scale": 1.0,
         "grade": "B",
@@ -382,12 +488,12 @@
   "provenance": {
     "holoenergy_version": "0.2.0",
     "git": {
-      "commit": "2f702c822fe725df11ca39b1b4ad976d4c1493b9",
-      "dirty": true,
-      "working_tree_status": "M  docs/ui_quickstart.md\nM  holoenergy/analysis/replay.py\nD  holoenergy/dashboard/api.py\nM  holoenergy/dashboard/server.py\nM  holoenergy/dashboard/static/app.css\nD  holoenergy/dashboard/static/app.js\nM  holoenergy/dashboard/static/index.html\nM  holoenergy/evidence/data/sources.yaml\nM  holoenergy/preflight.py\nM  holoenergy/profiles/hardware_index.yaml\nM  holoenergy/robot.py\nM  pyproject.toml\nM  tests/test_hardware_library.py\nM  tests/test_round3_evidence.py\nM  tests/test_ui_playwright.py\nM  tools/check_installed_wheel.py\nM  tools/ui_audit.py\n?? docs/app/\n?? docs/ui_review/screenshots/before_redesign/\n?? holoenergy/dashboard/api/\n?? holoenergy/dashboard/routes.py\n?? holoenergy/dashboard/static/favicon.svg\n?? holoenergy/dashboard/static/js/\n?? holoenergy/dashboard/store.py\n?? holoenergy/evidence/data/parameters/catalogue_2026_11c.yaml\n?? holoenergy/native/\n?? holoenergy/profiles/components/advancednavigation_certus_oem.yaml\n?? holoenergy/profiles/components/blueprint_oculus_m1200d.yaml\n?? holoenergy/profiles/components/bluerobotics_bar30.yaml\n?? holoenergy/profiles/components/bluerobotics_celsius.yaml\n?? holoenergy/profiles/components/bluerobotics_fathom_x.yaml\n?? holoenergy/profiles/components/bluerobotics_newton_gripper.yaml\n?? holoenergy/profiles/components/cerulean_omniscan_450_ss.yaml\n?? holoenergy/profiles/components/cerulean_tracker_650.yaml\n?? holoenergy/profiles/components/imagenex_852.yaml\n?? holoenergy/profiles/components/jetson_orin_nano.yaml\n?? holoenergy/profiles/components/nortek_dvl1000_300m.yaml\n?? holoenergy/profiles/components/nortek_nucleus1000.yaml\n?? holoenergy/profiles/components/raspberry_pi_5.yaml\n?? holoenergy/profiles/components/teledyne_blueview_m900_2250.yaml\n?? holoenergy/profiles/components/teledyne_pathfinder_600khz.yaml\n?? holoenergy/profiles/components/ublox_neo_m8n.yaml\n?? holoenergy/profiles/components/waterlinked_dvl_a125.yaml\n?? holoenergy/profiles/components/waterlinked_ugps_g2.yaml\n?? holoenergy/profiles/components/xsens_mti_630.yaml\n?? runs/\n?? tests/native_fake_runner.py\n?? tests/native_fakes.py\n?? tests/test_dashboard_projects.py\n?? tests/test_native_control.py\n?? tests/test_native_hardening.py\n?? tests/test_native_holoocean.py\n?? tests/test_native_manual.py\n?? tests/test_native_plan.py\n?? tests/test_native_runjob.py\n?? tests/test_native_scenario.py\n?? tests/test_native_session.py\n?? tools/native_smoke.py"
+      "commit": "72a8c28fbae7609b43c6f9024b49c3aae659c974",
+      "dirty": false,
+      "working_tree_status": ""
     },
     "holoocean_version": "2.3.0",
-    "resolved_config_sha256": "02ac5936731659b7c1a0ae5db9e4be735e27b7d69b00e448ad1a40b3f1072111",
+    "resolved_config_sha256": "7a309a8c41cf51a9a08fb0dd6045e86fc05a19ae9d93f25b795c0349776fcc27",
     "random_seed": null,
     "scenario": null,
     "python_version": "3.10.20",
@@ -423,25 +529,71 @@
     "Simulation output; physical validation is not implied.",
     "Terminal energy = propulsion + sensors + compute + communications + auxiliaries + converter losses; total OCV work adds battery losses."
   ],
-  "soc_loss": 0.0003080771995812581,
-  "label": "power-limit-limited",
+  "soc_loss": 0.0012630330363709863,
+  "label": "default-mission",
   "mode": "holoocean",
   "native_mode": "automatic",
   "project_id": null,
   "robot": {
-    "profile": "package:vehicles/bluerov2_heavy_holoocean.yaml",
-    "battery": {
-      "max_current_A": 1.5
-    }
+    "profile": "package:vehicles/bluerov2_heavy_holoocean.yaml"
   },
   "mission": {
     "schema_version": 1,
-    "name": "sprint",
+    "name": "default inspection",
     "phases": [
       {
-        "name": "go",
-        "duration_s": 14.999999999999725,
-        "action": "goto",
+        "name": "descend",
+        "duration_s": 8.359999999999866,
+        "action": "depth",
+        "current_m_s": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "name": "transit",
+        "duration_s": 16.660000000001247,
+        "action": "transit",
+        "current_m_s": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "name": "inspect",
+        "duration_s": 5.000000000000782,
+        "action": "hold",
+        "component_states": {
+          "camera": "ACTIVE",
+          "light_1": "ACTIVE",
+          "light_2": "ACTIVE"
+        },
+        "current_m_s": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "name": "return",
+        "duration_s": 18.289999999997065,
+        "action": "return",
+        "component_states": {
+          "light_1": "OFF",
+          "light_2": "OFF"
+        },
+        "current_m_s": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "name": "final_hold",
+        "duration_s": 2.999999999999403,
+        "action": "hold",
         "current_m_s": [
           0.0,
           0.0,
@@ -451,24 +603,81 @@
     ]
   },
   "native_plan": {
-    "name": "sprint",
-    "description": null,
+    "name": "default inspection",
+    "description": "Descend, transit, hold station inspecting (camera + lights on), return, hold.",
     "environment": {},
     "phases": [
       {
-        "name": "go",
+        "name": "descend",
         "objective": {
-          "type": "goto",
-          "target": [
-            6.0,
-            0.0,
-            -5.0
-          ],
-          "speed_m_s": 0.6
+          "type": "depth",
+          "depth_change_m": 1.0,
+          "speed_m_s": 0.2
+        },
+        "transition": {
+          "type": "arrival",
+          "tolerance_m": 0.3,
+          "speed_tolerance_m_s": 0.1,
+          "timeout_s": 90.0
+        },
+        "component_states": {}
+      },
+      {
+        "name": "transit",
+        "objective": {
+          "type": "transit",
+          "heading_deg": 0.0,
+          "distance_m": 2.0,
+          "speed_m_s": 0.25
+        },
+        "transition": {
+          "type": "arrival",
+          "tolerance_m": 0.3,
+          "speed_tolerance_m_s": 0.1,
+          "timeout_s": 90.0
+        },
+        "component_states": {}
+      },
+      {
+        "name": "inspect",
+        "objective": {
+          "type": "hold"
         },
         "transition": {
           "type": "time",
-          "duration_s": 15.0
+          "duration_s": 5.0
+        },
+        "component_states": {
+          "camera": "ACTIVE",
+          "light_1": "ACTIVE",
+          "light_2": "ACTIVE"
+        }
+      },
+      {
+        "name": "return",
+        "objective": {
+          "type": "return",
+          "speed_m_s": 0.25
+        },
+        "transition": {
+          "type": "arrival",
+          "tolerance_m": 0.3,
+          "speed_tolerance_m_s": 0.1,
+          "timeout_s": 90.0
+        },
+        "component_states": {
+          "light_1": "OFF",
+          "light_2": "OFF"
+        }
+      },
+      {
+        "name": "final_hold",
+        "objective": {
+          "type": "hold"
+        },
+        "transition": {
+          "type": "time",
+          "duration_s": 3.0
         },
         "component_states": {}
       }
