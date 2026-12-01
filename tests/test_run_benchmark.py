@@ -28,6 +28,15 @@ def test_benchmark_project_is_the_default_robot_with_the_preset_mission(preset_i
     projects.validate_project(built)
 
 
+def test_default_inspection_is_the_new_project_mission_unchanged():
+    built = run_benchmark.benchmark_project(run_benchmark.DEFAULT_MISSION)
+    reference = projects.new_project()
+    assert built["robot"] == reference["robot"]
+    assert built["mission"] == reference["mission"]
+    assert built["mission"].get("preset") is None
+    projects.validate_project(built)
+
+
 def test_runs_stay_out_of_the_repository():
     assert run_benchmark.RUNS.relative_to(ROOT).parts[0] == "runs"
     assert "runs/" in (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()

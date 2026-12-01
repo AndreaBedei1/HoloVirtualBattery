@@ -2,6 +2,7 @@
 
     uv run python tools/run_benchmark.py                       # all four, window hidden
     uv run python tools/run_benchmark.py --preset seabed-survey
+    uv run python tools/run_benchmark.py --preset default-inspection default-inspection
 
 Each run uses a fresh default project (BlueROV2 Heavy, default equipment and battery) with the
 preset applied exactly as the application applies it, and starts it through the application's
@@ -27,11 +28,14 @@ from holoenergy.dashboard.api.simulation import FINAL, SimulationManager  # noqa
 
 RUNS = ROOT / "runs" / "benchmark" / "runs"
 TELEMETRY_PORT = 18795
+DEFAULT_MISSION = "default-inspection"  # the new project's own mission, no preset applied
 
 
 def benchmark_project(preset_id):
     """A default project with the preset's mission, cleaned as the application cleans it."""
     project = projects.new_project(name=f"Benchmark {preset_id}")
+    if preset_id == DEFAULT_MISSION:
+        return project
     return {
         **project,
         "mission": projects.refit_mission(project, preset_mission(project, preset_id)),
@@ -51,7 +55,7 @@ def run(preset_id, runs_dir=RUNS, viewport=False, poll_s=5.0):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--preset", nargs="*", choices=preset_ids())
+    parser.add_argument("--preset", nargs="*", choices=[*preset_ids(), DEFAULT_MISSION])
     parser.add_argument("--window", action="store_true", help="show the HoloOcean window")
     args = parser.parse_args(argv)
     states = [run(p, viewport=args.window)["state"] for p in args.preset or preset_ids()]
