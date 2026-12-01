@@ -11,3 +11,5 @@ wheel-check/
 runtime-requirements.txt
 # machine-specific paths (see holoenergy.local.example.json)
 holoenergy.local.json
+# application and launcher outputs (runs are collected into experiments/results)
+runs/
