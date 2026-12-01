@@ -5,7 +5,7 @@ paper-critical run starts from a clean committed tree. Each result records the c
 hashes and a SHA256 of every resolved configuration and every trace. The review identifiers (B-01,
 F-03, ...) refer to `docs/reviews/`.
 
-Scope of every native result: HoloOcean 2.3.0 with the drag-units patch (`C:\HOB\packages\patched-after`,
+Scope of every native result: HoloOcean 2.3.0 with the drag-units patch (`<build-root>\packages\patched-after`,
 see `docs/holoocean_patched_build.md`), 100 Hz, BlueROV2 body with `Perfect` mass properties, isotropic
 quadratic drag $\tfrac12\rho C_D A|v_r|v_r$ at the centre of mass plus Unreal linear damping
 $v \leftarrow v(1-c\,\Delta t)$ on the world velocity. These hydrodynamics are simulator properties and
@@ -78,19 +78,31 @@ regenerate them with the native commands below. The same-mission constant-power 
 (`experiments/run_tool_comparison.py`, `tool_comparison.json`) is the weak baseline that EXP13
 replaces.
 
-### EXP15: native mission execution from the application (added 2026-12-01)
+### EXP15: mission-energy benchmark (added 2026-12-01, revised the same day)
 
-Defined after the runs, from runs made while the application and `holoenergy.native` were
-developed; nothing was rerun for the paper and no design was fixed beforehand. Question: do
-missions started from the application run natively end to end, and do power limits reach the
-dynamics? Inputs: eight launcher checks (`tools/native_smoke.py`, SimpleUnderwater, 2026-11-26, commit
-2f702c8 with `holoenergy/native/` untracked) and 15 runs started from the application
-(2026-11-26 to 2026-12-01, commits 5b98bfc, eb926d3, 0c42e12, all with uncommitted changes).
+Defined after its first runs, from runs made while the application and `holoenergy.native` were
+developed; the design was not fixed beforehand. Question: do fixed closed-loop scenarios give
+repeatable mission energies, and do power limits reach the dynamics? Protocol (manuscript Section
+6.5): fixed vehicle (BlueROV2 Heavy profile, direct mapping, placeholder OCV curve, sensors and
+lights OFF, no current; same resolved-configuration SHA256 in every run), four ready scenarios
+(`holoenergy/dashboard/presets/`: out-and-back in SimpleUnderwater, dam inspection in Dam, pier
+inspection in PierHarbor, seabed survey in OpenWater), 100 Hz on the drag-checked binary. Acceptance
+tests: eight checks (`tools/native_smoke.py`, criteria in `tests/test_native_holoocean.py`,
+SimpleUnderwater, 2026-11-26, commit 2f702c8 with `holoenergy/native/` untracked). Run criteria
+(fixed after the first runs): no phase ends on a timeout, report closure below 1e-9 Wh, no stall
+(speed below 0.01 m/s with propulsion above 100 W in the sampled rows). Inputs: 16 starts from the
+application (2026-11-26 to 2026-12-01, commits 5b98bfc, eb926d3, 0c42e12, 14ca7fe, all with
+uncommitted changes); the benchmark result for each scenario is its accepted run (claims C46, C48).
+The seabed-survey lanes were shortened from x = 55 m to x = 50 m after two runs met the seabed or
+an object at x = 54-55 m; those runs are used only for repeatability (C47) and as the reason for
+the revision. Six starts with the HoloOcean window shown failed under HoloOcean's fixed 100 s
+world-load wait (a launcher property, not a result).
 Summary: `uv run python tools/summarise_native_runs.py collect runs/gui_e2e/runs --checks
 runs/native_dev` (copies reports and provenance, needs the untracked `runs/` folder), then
 `uv run python tools/summarise_native_runs.py build` (repository only) ->
-`experiments/results/native_app/native_app_runs.{json,md}`. Claims C41-C48. The runs are
-demonstrations, not repeated trials; the per-tick rows are not committed (SHA256 only).
+`experiments/results/native_app/native_app_runs.{json,md}`. Claims C41-C48. Apart from the two
+repeat pairs the runs are single runs on one machine; the per-tick rows are not committed (SHA256
+only).
 
 ## What these experiments do not show
 
