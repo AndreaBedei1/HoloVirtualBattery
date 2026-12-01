@@ -1,0 +1,436 @@
+{
+  "run_id": "20261201-180431-be8819-native-seabed-survey-auto",
+  "mode": "automatic",
+  "holoenergy_version": "0.2.0",
+  "holoocean_version": "2.3.0",
+  "python": "3.10.20",
+  "python_executable": "F:\\Andrea\\HoloWithDesertCommunications\\.venv\\Scripts\\python.exe",
+  "platform": "Windows-10-10.0.26200-SP0",
+  "started_utc": "2026-12-01T17:04:34.676770+00:00",
+  "world": "OpenWater",
+  "agent_name": "rov0",
+  "agent_type": "BlueROV2",
+  "ticks_per_sec": 100,
+  "mapping": "direct",
+  "compatibility": {
+    "ok": true,
+    "agent_name": "rov0",
+    "agent_type": "BlueROV2",
+    "control_scheme": 0,
+    "mapping": "direct",
+    "configured_actuators": 8,
+    "native_actuators": 8,
+    "backend_index": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "native_clamp_N": 28.75,
+    "vehicle_relation": "representative",
+    "errors": [],
+    "warnings": [
+      "Uncalibrated demo parameters: battery.capacity_temperature_curve, battery.max_current_temperature_curve, battery.ocv_curve, battery.resistance_temperature_curve, thermal.cooling_coeff_W_per_C, thermal.derating_temperature_C, thermal.thermal_capacity_J_per_C"
+    ],
+    "notes": [
+      "direct: the configured 8 actuators are the HoloOcean BlueROV2 thrusters (same positions and directions)"
+    ]
+  },
+  "scenario": {
+    "name": "HoloEnergy-OpenWater-BlueROV2",
+    "package_name": "Ocean",
+    "world": "OpenWater",
+    "main_agent": "rov0",
+    "ticks_per_sec": 100,
+    "frames_per_sec": false,
+    "agents": [
+      {
+        "agent_name": "rov0",
+        "agent_type": "BlueROV2",
+        "control_scheme": 0,
+        "location": [
+          35.0,
+          -40.5,
+          -292.5
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          130.0
+        ],
+        "sensors": [
+          {
+            "sensor_type": "PoseSensor"
+          },
+          {
+            "sensor_type": "VelocitySensor"
+          },
+          {
+            "sensor_type": "DynamicsSensor",
+            "configuration": {
+              "UseCOM": true,
+              "UseRPY": true
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "scenario_notes": [],
+  "control_contract": {
+    "agent_type": "BlueROV2",
+    "agent_name": "rov0",
+    "control_scheme": 0,
+    "action_units": "force_N",
+    "thruster_count": 8,
+    "dt_s": 0.01
+  },
+  "plan": {
+    "name": "seabed-survey",
+    "description": null,
+    "environment": {},
+    "phases": [
+      {
+        "name": "to_survey_depth",
+        "objective": {
+          "type": "depth",
+          "depth_m": 290.0,
+          "speed_m_s": 0.2
+        },
+        "transition": {
+          "type": "arrival",
+          "tolerance_m": 0.5,
+          "speed_tolerance_m_s": 0.1,
+          "timeout_s": 60.0
+        },
+        "component_states": {
+          "camera": "OFF",
+          "light_1": "OFF",
+          "light_2": "OFF"
+        }
+      },
+      {
+        "name": "lane_1",
+        "objective": {
+          "type": "goto",
+          "target": [
+            55.0,
+            -40.5,
+            -290.0
+          ],
+          "speed_m_s": 0.5,
+          "yaw_deg": 0.0
+        },
+        "transition": {
+          "type": "arrival",
+          "tolerance_m": 0.5,
+          "speed_tolerance_m_s": 0.1,
+          "timeout_s": 100.0
+        },
+        "component_states": {}
+      },
+      {
+        "name": "shift_1",
+        "objective": {
+          "type": "goto",
+          "target": [
+            55.0,
+            -46.5,
+            -290.0
+          ],
+          "speed_m_s": 0.3,
+          "yaw_deg": -90.0
+        },
+        "transition": {
+          "type": "arrival",
+          "tolerance_m": 0.5,
+          "speed_tolerance_m_s": 0.1,
+          "timeout_s": 60.0
+        },
+        "component_states": {}
+      },
+      {
+        "name": "lane_2",
+        "objective": {
+          "type": "goto",
+          "target": [
+            35.0,
+            -46.5,
+            -290.0
+          ],
+          "speed_m_s": 0.5,
+          "yaw_deg": 180.0
+        },
+        "transition": {
+          "type": "arrival",
+          "tolerance_m": 0.5,
+          "speed_tolerance_m_s": 0.1,
+          "timeout_s": 100.0
+        },
+        "component_states": {}
+      },
+      {
+        "name": "shift_2",
+        "objective": {
+          "type": "goto",
+          "target": [
+            35.0,
+            -52.5,
+            -290.0
+          ],
+          "speed_m_s": 0.3,
+          "yaw_deg": -90.0
+        },
+        "transition": {
+          "type": "arrival",
+          "tolerance_m": 0.5,
+          "speed_tolerance_m_s": 0.1,
+          "timeout_s": 60.0
+        },
+        "component_states": {}
+      },
+      {
+        "name": "lane_3",
+        "objective": {
+          "type": "goto",
+          "target": [
+            55.0,
+            -52.5,
+            -290.0
+          ],
+          "speed_m_s": 0.5,
+          "yaw_deg": 0.0
+        },
+        "transition": {
+          "type": "arrival",
+          "tolerance_m": 0.5,
+          "speed_tolerance_m_s": 0.1,
+          "timeout_s": 100.0
+        },
+        "component_states": {}
+      },
+      {
+        "name": "return",
+        "objective": {
+          "type": "return",
+          "speed_m_s": 0.5,
+          "yaw_deg": 149.0
+        },
+        "transition": {
+          "type": "arrival",
+          "tolerance_m": 0.5,
+          "speed_tolerance_m_s": 0.1,
+          "timeout_s": 120.0
+        },
+        "component_states": {}
+      }
+    ]
+  },
+  "show_viewport": true,
+  "realtime": true,
+  "max_duration_s": 600.0,
+  "max_wall_time_s": 2400.0,
+  "binary_path": "C:\\HOB\\packages\\patched-after\\Ocean\\Windows\\Holodeck\\Binaries\\Win64\\Holodeck.exe",
+  "binary_sha256": "9575fb022403130844a5758bb72168402cb872e61ddf8146995510a97b064120",
+  "binary_size_bytes": 255722496,
+  "package_root": "C:\\HOB\\packages\\patched-after\\Ocean",
+  "package_config_sha256": "f9830d1a259645a8671e26a614c5e8be8750afe7c0ccba4612ed84e01d660bcd",
+  "build_manifest_sha256": "219b74d4925a5fa1a4e9ad58e2a2031d60d47e6a2730d6b2715976b815dc234a",
+  "build_variant": "patched-after",
+  "build_source_commit": "49e70552dfd97273b7dfbe755fbe65d7738b24b7",
+  "build_patch_sha256": "00f1b30383f4f40544a44c8660b84c4ade31c25bf6409b0d662a21728ab488fa",
+  "other_holodeck_processes": [],
+  "instance_uuid": "e7219d05-5823-4149-bebc-3c2ce4773e01",
+  "holodeck_pid": 15992,
+  "simulation_wall_s": 663.7587548999581,
+  "outcome": "completed",
+  "partial": false,
+  "error": null,
+  "wall_time_s": 677.1684550999198,
+  "finished_utc": "2026-12-01T17:15:51.719358+00:00",
+  "sim_time_s": 371.5599999998071,
+  "ticks": 37156,
+  "env_step_wall_s": 629.4774417860899,
+  "real_time_factor": 0.5902673794719895,
+  "phase_log": [
+    {
+      "name": "to_survey_depth",
+      "objective": "depth",
+      "start_s": 0.0,
+      "end_s": 15.809999999999707,
+      "outcome": "arrived",
+      "current_m_s": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "lane_1",
+      "objective": "goto",
+      "start_s": 15.809999999999707,
+      "end_s": 60.81999999999647,
+      "outcome": "arrived",
+      "current_m_s": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "shift_1",
+      "objective": "goto",
+      "start_s": 60.81999999999647,
+      "end_s": 120.8200000000249,
+      "outcome": "timeout",
+      "current_m_s": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "lane_2",
+      "objective": "goto",
+      "start_s": 120.8200000000249,
+      "end_s": 177.57999999998347,
+      "outcome": "arrived",
+      "current_m_s": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "shift_2",
+      "objective": "goto",
+      "start_s": 177.57999999998347,
+      "end_s": 208.7699999999551,
+      "outcome": "arrived",
+      "current_m_s": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "lane_3",
+      "objective": "goto",
+      "start_s": 208.7699999999551,
+      "end_s": 308.7699999998642,
+      "outcome": "timeout",
+      "current_m_s": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "return",
+      "objective": "return",
+      "start_s": 308.7699999998642,
+      "end_s": 371.5599999998071,
+      "outcome": "arrived",
+      "current_m_s": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  ],
+  "events": [
+    {
+      "t_s": 0.0,
+      "type": "current",
+      "current_m_s": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "t_s": 0.0,
+      "type": "phase",
+      "phase": "to_survey_depth",
+      "objective": "depth"
+    },
+    {
+      "t_s": 0.0,
+      "type": "state",
+      "component": "camera",
+      "state": "OFF",
+      "source": "phase to_survey_depth"
+    },
+    {
+      "t_s": 0.0,
+      "type": "state",
+      "component": "light_1",
+      "state": "OFF",
+      "source": "phase to_survey_depth"
+    },
+    {
+      "t_s": 0.0,
+      "type": "state",
+      "component": "light_2",
+      "state": "OFF",
+      "source": "phase to_survey_depth"
+    },
+    {
+      "t_s": 15.809999999999707,
+      "type": "phase",
+      "phase": "lane_1",
+      "objective": "goto"
+    },
+    {
+      "t_s": 60.81999999999647,
+      "type": "phase",
+      "phase": "shift_1",
+      "objective": "goto"
+    },
+    {
+      "t_s": 120.8200000000249,
+      "type": "phase",
+      "phase": "lane_2",
+      "objective": "goto"
+    },
+    {
+      "t_s": 177.57999999998347,
+      "type": "phase",
+      "phase": "shift_2",
+      "objective": "goto"
+    },
+    {
+      "t_s": 208.7699999999551,
+      "type": "phase",
+      "phase": "lane_3",
+      "objective": "goto"
+    },
+    {
+      "t_s": 308.7699999998642,
+      "type": "phase",
+      "phase": "return",
+      "objective": "return"
+    }
+  ],
+  "last_command_error": null,
+  "rows_written": 3716,
+  "control_channel": {
+    "port": 55591,
+    "accepted": 670,
+    "rejected": 0,
+    "last_rejection": null
+  },
+  "telemetry": {
+    "sent": 5868,
+    "dropped": 0
+  },
+  "status_channel": {
+    "sent": 1294,
+    "failed": 0,
+    "last_failure": null
+  }
+}

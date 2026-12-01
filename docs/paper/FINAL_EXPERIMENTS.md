@@ -1,4 +1,4 @@
-# Final experiment set (EXP1–EXP10, with EXP11–EXP14 added afterwards)
+# Final experiment set (EXP1–EXP10, with EXP11–EXP15 added afterwards)
 
 This file fixes the design before the final runs, so later edits show up in git history. Every
 paper-critical run starts from a clean committed tree. Each result records the commit, the backend
@@ -77,6 +77,20 @@ the trace archive (`unzip -j holoenergy_final_traces.zip 'traces/*' -d logs/fina
 regenerate them with the native commands below. The same-mission constant-power comparison
 (`experiments/run_tool_comparison.py`, `tool_comparison.json`) is the weak baseline that EXP13
 replaces.
+
+### EXP15: native mission execution from the application (added 2026-12-01)
+
+Defined after the runs, from runs made while the application and `holoenergy.native` were
+developed; nothing was rerun for the paper and no design was fixed beforehand. Question: do
+missions started from the application run natively end to end, and do power limits reach the
+dynamics? Inputs: eight launcher checks (`tools/native_smoke.py`, SimpleUnderwater, 2026-11-26, commit
+2f702c8 with `holoenergy/native/` untracked) and 15 runs started from the application
+(2026-11-26 to 2026-12-01, commits 5b98bfc, eb926d3, 0c42e12, all with uncommitted changes).
+Summary: `uv run python tools/summarise_native_runs.py collect runs/gui_e2e/runs --checks
+runs/native_dev` (copies reports and provenance, needs the untracked `runs/` folder), then
+`uv run python tools/summarise_native_runs.py build` (repository only) ->
+`experiments/results/native_app/native_app_runs.{json,md}`. Claims C41-C48. The runs are
+demonstrations, not repeated trials; the per-tick rows are not committed (SHA256 only).
 
 ## What these experiments do not show
 

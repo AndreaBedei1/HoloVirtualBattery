@@ -1,0 +1,15 @@
+Offline test runs on 2026-12-01, HEAD 4f9f291 (working tree: untracked runs/ and the EXP15
+summary files only). The native HoloOcean tests are skipped without HOLOENERGY_NATIVE=1; no
+simulator was started.
+
+$ uv run pytest -q tests/test_native_scenario.py tests/test_native_plan.py tests/test_native_manual.py tests/test_native_session.py tests/test_native_control.py tests/test_native_hardening.py tests/test_native_runjob.py tests/test_ui_mission_modes.py tests/test_ui_simplified_app.py tests/test_dashboard_projects.py tests/test_dashboard_api_hardening.py tests/test_native_holoocean.py
+200 passed, 8 skipped, 113 warnings in 144.19s (0:02:24)
+(the 8 skipped are tests/test_native_holoocean.py: "native HoloOcean tests need HOLOENERGY_NATIVE=1 and the HoloOcean interpreter")
+
+$ uv run pytest -q tests/test_ui_playwright.py
+35 passed, 41 warnings in 188.01s (0:03:08)
+
+Earlier native run of tests/test_native_holoocean.py (launcher_checks/native_pytest.log, 2026-11-26;
+copied from runs/native_dev): 7 passed, 1 failed (station keeping: Fx spread 0.640 N above the 0.5 N
+tolerance then in the test); the test file was first committed (5b98bfc) with a 1.0 N tolerance, and the test was rerun
+alone: 1 passed (launcher_checks/native_pytest_station.log).

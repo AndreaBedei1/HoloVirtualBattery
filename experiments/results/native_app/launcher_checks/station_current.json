@@ -1,0 +1,69 @@
+{
+  "current_m_s": [
+    0.3,
+    0.0,
+    0.0
+  ],
+  "expected_drag_N": 16.1514,
+  "still_water": {
+    "tail_mean_applied_body_Fx_N": 0.0,
+    "tail_Fx_spread_N": 0.0,
+    "tail_mean_propulsion_W": 0.0,
+    "tail_max_position_error_m": 0.0,
+    "tail_mean_yaw_deg": 0.0,
+    "max_position_error_m": 0.0,
+    "propulsion_Wh": 0.0
+  },
+  "astern": {
+    "run_id": "20261126-195413-58c9d6-native-hold-current-astern",
+    "outcome": "completed",
+    "sim_time_s": 59.99999999999663,
+    "wall_time_s": 121.09685870003887,
+    "real_time_factor": 0.5897250586996235,
+    "binary_sha256": "9575fb022403130844a5758bb72168402cb872e61ddf8146995510a97b064120",
+    "mapping": "direct",
+    "terminal_energy_Wh": 1.2302383947827815,
+    "category_energy_Wh": {
+      "propulsion": 1.1344050614494448,
+      "sensors": 0.01833333333333073,
+      "compute": 0.07750000000000615,
+      "communications": 0.0,
+      "auxiliaries": 0.0,
+      "converters": -4.6876083261951035e-20,
+      "battery_losses": 0.004650400542345248
+    },
+    "tail_mean_applied_body_Fx_N": -16.379668611738037,
+    "tail_Fx_spread_N": 0.6395577762974369,
+    "tail_mean_propulsion_W": 66.9616580660433,
+    "tail_max_position_error_m": 0.03072664911451284,
+    "tail_mean_yaw_deg": 0.0,
+    "max_position_error_m": 0.3971724065631861,
+    "propulsion_Wh": 1.1344050614493817
+  },
+  "facing": {
+    "run_id": "20261126-195619-bf5ff4-native-hold-current-facing",
+    "outcome": "completed",
+    "sim_time_s": 59.99999999999663,
+    "wall_time_s": 143.03504960006103,
+    "real_time_factor": 0.5060687622571199,
+    "binary_sha256": "9575fb022403130844a5758bb72168402cb872e61ddf8146995510a97b064120",
+    "mapping": "direct",
+    "terminal_energy_Wh": 0.9287698565916233,
+    "category_energy_Wh": {
+      "propulsion": 0.8329365232582864,
+      "sensors": 0.01833333333333073,
+      "compute": 0.07750000000000615,
+      "communications": 0.0,
+      "auxiliaries": 0.0,
+      "converters": -1.2335811384723947e-20,
+      "battery_losses": 0.002593279763472129
+    },
+    "tail_mean_applied_body_Fx_N": 16.372724902257932,
+    "tail_Fx_spread_N": 0.6396618197916126,
+    "tail_mean_propulsion_W": 50.07740877309275,
+    "tail_max_position_error_m": 0.029910681470978077,
+    "tail_mean_yaw_deg": 180.0,
+    "max_position_error_m": 0.3925185573686775,
+    "propulsion_Wh": 0.8329365232582404
+  }
+}

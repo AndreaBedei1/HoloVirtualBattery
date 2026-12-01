@@ -1,0 +1,12 @@
+{
+  "run_id": "20261126-194419-dcd652-native-still-water",
+  "capacity_Ah": 18.0,
+  "soc_drop_rows": 0.00032293636098945644,
+  "integrated_charge_Ah": 0.0058128544978166405,
+  "soc_drop_expected": 0.00032293636098981336,
+  "relative_error": 1.1052312415011114e-12,
+  "report_soc_loss": 0.00032298919349305066,
+  "report_soc_loss_expected": 0.00032298919349345903,
+  "energy_Wh_integrated_power": 0.09756944444444893,
+  "report_terminal_energy_Wh": 0.09756944444444651
+}

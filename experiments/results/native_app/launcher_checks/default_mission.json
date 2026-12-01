@@ -1,0 +1,121 @@
+{
+  "run_id": "20261126-194230-c12c68-native-default-mission",
+  "outcome": "completed",
+  "sim_time_s": 51.30999999999836,
+  "wall_time_s": 103.70768110000063,
+  "real_time_factor": 0.601801480966208,
+  "binary_sha256": "9575fb022403130844a5758bb72168402cb872e61ddf8146995510a97b064120",
+  "mapping": "direct",
+  "terminal_energy_Wh": 0.38113889691946606,
+  "category_energy_Wh": {
+    "propulsion": 0.2575187580305742,
+    "sensors": 0.015678055555553648,
+    "compute": 0.06627541666667164,
+    "communications": 0.0,
+    "auxiliaries": 0.04166666666666658,
+    "converters": -1.381610875089084e-19,
+    "battery_losses": 0.0007161745948706318
+  },
+  "phase_log": [
+    {
+      "name": "descend",
+      "objective": "depth",
+      "start_s": 0.0,
+      "end_s": 8.359999999999866,
+      "outcome": "arrived",
+      "current_m_s": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "transit",
+      "objective": "transit",
+      "start_s": 8.359999999999866,
+      "end_s": 25.02000000000111,
+      "outcome": "arrived",
+      "current_m_s": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "inspect",
+      "objective": "hold",
+      "start_s": 25.02000000000111,
+      "end_s": 30.020000000001893,
+      "outcome": "time",
+      "current_m_s": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "return",
+      "objective": "return",
+      "start_s": 30.020000000001893,
+      "end_s": 48.30999999999896,
+      "outcome": "arrived",
+      "current_m_s": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "final_hold",
+      "objective": "hold",
+      "start_s": 48.30999999999896,
+      "end_s": 51.30999999999836,
+      "outcome": "time",
+      "current_m_s": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  ],
+  "soc_loss": 0.0012630330363709863,
+  "report_has_mission": true,
+  "final_position_m": [
+    -0.1813187152147293,
+    -1.7680301349518263e-16,
+    -4.9078264236450195
+  ],
+  "telemetry": {
+    "runner_counters": {
+      "sent": 806,
+      "dropped": 0
+    },
+    "samples_received": 804,
+    "events_received": [
+      "reset",
+      "end_mission"
+    ],
+    "max_datagram_bytes": 17428,
+    "dashboard_status": "ended",
+    "dashboard_history_points": 805,
+    "native_block_keys": [
+      "actuators",
+      "components",
+      "current_m_s",
+      "last_error",
+      "manual_status",
+      "mode",
+      "objective",
+      "phase",
+      "phase_index",
+      "phases_total",
+      "position_m",
+      "requested_wrench",
+      "rpy_deg",
+      "run_id",
+      "sim_time_s",
+      "velocity_m_s"
+    ],
+    "sample_rate_hz": 7.7525598053314795
+  }
+}

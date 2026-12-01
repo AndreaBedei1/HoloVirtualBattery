@@ -1,0 +1,319 @@
+{
+  "run_id": "20261201-165732-993410-native-pier-inspection-hidden",
+  "mode": "automatic",
+  "holoenergy_version": "0.2.0",
+  "holoocean_version": "2.3.0",
+  "python": "3.10.20",
+  "python_executable": "F:\\Andrea\\HoloWithDesertCommunications\\.venv\\Scripts\\python.exe",
+  "platform": "Windows-10-10.0.26200-SP0",
+  "started_utc": "2026-12-01T15:57:34.410352+00:00",
+  "world": "PierHarbor",
+  "agent_name": "rov0",
+  "agent_type": "BlueROV2",
+  "ticks_per_sec": 100,
+  "mapping": "direct",
+  "compatibility": {
+    "ok": true,
+    "agent_name": "rov0",
+    "agent_type": "BlueROV2",
+    "control_scheme": 0,
+    "mapping": "direct",
+    "configured_actuators": 8,
+    "native_actuators": 8,
+    "backend_index": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "native_clamp_N": 28.75,
+    "vehicle_relation": "representative",
+    "errors": [],
+    "warnings": [
+      "Uncalibrated demo parameters: battery.capacity_temperature_curve, battery.max_current_temperature_curve, battery.ocv_curve, battery.resistance_temperature_curve, thermal.cooling_coeff_W_per_C, thermal.derating_temperature_C, thermal.thermal_capacity_J_per_C"
+    ],
+    "notes": [
+      "direct: the configured 8 actuators are the HoloOcean BlueROV2 thrusters (same positions and directions)"
+    ]
+  },
+  "scenario": {
+    "name": "HoloEnergy-PierHarbor-BlueROV2",
+    "package_name": "Ocean",
+    "world": "PierHarbor",
+    "main_agent": "rov0",
+    "ticks_per_sec": 100,
+    "frames_per_sec": false,
+    "agents": [
+      {
+        "agent_name": "rov0",
+        "agent_type": "BlueROV2",
+        "control_scheme": 0,
+        "location": [
+          486.0,
+          -632.0,
+          -12.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          135.0
+        ],
+        "sensors": [
+          {
+            "sensor_type": "PoseSensor"
+          },
+          {
+            "sensor_type": "VelocitySensor"
+          },
+          {
+            "sensor_type": "DynamicsSensor",
+            "configuration": {
+              "UseCOM": true,
+              "UseRPY": true
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "scenario_notes": [],
+  "control_contract": {
+    "agent_type": "BlueROV2",
+    "agent_name": "rov0",
+    "control_scheme": 0,
+    "action_units": "force_N",
+    "thruster_count": 8,
+    "dt_s": 0.01
+  },
+  "plan": {
+    "name": "pier-inspection",
+    "description": null,
+    "environment": {},
+    "phases": [
+      {
+        "name": "to_the_pier",
+        "objective": {
+          "type": "goto",
+          "target": [
+            515.0,
+            -632.0,
+            -8.0
+          ],
+          "speed_m_s": 0.5,
+          "yaw_deg": 0.0
+        },
+        "transition": {
+          "type": "arrival",
+          "tolerance_m": 0.5,
+          "speed_tolerance_m_s": 0.1,
+          "timeout_s": 120.0
+        },
+        "component_states": {
+          "camera": "OFF",
+          "light_1": "OFF",
+          "light_2": "OFF"
+        }
+      },
+      {
+        "name": "along_the_pier",
+        "objective": {
+          "type": "goto",
+          "target": [
+            515.0,
+            -657.0,
+            -8.0
+          ],
+          "speed_m_s": 0.3,
+          "yaw_deg": 0.0
+        },
+        "transition": {
+          "type": "arrival",
+          "tolerance_m": 0.5,
+          "speed_tolerance_m_s": 0.1,
+          "timeout_s": 150.0
+        },
+        "component_states": {}
+      },
+      {
+        "name": "look",
+        "objective": {
+          "type": "hold",
+          "yaw_deg": 0.0
+        },
+        "transition": {
+          "type": "time",
+          "duration_s": 15.0
+        },
+        "component_states": {}
+      },
+      {
+        "name": "return",
+        "objective": {
+          "type": "return",
+          "speed_m_s": 0.5,
+          "yaw_deg": 139.0
+        },
+        "transition": {
+          "type": "arrival",
+          "tolerance_m": 0.5,
+          "speed_tolerance_m_s": 0.1,
+          "timeout_s": 150.0
+        },
+        "component_states": {}
+      }
+    ]
+  },
+  "show_viewport": false,
+  "realtime": false,
+  "max_duration_s": 435.0,
+  "max_wall_time_s": 1905.0,
+  "binary_path": "C:\\HOB\\packages\\patched-after\\Ocean\\Windows\\Holodeck\\Binaries\\Win64\\Holodeck.exe",
+  "binary_sha256": "9575fb022403130844a5758bb72168402cb872e61ddf8146995510a97b064120",
+  "binary_size_bytes": 255722496,
+  "package_root": "C:\\HOB\\packages\\patched-after\\Ocean",
+  "package_config_sha256": "f9830d1a259645a8671e26a614c5e8be8750afe7c0ccba4612ed84e01d660bcd",
+  "build_manifest_sha256": "219b74d4925a5fa1a4e9ad58e2a2031d60d47e6a2730d6b2715976b815dc234a",
+  "build_variant": "patched-after",
+  "build_source_commit": "49e70552dfd97273b7dfbe755fbe65d7738b24b7",
+  "build_patch_sha256": "00f1b30383f4f40544a44c8660b84c4ade31c25bf6409b0d662a21728ab488fa",
+  "other_holodeck_processes": [],
+  "instance_uuid": "9bc1bf65-df3f-4ca9-a2b0-e4839392d420",
+  "holodeck_pid": 34556,
+  "simulation_wall_s": 574.3590760000516,
+  "outcome": "completed",
+  "partial": false,
+  "error": null,
+  "wall_time_s": 594.5631727,
+  "finished_utc": "2026-12-01T16:07:28.917933+00:00",
+  "sim_time_s": 274.70999999989516,
+  "ticks": 27471,
+  "env_step_wall_s": 539.0351470026653,
+  "real_time_factor": 0.5096328162039809,
+  "phase_log": [
+    {
+      "name": "to_the_pier",
+      "objective": "goto",
+      "start_s": 0.0,
+      "end_s": 75.31000000000162,
+      "outcome": "arrived",
+      "current_m_s": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "along_the_pier",
+      "objective": "goto",
+      "start_s": 75.31000000000162,
+      "end_s": 166.1099999999939,
+      "outcome": "arrived",
+      "current_m_s": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "look",
+      "objective": "hold",
+      "start_s": 166.1099999999939,
+      "end_s": 181.10999999998026,
+      "outcome": "time",
+      "current_m_s": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "return",
+      "objective": "return",
+      "start_s": 181.10999999998026,
+      "end_s": 274.70999999989516,
+      "outcome": "arrived",
+      "current_m_s": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  ],
+  "events": [
+    {
+      "t_s": 0.0,
+      "type": "current",
+      "current_m_s": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "t_s": 0.0,
+      "type": "phase",
+      "phase": "to_the_pier",
+      "objective": "goto"
+    },
+    {
+      "t_s": 0.0,
+      "type": "state",
+      "component": "camera",
+      "state": "OFF",
+      "source": "phase to_the_pier"
+    },
+    {
+      "t_s": 0.0,
+      "type": "state",
+      "component": "light_1",
+      "state": "OFF",
+      "source": "phase to_the_pier"
+    },
+    {
+      "t_s": 0.0,
+      "type": "state",
+      "component": "light_2",
+      "state": "OFF",
+      "source": "phase to_the_pier"
+    },
+    {
+      "t_s": 75.31000000000162,
+      "type": "phase",
+      "phase": "along_the_pier",
+      "objective": "goto"
+    },
+    {
+      "t_s": 166.1099999999939,
+      "type": "phase",
+      "phase": "look",
+      "objective": "hold"
+    },
+    {
+      "t_s": 181.10999999998026,
+      "type": "phase",
+      "phase": "return",
+      "objective": "return"
+    }
+  ],
+  "last_command_error": null,
+  "rows_written": 2748,
+  "control_channel": {
+    "port": 51506,
+    "accepted": 589,
+    "rejected": 0,
+    "last_rejection": null
+  },
+  "telemetry": {
+    "sent": 4999,
+    "dropped": 0
+  },
+  "status_channel": {
+    "sent": 1112,
+    "failed": 0,
+    "last_failure": null
+  }
+}

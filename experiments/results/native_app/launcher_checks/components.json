@@ -1,0 +1,53 @@
+{
+  "run_id": "20261126-194419-dcd652-native-still-water",
+  "lumen_profile_power_W": 15,
+  "payload_power_lights_off_W": 5.75,
+  "payload_power_lights_on_W": 35.75,
+  "delta_W": 30.0,
+  "expected_delta_W": 30,
+  "light_1_power_on_W": 15.0,
+  "events": [
+    {
+      "t_s": 0.0,
+      "type": "state",
+      "component": "light_1",
+      "state": "OFF",
+      "source": "phase drift_lights_off"
+    },
+    {
+      "t_s": 0.0,
+      "type": "state",
+      "component": "light_2",
+      "state": "OFF",
+      "source": "phase drift_lights_off"
+    },
+    {
+      "t_s": 9.999999999999831,
+      "type": "state",
+      "component": "light_1",
+      "state": "ACTIVE",
+      "source": "phase drift_lights_on"
+    },
+    {
+      "t_s": 9.999999999999831,
+      "type": "state",
+      "component": "light_2",
+      "state": "ACTIVE",
+      "source": "phase drift_lights_on"
+    },
+    {
+      "t_s": 14.999999999999725,
+      "type": "state",
+      "component": "light_1",
+      "state": "OFF",
+      "source": "phase hold"
+    },
+    {
+      "t_s": 14.999999999999725,
+      "type": "state",
+      "component": "light_2",
+      "state": "OFF",
+      "source": "phase hold"
+    }
+  ]
+}

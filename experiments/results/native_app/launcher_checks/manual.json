@@ -1,0 +1,60 @@
+{
+  "run_id": "20261126-195158-a6711a-native-manual-synthetic",
+  "outcome": "stopped_by_user",
+  "sim_time_s": 8.959999999999853,
+  "wall_time_s": 30.936083300039172,
+  "real_time_factor": 0.6248119853993365,
+  "binary_sha256": "9575fb022403130844a5758bb72168402cb872e61ddf8146995510a97b064120",
+  "mapping": "direct",
+  "terminal_energy_Wh": 0.4247240639326568,
+  "category_energy_Wh": {
+    "propulsion": 0.3941212861548791,
+    "sensors": 0.0027377777777778125,
+    "compute": 0.011573333333333121,
+    "communications": 0.0,
+    "auxiliaries": 0.016291666666666746,
+    "converters": -1.973729821555834e-20,
+    "battery_losses": 0.005076904072885641
+  },
+  "final_state": "stopped",
+  "partial": true,
+  "status_sequence": [
+    "waiting_for_input",
+    "active",
+    "input_lost",
+    "active"
+  ],
+  "input_lost_ticks": 76,
+  "input_lost_max_abs_wrench": 0.0,
+  "active_max_surge_N": 47.078425215551185,
+  "displacement_m": [
+    1.5940190553665161,
+    0.0007493063458241522,
+    0.6693267822265625
+  ],
+  "events": [
+    {
+      "t_s": 5.049999999999937,
+      "type": "state",
+      "component": "light_1",
+      "state": "ACTIVE",
+      "source": "user"
+    },
+    {
+      "t_s": 5.049999999999937,
+      "type": "state_rejected",
+      "component": "light_1",
+      "state": "DIM",
+      "source": "user",
+      "reason": "light_1 has no state DIM (profile states: ['ACTIVE', 'OFF'])"
+    }
+  ],
+  "control_channel": {
+    "port": 64703,
+    "accepted": 269,
+    "rejected": 0,
+    "last_rejection": null
+  },
+  "show_viewport": true,
+  "input_device": "synthetic UDP commands (no physical gamepad tested)"
+}

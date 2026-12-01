@@ -1,0 +1,1826 @@
+{
+ "launcher_checks": [
+  {
+   "check": "components",
+   "git": [
+    {
+     "commit": "2f702c822fe725df11ca39b1b4ad976d4c1493b9",
+     "dirty": true,
+     "native_untracked": true
+    }
+   ],
+   "result": {
+    "delta_W": 30.0,
+    "events": [
+     {
+      "component": "light_1",
+      "source": "phase drift_lights_off",
+      "state": "OFF",
+      "t_s": 0.0,
+      "type": "state"
+     },
+     {
+      "component": "light_2",
+      "source": "phase drift_lights_off",
+      "state": "OFF",
+      "t_s": 0.0,
+      "type": "state"
+     },
+     {
+      "component": "light_1",
+      "source": "phase drift_lights_on",
+      "state": "ACTIVE",
+      "t_s": 9.999999999999831,
+      "type": "state"
+     },
+     {
+      "component": "light_2",
+      "source": "phase drift_lights_on",
+      "state": "ACTIVE",
+      "t_s": 9.999999999999831,
+      "type": "state"
+     },
+     {
+      "component": "light_1",
+      "source": "phase hold",
+      "state": "OFF",
+      "t_s": 14.999999999999725,
+      "type": "state"
+     },
+     {
+      "component": "light_2",
+      "source": "phase hold",
+      "state": "OFF",
+      "t_s": 14.999999999999725,
+      "type": "state"
+     }
+    ],
+    "expected_delta_W": 30,
+    "light_1_power_on_W": 15.0,
+    "lumen_profile_power_W": 15,
+    "payload_power_lights_off_W": 5.75,
+    "payload_power_lights_on_W": 35.75,
+    "run_id": "20261126-194419-dcd652-native-still-water"
+   },
+   "run_ids": [
+    "20261126-194419-dcd652-native-still-water"
+   ]
+  },
+  {
+   "check": "default_mission",
+   "git": [
+    {
+     "commit": "2f702c822fe725df11ca39b1b4ad976d4c1493b9",
+     "dirty": true,
+     "native_untracked": true
+    }
+   ],
+   "result": {
+    "binary_sha256": "9575fb022403130844a5758bb72168402cb872e61ddf8146995510a97b064120",
+    "category_energy_Wh": {
+     "auxiliaries": 0.04166666666666658,
+     "battery_losses": 0.0007161745948706318,
+     "communications": 0.0,
+     "compute": 0.06627541666667164,
+     "converters": -1.381610875089084e-19,
+     "propulsion": 0.2575187580305742,
+     "sensors": 0.015678055555553648
+    },
+    "final_position_m": [
+     -0.1813187152147293,
+     -1.7680301349518263e-16,
+     -4.9078264236450195
+    ],
+    "mapping": "direct",
+    "outcome": "completed",
+    "phase_log": [
+     {
+      "current_m_s": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "end_s": 8.359999999999866,
+      "name": "descend",
+      "objective": "depth",
+      "outcome": "arrived",
+      "start_s": 0.0
+     },
+     {
+      "current_m_s": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "end_s": 25.02000000000111,
+      "name": "transit",
+      "objective": "transit",
+      "outcome": "arrived",
+      "start_s": 8.359999999999866
+     },
+     {
+      "current_m_s": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "end_s": 30.020000000001893,
+      "name": "inspect",
+      "objective": "hold",
+      "outcome": "time",
+      "start_s": 25.02000000000111
+     },
+     {
+      "current_m_s": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "end_s": 48.30999999999896,
+      "name": "return",
+      "objective": "return",
+      "outcome": "arrived",
+      "start_s": 30.020000000001893
+     },
+     {
+      "current_m_s": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "end_s": 51.30999999999836,
+      "name": "final_hold",
+      "objective": "hold",
+      "outcome": "time",
+      "start_s": 48.30999999999896
+     }
+    ],
+    "real_time_factor": 0.601801480966208,
+    "report_has_mission": true,
+    "run_id": "20261126-194230-c12c68-native-default-mission",
+    "sim_time_s": 51.30999999999836,
+    "soc_loss": 0.0012630330363709863,
+    "telemetry": {
+     "dashboard_history_points": 805,
+     "dashboard_status": "ended",
+     "events_received": [
+      "reset",
+      "end_mission"
+     ],
+     "max_datagram_bytes": 17428,
+     "native_block_keys": [
+      "actuators",
+      "components",
+      "current_m_s",
+      "last_error",
+      "manual_status",
+      "mode",
+      "objective",
+      "phase",
+      "phase_index",
+      "phases_total",
+      "position_m",
+      "requested_wrench",
+      "rpy_deg",
+      "run_id",
+      "sim_time_s",
+      "velocity_m_s"
+     ],
+     "runner_counters": {
+      "dropped": 0,
+      "sent": 806
+     },
+     "sample_rate_hz": 7.7525598053314795,
+     "samples_received": 804
+    },
+    "terminal_energy_Wh": 0.38113889691946606,
+    "wall_time_s": 103.70768110000063
+   },
+   "run_ids": [
+    "20261126-194230-c12c68-native-default-mission"
+   ]
+  },
+  {
+   "check": "drift_current",
+   "git": [
+    {
+     "commit": "2f702c822fe725df11ca39b1b4ad976d4c1493b9",
+     "dirty": true,
+     "native_untracked": true
+    }
+   ],
+   "result": {
+    "binary_sha256": "9575fb022403130844a5758bb72168402cb872e61ddf8146995510a97b064120",
+    "category_energy_Wh": {
+     "auxiliaries": 0.0,
+     "battery_losses": 1.0817710981350491e-05,
+     "communications": 0.0,
+     "compute": 0.03229166666666808,
+     "converters": 0.0,
+     "propulsion": 0.0,
+     "sensors": 0.007638888888889033
+    },
+    "current_m_s": [
+     0.3,
+     0.0,
+     0.0
+    ],
+    "displacement_m": [
+     4.701735213646316,
+     0.0,
+     0.0
+    ],
+    "mapping": "direct",
+    "max_abs_applied_force_N": 0.0,
+    "mean_tail_velocity_m_s": [
+     0.1893049031496048,
+     0.0,
+     0.0
+    ],
+    "outcome": "completed",
+    "propulsion_Wh": 0.0,
+    "real_time_factor": 0.6026664194531018,
+    "run_id": "20261126-194529-0b5e5c-native-drift-current",
+    "sim_time_s": 25.00000000000111,
+    "tail_velocity_spread_m_s": 0.0,
+    "terminal_energy_Wh": 0.039930555555557114,
+    "wall_time_s": 58.025690100039355
+   },
+   "run_ids": [
+    "20261126-194529-0b5e5c-native-drift-current"
+   ]
+  },
+  {
+   "check": "manual",
+   "git": [
+    {
+     "commit": "2f702c822fe725df11ca39b1b4ad976d4c1493b9",
+     "dirty": true,
+     "native_untracked": true
+    }
+   ],
+   "result": {
+    "active_max_surge_N": 47.078425215551185,
+    "binary_sha256": "9575fb022403130844a5758bb72168402cb872e61ddf8146995510a97b064120",
+    "category_energy_Wh": {
+     "auxiliaries": 0.016291666666666746,
+     "battery_losses": 0.005076904072885641,
+     "communications": 0.0,
+     "compute": 0.011573333333333121,
+     "converters": -1.973729821555834e-20,
+     "propulsion": 0.3941212861548791,
+     "sensors": 0.0027377777777778125
+    },
+    "control_channel": {
+     "accepted": 269,
+     "last_rejection": null,
+     "port": 64703,
+     "rejected": 0
+    },
+    "displacement_m": [
+     1.5940190553665161,
+     0.0007493063458241522,
+     0.6693267822265625
+    ],
+    "events": [
+     {
+      "component": "light_1",
+      "source": "user",
+      "state": "ACTIVE",
+      "t_s": 5.049999999999937,
+      "type": "state"
+     },
+     {
+      "component": "light_1",
+      "reason": "light_1 has no state DIM (profile states: ['ACTIVE', 'OFF'])",
+      "source": "user",
+      "state": "DIM",
+      "t_s": 5.049999999999937,
+      "type": "state_rejected"
+     }
+    ],
+    "final_state": "stopped",
+    "input_device": "synthetic UDP commands (no physical gamepad tested)",
+    "input_lost_max_abs_wrench": 0.0,
+    "input_lost_ticks": 76,
+    "mapping": "direct",
+    "outcome": "stopped_by_user",
+    "partial": true,
+    "real_time_factor": 0.6248119853993365,
+    "run_id": "20261126-195158-a6711a-native-manual-synthetic",
+    "show_viewport": true,
+    "sim_time_s": 8.959999999999853,
+    "status_sequence": [
+     "waiting_for_input",
+     "active",
+     "input_lost",
+     "active"
+    ],
+    "terminal_energy_Wh": 0.4247240639326568,
+    "wall_time_s": 30.936083300039172
+   },
+   "run_ids": [
+    "20261126-195158-a6711a-native-manual-synthetic"
+   ]
+  },
+  {
+   "check": "power_limit",
+   "git": [
+    {
+     "commit": "2f702c822fe725df11ca39b1b4ad976d4c1493b9",
+     "dirty": true,
+     "native_untracked": true
+    },
+    {
+     "commit": "2f702c822fe725df11ca39b1b4ad976d4c1493b9",
+     "dirty": true,
+     "native_untracked": true
+    }
+   ],
+   "result": {
+    "limited": {
+     "applied_over_commanded_force": 0.19790877467756232,
+     "binary_sha256": "9575fb022403130844a5758bb72168402cb872e61ddf8146995510a97b064120",
+     "category_energy_Wh": {
+      "auxiliaries": 0.0,
+      "battery_losses": 0.00010473769662371979,
+      "communications": 0.0,
+      "compute": 0.019375000000000062,
+      "converters": -5.921189464667502e-20,
+      "propulsion": 0.06909435255828958,
+      "sensors": 0.004583333333333409
+     },
+     "distance_x_m": 2.5184178352355957,
+     "limited_tick_fraction": 0.7826666666666666,
+     "mapping": "direct",
+     "min_derating_factor": 0.12272894880152307,
+     "outcome": "completed",
+     "peak_current_A": 1.4999999999999565,
+     "real_time_factor": 0.6315124590852927,
+     "run_id": "20261126-195114-2a3054-native-power-limit-limited",
+     "sim_time_s": 14.999999999999725,
+     "terminal_energy_Wh": 0.09305268589162305,
+     "wall_time_s": 38.985926499939524
+    },
+    "nominal": {
+     "applied_over_commanded_force": 1.0,
+     "binary_sha256": "9575fb022403130844a5758bb72168402cb872e61ddf8146995510a97b064120",
+     "category_energy_Wh": {
+      "auxiliaries": 0.0,
+      "battery_losses": 0.015480021883423359,
+      "communications": 0.0,
+      "compute": 0.019375000000000062,
+      "converters": -2.837236618486511e-19,
+      "propulsion": 0.8798623250984499,
+      "sensors": 0.004583333333333409
+     },
+     "distance_x_m": 5.625439167022705,
+     "limited_tick_fraction": 0.0,
+     "mapping": "direct",
+     "min_derating_factor": 1.0,
+     "outcome": "completed",
+     "peak_current_A": 27.67299190909622,
+     "real_time_factor": 0.6335310525859379,
+     "run_id": "20261126-195031-e527b3-native-power-limit-nominal",
+     "sim_time_s": 14.999999999999725,
+     "terminal_energy_Wh": 0.9038206584317833,
+     "wall_time_s": 38.27747470000759
+    }
+   },
+   "run_ids": [
+    "20261126-195031-e527b3-native-power-limit-nominal",
+    "20261126-195114-2a3054-native-power-limit-limited"
+   ]
+  },
+  {
+   "check": "soc",
+   "git": [
+    {
+     "commit": "2f702c822fe725df11ca39b1b4ad976d4c1493b9",
+     "dirty": true,
+     "native_untracked": true
+    }
+   ],
+   "result": {
+    "capacity_Ah": 18.0,
+    "energy_Wh_integrated_power": 0.09756944444444893,
+    "integrated_charge_Ah": 0.0058128544978166405,
+    "relative_error": 1.1052312415011114e-12,
+    "report_soc_loss": 0.00032298919349305066,
+    "report_soc_loss_expected": 0.00032298919349345903,
+    "report_terminal_energy_Wh": 0.09756944444444651,
+    "run_id": "20261126-194419-dcd652-native-still-water",
+    "soc_drop_expected": 0.00032293636098981336,
+    "soc_drop_rows": 0.00032293636098945644
+   },
+   "run_ids": [
+    "20261126-194419-dcd652-native-still-water"
+   ]
+  },
+  {
+   "check": "station_current",
+   "git": [
+    {
+     "commit": "2f702c822fe725df11ca39b1b4ad976d4c1493b9",
+     "dirty": true,
+     "native_untracked": true
+    },
+    {
+     "commit": "2f702c822fe725df11ca39b1b4ad976d4c1493b9",
+     "dirty": true,
+     "native_untracked": true
+    }
+   ],
+   "result": {
+    "astern": {
+     "binary_sha256": "9575fb022403130844a5758bb72168402cb872e61ddf8146995510a97b064120",
+     "category_energy_Wh": {
+      "auxiliaries": 0.0,
+      "battery_losses": 0.004650400542345248,
+      "communications": 0.0,
+      "compute": 0.07750000000000615,
+      "converters": -4.6876083261951035e-20,
+      "propulsion": 1.1344050614494448,
+      "sensors": 0.01833333333333073
+     },
+     "mapping": "direct",
+     "max_position_error_m": 0.3971724065631861,
+     "outcome": "completed",
+     "propulsion_Wh": 1.1344050614493817,
+     "real_time_factor": 0.5897250586996235,
+     "run_id": "20261126-195413-58c9d6-native-hold-current-astern",
+     "sim_time_s": 59.99999999999663,
+     "tail_Fx_spread_N": 0.6395577762974369,
+     "tail_max_position_error_m": 0.03072664911451284,
+     "tail_mean_applied_body_Fx_N": -16.379668611738037,
+     "tail_mean_propulsion_W": 66.9616580660433,
+     "tail_mean_yaw_deg": 0.0,
+     "terminal_energy_Wh": 1.2302383947827815,
+     "wall_time_s": 121.09685870003887
+    },
+    "current_m_s": [
+     0.3,
+     0.0,
+     0.0
+    ],
+    "expected_drag_N": 16.1514,
+    "facing": {
+     "binary_sha256": "9575fb022403130844a5758bb72168402cb872e61ddf8146995510a97b064120",
+     "category_energy_Wh": {
+      "auxiliaries": 0.0,
+      "battery_losses": 0.002593279763472129,
+      "communications": 0.0,
+      "compute": 0.07750000000000615,
+      "converters": -1.2335811384723947e-20,
+      "propulsion": 0.8329365232582864,
+      "sensors": 0.01833333333333073
+     },
+     "mapping": "direct",
+     "max_position_error_m": 0.3925185573686775,
+     "outcome": "completed",
+     "propulsion_Wh": 0.8329365232582404,
+     "real_time_factor": 0.5060687622571199,
+     "run_id": "20261126-195619-bf5ff4-native-hold-current-facing",
+     "sim_time_s": 59.99999999999663,
+     "tail_Fx_spread_N": 0.6396618197916126,
+     "tail_max_position_error_m": 0.029910681470978077,
+     "tail_mean_applied_body_Fx_N": 16.372724902257932,
+     "tail_mean_propulsion_W": 50.07740877309275,
+     "tail_mean_yaw_deg": 180.0,
+     "terminal_energy_Wh": 0.9287698565916233,
+     "wall_time_s": 143.03504960006103
+    },
+    "still_water": {
+     "max_position_error_m": 0.0,
+     "propulsion_Wh": 0.0,
+     "tail_Fx_spread_N": 0.0,
+     "tail_max_position_error_m": 0.0,
+     "tail_mean_applied_body_Fx_N": 0.0,
+     "tail_mean_propulsion_W": 0.0,
+     "tail_mean_yaw_deg": 0.0
+    }
+   },
+   "run_ids": [
+    "20261126-195413-58c9d6-native-hold-current-astern",
+    "20261126-195619-bf5ff4-native-hold-current-facing"
+   ]
+  },
+  {
+   "check": "still_neutral",
+   "git": [
+    {
+     "commit": "2f702c822fe725df11ca39b1b4ad976d4c1493b9",
+     "dirty": true,
+     "native_untracked": true
+    }
+   ],
+   "result": {
+    "binary_sha256": "9575fb022403130844a5758bb72168402cb872e61ddf8146995510a97b064120",
+    "category_energy_Wh": {
+     "auxiliaries": 0.04166666666666658,
+     "battery_losses": 9.685765302417671e-05,
+     "communications": 0.0,
+     "compute": 0.0452083333333361,
+     "converters": 0.0,
+     "propulsion": 0.0,
+     "sensors": 0.010694444444443839
+    },
+    "drift_displacement_m": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "drift_duration_s": 14.989999999999725,
+    "drift_max_abs_applied_force_N": 0.0,
+    "drift_propulsion_Wh": 0.0,
+    "final_vertical_velocity_m_s": 0.0,
+    "mapping": "direct",
+    "max_abs_roll_pitch_deg": 0.0,
+    "outcome": "completed",
+    "real_time_factor": 0.7033912235863179,
+    "residual_vertical_speed_m_s": 0.0,
+    "run_id": "20261126-194419-dcd652-native-still-water",
+    "sim_time_s": 35.000000000001606,
+    "terminal_energy_Wh": 0.09756944444444651,
+    "wall_time_s": 65.18175270000938
+   },
+   "run_ids": [
+    "20261126-194419-dcd652-native-still-water"
+   ]
+  }
+ ],
+ "repeat_groups": [
+  {
+   "commits": [
+    "eb926d3de833881b8eb9a8d0e2922f15ae1d577c",
+    "eb926d3de833881b8eb9a8d0e2922f15ae1d577c"
+   ],
+   "identical_category_energies": true,
+   "identical_phase_log": true,
+   "plan_name": "inspection",
+   "run_ids": [
+    "20261127-113629-1f9e17-native-inspection-auto",
+    "20261127-114449-5aabbd-native-inspection-auto"
+   ],
+   "same_scenario": true,
+   "show_viewport": [
+    false,
+    false
+   ],
+   "terminal_energy_spread_Wh": 0.0,
+   "world": "SimpleUnderwater"
+  },
+  {
+   "commits": [
+    "0c42e12c612b824bac81ecced595fe9a34562e8b",
+    "0c42e12c612b824bac81ecced595fe9a34562e8b"
+   ],
+   "identical_category_energies": true,
+   "identical_phase_log": true,
+   "plan_name": "seabed-survey",
+   "run_ids": [
+    "20261201-164038-9fba01-native-seabed-survey-hidden",
+    "20261201-180431-be8819-native-seabed-survey-auto"
+   ],
+   "same_scenario": true,
+   "show_viewport": [
+    false,
+    true
+   ],
+   "terminal_energy_spread_Wh": 0.0,
+   "world": "OpenWater"
+  }
+ ],
+ "runs": [
+  {
+   "agent_type": "BlueROV2",
+   "binary_sha256": "9575fb022403130844a5758bb72168402cb872e61ddf8146995510a97b064120",
+   "error": null,
+   "git": {
+    "commit": "5b98bfce6f4395285b7af6088109c176e3f1e142",
+    "dirty": true,
+    "tracked_changes": [
+     "M  docs/ui_quickstart.md",
+     "M  docs/ui_review/FINAL_VISUAL_REVIEW.md",
+     "M  holoenergy/analysis/replay.py",
+     "D  holoenergy/dashboard/api.py",
+     "M  holoenergy/dashboard/server.py",
+     "M  holoenergy/dashboard/static/app.css",
+     "D  holoenergy/dashboard/static/app.js",
+     "M  holoenergy/dashboard/static/index.html",
+     "M  holoenergy/preflight.py",
+     "M  holoenergy/robot.py",
+     "M  pyproject.toml",
+     "M  tests/test_round3_evidence.py",
+     "M  tests/test_ui_playwright.py",
+     "M  tools/ui_audit.py"
+    ],
+    "untracked": [
+     "docs/ui_review/screenshots/after_redesign/",
+     "holoenergy/dashboard/api/",
+     "holoenergy/dashboard/routes.py",
+     "holoenergy/dashboard/static/favicon.svg",
+     "holoenergy/dashboard/static/js/",
+     "holoenergy/dashboard/store.py",
+     "runs/",
+     "tests/test_dashboard_projects.py"
+    ]
+   },
+   "has_report": true,
+   "holoocean_version": "2.3.0",
+   "mapping": "direct",
+   "mode": "automatic",
+   "outcome": "completed",
+   "partial": false,
+   "phases": [
+    {
+     "duration_s": 13.549999999999756,
+     "name": "descend",
+     "outcome": "arrived"
+    },
+    {
+     "duration_s": 24.900000000001164,
+     "name": "transit",
+     "outcome": "arrived"
+    },
+    {
+     "duration_s": 60.00000000001254,
+     "name": "inspection",
+     "outcome": "time"
+    },
+    {
+     "duration_s": 26.930000000013777,
+     "name": "return",
+     "outcome": "arrived"
+    }
+   ],
+   "phases_timed_out": [],
+   "plan_name": "inspection",
+   "plan_sha256": "1b98253463c5e941a62a95b3e3933b4b3644af7e467b157dbdf8810fdc958610",
+   "real_time_factor": 0.5981407366457226,
+   "realtime": false,
+   "report": {
+    "category_energy_Wh": {
+     "auxiliaries": 0.0,
+     "battery_losses": 0.0019312952629328736,
+     "communications": 0.0,
+     "compute": 0.16194916666668166,
+     "converters": 3.0839528461809876e-19,
+     "propulsion": 0.6025375112555679,
+     "sensors": 0.03831055555554773
+    },
+    "closure": {
+     "ocv_minus_terminal_minus_losses_Wh": 2.3635607360183997e-17,
+     "terminal_minus_categories_Wh": 0.0
+    },
+    "duration_s": 125.38000000002724,
+    "dynamics_dependent_share_percent": 74.874630354966,
+    "evidence_share_percent": {
+     "A": 8.006599317375345,
+     "B": 91.75340729430089,
+     "C": 0.23999338832377082,
+     "D": 3.8322896927823965e-17
+    },
+    "label": "inspection-auto",
+    "minimum_voltage_V": 16.71849893274717,
+    "mission_name": "inspection",
+    "ocv_grade": "D",
+    "peak_current_A": 5.188816069295982,
+    "soc_loss": 0.002662404877803559,
+    "terminal_energy_Wh": 0.8027972334777973,
+    "total_ocv_work_Wh": 0.8047285287407302
+   },
+   "resolved_config_sha256": "7a309a8c41cf51a9a08fb0dd6045e86fc05a19ae9d93f25b795c0349776fcc27",
+   "rows": {
+    "battery_states": [
+     "NORMAL"
+    ],
+    "definitions": {
+     "rows_wrench_not_met": "max |requested - applied wrench| > 1e-06 (N, N m)",
+     "stalled_s": "row time with speed < 0.01 m/s and propulsion power > 100.0 W (analysis policy)"
+    },
+    "energy_jsonl_sha256": "abfb391feee96cd824a395f447cc2cdc12b9fe38e76e6fdac14bc320bc595edb",
+    "max_abs_pitch_deg": 0.0,
+    "max_abs_roll_deg": 0.0,
+    "min_derating_factor": 1.0,
+    "row_interval_s": 0.10000000000001563,
+    "rows": 1255,
+    "rows_power_limited": 0,
+    "rows_wrench_not_met": 0,
+    "sampled_peak_propulsion_power_W": 80.9997267561836,
+    "sampled_peak_total_power_W": 86.7497267561836,
+    "stalled_s": 0.0
+   },
+   "run_id": "20261126-201733-55c54d-native-inspection-auto",
+   "scenario_sha256": "a6317286504b0c9eac317ac2e7141f321f3f9d2c82b7699328532982cbbee990",
+   "show_viewport": false,
+   "sim_time_s": 125.38000000002724,
+   "started_utc": "2026-11-26T19:17:37.858492+00:00",
+   "ticks_per_sec": 100,
+   "wall_time_s": 238.07674000004772,
+   "world": "SimpleUnderwater"
+  },
+  {
+   "agent_type": "BlueROV2",
+   "binary_sha256": "9575fb022403130844a5758bb72168402cb872e61ddf8146995510a97b064120",
+   "error": null,
+   "git": {
+    "commit": "eb926d3de833881b8eb9a8d0e2922f15ae1d577c",
+    "dirty": true,
+    "tracked_changes": [
+     "M  holoenergy/dashboard/static/js/mission.js",
+     "M  holoenergy/dashboard/static/js/simulation.js",
+     "M  tests/test_dashboard_projects.py"
+    ],
+    "untracked": [
+     "runs/"
+    ]
+   },
+   "has_report": true,
+   "holoocean_version": "2.3.0",
+   "mapping": "direct",
+   "mode": "automatic",
+   "outcome": "completed",
+   "partial": false,
+   "phases": [
+    {
+     "duration_s": 13.549999999999756,
+     "name": "descend",
+     "outcome": "arrived"
+    },
+    {
+     "duration_s": 24.900000000001164,
+     "name": "transit",
+     "outcome": "arrived"
+    },
+    {
+     "duration_s": 60.00000000001254,
+     "name": "inspection",
+     "outcome": "time"
+    },
+    {
+     "duration_s": 26.930000000013777,
+     "name": "return",
+     "outcome": "arrived"
+    }
+   ],
+   "phases_timed_out": [],
+   "plan_name": "inspection",
+   "plan_sha256": "f582522c59a11cedb194176fc31e7dc42f0b2ca44776b3800ce75f30238c5d43",
+   "real_time_factor": 0.5311195736147759,
+   "realtime": false,
+   "report": {
+    "category_energy_Wh": {
+     "auxiliaries": 0.4999999999999616,
+     "battery_losses": 0.002930137612481353,
+     "communications": 0.0,
+     "compute": 0.16194916666668166,
+     "converters": -6.661338147750942e-20,
+     "propulsion": 0.6024609158312044,
+     "sensors": 0.03831055555554773
+    },
+    "closure": {
+     "ocv_minus_terminal_minus_losses_Wh": -6.591949208711867e-17,
+     "terminal_minus_categories_Wh": 0.0
+    },
+    "duration_s": 125.38000000002724,
+    "dynamics_dependent_share_percent": 46.14257710098312,
+    "evidence_share_percent": {
+     "A": 43.22988960053181,
+     "B": 56.54569069497354,
+     "C": 0.22441970449464352,
+     "D": -5.1019294530375095e-18
+    },
+    "label": "inspection-auto",
+    "minimum_voltage_V": 16.708529145776655,
+    "mission_name": "inspection",
+    "ocv_grade": "D",
+    "peak_current_A": 5.190287669289614,
+    "soc_loss": 0.004320961944601076,
+    "terminal_energy_Wh": 1.3027206380533953,
+    "total_ocv_work_Wh": 1.3056507756658766
+   },
+   "resolved_config_sha256": "7a309a8c41cf51a9a08fb0dd6045e86fc05a19ae9d93f25b795c0349776fcc27",
+   "rows": {
+    "battery_states": [
+     "NORMAL"
+    ],
+    "definitions": {
+     "rows_wrench_not_met": "max |requested - applied wrench| > 1e-06 (N, N m)",
+     "stalled_s": "row time with speed < 0.01 m/s and propulsion power > 100.0 W (analysis policy)"
+    },
+    "energy_jsonl_sha256": "edb4dceb13712aaeeceabe5ac15a7e6fd621b26ed10b160af36c5623cfcdc261",
+    "max_abs_pitch_deg": 0.0,
+    "max_abs_roll_deg": 0.0,
+    "min_derating_factor": 1.0,
+    "row_interval_s": 0.10000000000001563,
+    "rows": 1255,
+    "rows_power_limited": 0,
+    "rows_wrench_not_met": 0,
+    "sampled_peak_propulsion_power_W": 80.97258572392661,
+    "sampled_peak_total_power_W": 86.72258572392661,
+    "stalled_s": 0.0
+   },
+   "run_id": "20261127-113629-1f9e17-native-inspection-auto",
+   "scenario_sha256": "4c0a4fca18dd2ab98602ff49aa482702139e791ef420c21ff3edc5b228dcfcbd",
+   "show_viewport": false,
+   "sim_time_s": 125.38000000002724,
+   "started_utc": "2026-11-27T10:36:34.588113+00:00",
+   "ticks_per_sec": 100,
+   "wall_time_s": 263.04719620000105,
+   "world": "SimpleUnderwater"
+  },
+  {
+   "agent_type": "BlueROV2",
+   "binary_sha256": "9575fb022403130844a5758bb72168402cb872e61ddf8146995510a97b064120",
+   "error": null,
+   "git": {
+    "commit": "eb926d3de833881b8eb9a8d0e2922f15ae1d577c",
+    "dirty": true,
+    "tracked_changes": [
+     "M holoenergy/dashboard/server.py",
+     "M  holoenergy/dashboard/static/js/mission.js",
+     "M  holoenergy/dashboard/static/js/simulation.js",
+     "M  tests/test_dashboard_projects.py"
+    ],
+    "untracked": [
+     "runs/"
+    ]
+   },
+   "has_report": true,
+   "holoocean_version": "2.3.0",
+   "mapping": "direct",
+   "mode": "automatic",
+   "outcome": "completed",
+   "partial": false,
+   "phases": [
+    {
+     "duration_s": 13.549999999999756,
+     "name": "descend",
+     "outcome": "arrived"
+    },
+    {
+     "duration_s": 24.900000000001164,
+     "name": "transit",
+     "outcome": "arrived"
+    },
+    {
+     "duration_s": 60.00000000001254,
+     "name": "inspection",
+     "outcome": "time"
+    },
+    {
+     "duration_s": 26.930000000013777,
+     "name": "return",
+     "outcome": "arrived"
+    }
+   ],
+   "phases_timed_out": [],
+   "plan_name": "inspection",
+   "plan_sha256": "f582522c59a11cedb194176fc31e7dc42f0b2ca44776b3800ce75f30238c5d43",
+   "real_time_factor": 0.5989024023912664,
+   "realtime": false,
+   "report": {
+    "category_energy_Wh": {
+     "auxiliaries": 0.4999999999999616,
+     "battery_losses": 0.002930137612481353,
+     "communications": 0.0,
+     "compute": 0.16194916666668166,
+     "converters": -6.661338147750942e-20,
+     "propulsion": 0.6024609158312044,
+     "sensors": 0.03831055555554773
+    },
+    "closure": {
+     "ocv_minus_terminal_minus_losses_Wh": -6.591949208711867e-17,
+     "terminal_minus_categories_Wh": 0.0
+    },
+    "duration_s": 125.38000000002724,
+    "dynamics_dependent_share_percent": 46.14257710098312,
+    "evidence_share_percent": {
+     "A": 43.22988960053181,
+     "B": 56.54569069497354,
+     "C": 0.22441970449464352,
+     "D": -5.1019294530375095e-18
+    },
+    "label": "inspection-auto",
+    "minimum_voltage_V": 16.708529145776655,
+    "mission_name": "inspection",
+    "ocv_grade": "D",
+    "peak_current_A": 5.190287669289614,
+    "soc_loss": 0.004320961944601076,
+    "terminal_energy_Wh": 1.3027206380533953,
+    "total_ocv_work_Wh": 1.3056507756658766
+   },
+   "resolved_config_sha256": "7a309a8c41cf51a9a08fb0dd6045e86fc05a19ae9d93f25b795c0349776fcc27",
+   "rows": {
+    "battery_states": [
+     "NORMAL"
+    ],
+    "definitions": {
+     "rows_wrench_not_met": "max |requested - applied wrench| > 1e-06 (N, N m)",
+     "stalled_s": "row time with speed < 0.01 m/s and propulsion power > 100.0 W (analysis policy)"
+    },
+    "energy_jsonl_sha256": "edb4dceb13712aaeeceabe5ac15a7e6fd621b26ed10b160af36c5623cfcdc261",
+    "max_abs_pitch_deg": 0.0,
+    "max_abs_roll_deg": 0.0,
+    "min_derating_factor": 1.0,
+    "row_interval_s": 0.10000000000001563,
+    "rows": 1255,
+    "rows_power_limited": 0,
+    "rows_wrench_not_met": 0,
+    "sampled_peak_propulsion_power_W": 80.97258572392661,
+    "sampled_peak_total_power_W": 86.72258572392661,
+    "stalled_s": 0.0
+   },
+   "run_id": "20261127-114449-5aabbd-native-inspection-auto",
+   "scenario_sha256": "4c0a4fca18dd2ab98602ff49aa482702139e791ef420c21ff3edc5b228dcfcbd",
+   "show_viewport": false,
+   "sim_time_s": 125.38000000002724,
+   "started_utc": "2026-11-27T10:44:53.126641+00:00",
+   "ticks_per_sec": 100,
+   "wall_time_s": 234.6487296000123,
+   "world": "SimpleUnderwater"
+  },
+  {
+   "agent_type": "BlueROV2",
+   "binary_sha256": "9575fb022403130844a5758bb72168402cb872e61ddf8146995510a97b064120",
+   "error": null,
+   "git": {
+    "commit": "eb926d3de833881b8eb9a8d0e2922f15ae1d577c",
+    "dirty": true,
+    "tracked_changes": [
+     "M  holoenergy/dashboard/server.py",
+     "M  holoenergy/dashboard/static/js/mission.js",
+     "M  holoenergy/dashboard/static/js/simulation.js",
+     "M  tests/test_dashboard_projects.py"
+    ],
+    "untracked": [
+     "runs/"
+    ]
+   },
+   "has_report": true,
+   "holoocean_version": "2.3.0",
+   "mapping": "direct",
+   "mode": "automatic",
+   "outcome": "stopped_by_user",
+   "partial": true,
+   "phases": [
+    {
+     "duration_s": 13.549999999999756,
+     "name": "descend",
+     "outcome": "arrived"
+    },
+    {
+     "duration_s": 24.690000000001206,
+     "name": "transit",
+     "outcome": "stopped_by_user"
+    }
+   ],
+   "phases_timed_out": [],
+   "plan_name": "inspection",
+   "plan_sha256": "f582522c59a11cedb194176fc31e7dc42f0b2ca44776b3800ce75f30238c5d43",
+   "real_time_factor": 0.5702448123902589,
+   "realtime": false,
+   "report": {
+    "category_energy_Wh": {
+     "auxiliaries": 0.0,
+     "battery_losses": 0.0007524310459785935,
+     "communications": 0.0,
+     "compute": 0.049393333333336537,
+     "converters": 6.414621920056461e-20,
+     "propulsion": 0.2790387097492257,
+     "sensors": 0.01168444444444358
+    },
+    "closure": {
+     "ocv_minus_terminal_minus_losses_Wh": 1.4203048459560108e-17,
+     "terminal_minus_categories_Wh": -5.551115123125783e-17
+    },
+    "duration_s": 38.24000000000096,
+    "dynamics_dependent_share_percent": 81.86100126623303,
+    "evidence_share_percent": {
+     "A": 5.765005267531433,
+     "B": 94.01425561400374,
+     "C": 0.2207391184648267,
+     "D": 1.8818441842426328e-17
+    },
+    "label": "inspection-auto",
+    "minimum_voltage_V": 16.739447508175463,
+    "mission_name": "inspection",
+    "ocv_grade": "D",
+    "peak_current_A": 4.221431279153238,
+    "soc_loss": 0.0011274389310969024,
+    "terminal_energy_Wh": 0.34011648752700574,
+    "total_ocv_work_Wh": 0.34086891857298435
+   },
+   "resolved_config_sha256": "7a309a8c41cf51a9a08fb0dd6045e86fc05a19ae9d93f25b795c0349776fcc27",
+   "rows": {
+    "battery_states": [
+     "NORMAL"
+    ],
+    "definitions": {
+     "rows_wrench_not_met": "max |requested - applied wrench| > 1e-06 (N, N m)",
+     "stalled_s": "row time with speed < 0.01 m/s and propulsion power > 100.0 W (analysis policy)"
+    },
+    "energy_jsonl_sha256": "ea6275746d76335ce2033dc46d1c77a7b893db22a113773a3af1da6874b9765d",
+    "max_abs_pitch_deg": 0.0,
+    "max_abs_roll_deg": 0.0,
+    "min_derating_factor": 1.0,
+    "row_interval_s": 0.09999999999999787,
+    "rows": 384,
+    "rows_power_limited": 0,
+    "rows_wrench_not_met": 0,
+    "sampled_peak_propulsion_power_W": 64.91470138921191,
+    "sampled_peak_total_power_W": 70.66470138921191,
+    "stalled_s": 0.0
+   },
+   "run_id": "20261127-114926-61eb13-native-inspection-auto",
+   "scenario_sha256": "4c0a4fca18dd2ab98602ff49aa482702139e791ef420c21ff3edc5b228dcfcbd",
+   "show_viewport": false,
+   "sim_time_s": 38.24000000000096,
+   "started_utc": "2026-11-27T10:49:29.919633+00:00",
+   "ticks_per_sec": 100,
+   "wall_time_s": 83.29964610002935,
+   "world": "SimpleUnderwater"
+  },
+  {
+   "agent_type": "BlueROV2",
+   "binary_sha256": "9575fb022403130844a5758bb72168402cb872e61ddf8146995510a97b064120",
+   "error": "HoloOceanException: Timed out waiting for binary to load",
+   "git": null,
+   "has_report": false,
+   "holoocean_version": "2.3.0",
+   "mapping": "direct",
+   "mode": "automatic",
+   "outcome": "failed",
+   "partial": true,
+   "phases": [],
+   "phases_timed_out": [],
+   "plan_name": "dam-inspection",
+   "plan_sha256": "61191844f2b13a42aeffe1c5bf9f4a2aade73550320e4166628b96069125c9d6",
+   "real_time_factor": null,
+   "realtime": true,
+   "report": {},
+   "resolved_config_sha256": null,
+   "rows": {
+    "energy_jsonl_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "rows": 0
+   },
+   "run_id": "20261201-162745-d4ed39-native-preset-dam-inspection",
+   "scenario_sha256": "e141fd31f5bd3db16e28e196a6101d7b831a9749ab478bf0fd05e36f74902c9e",
+   "show_viewport": true,
+   "sim_time_s": null,
+   "started_utc": "2026-12-01T15:27:47.264571+00:00",
+   "ticks_per_sec": 100,
+   "wall_time_s": 103.44509860000107,
+   "world": "Dam"
+  },
+  {
+   "agent_type": "BlueROV2",
+   "binary_sha256": "9575fb022403130844a5758bb72168402cb872e61ddf8146995510a97b064120",
+   "error": "HoloOceanException: Timed out waiting for binary to load",
+   "git": null,
+   "has_report": false,
+   "holoocean_version": "2.3.0",
+   "mapping": "direct",
+   "mode": "automatic",
+   "outcome": "failed",
+   "partial": true,
+   "phases": [],
+   "phases_timed_out": [],
+   "plan_name": "seabed-survey",
+   "plan_sha256": "7bbd43bd81836f70a88b10d37b8f39348fded65ad5cda89a5f3650b6a31d4e23",
+   "real_time_factor": null,
+   "realtime": true,
+   "report": {},
+   "resolved_config_sha256": null,
+   "rows": {
+    "energy_jsonl_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "rows": 0
+   },
+   "run_id": "20261201-162942-3303c1-native-preset-seabed-survey",
+   "scenario_sha256": "b1121d68514c3eca6bb9bf2ab0139522635a5abe4aea5675667de953e829f5c7",
+   "show_viewport": true,
+   "sim_time_s": null,
+   "started_utc": "2026-12-01T15:29:44.834751+00:00",
+   "ticks_per_sec": 100,
+   "wall_time_s": 102.61977960006334,
+   "world": "OpenWater"
+  },
+  {
+   "agent_type": "BlueROV2",
+   "binary_sha256": "9575fb022403130844a5758bb72168402cb872e61ddf8146995510a97b064120",
+   "error": "HoloOceanException: Timed out waiting for binary to load",
+   "git": null,
+   "has_report": false,
+   "holoocean_version": "2.3.0",
+   "mapping": "direct",
+   "mode": "automatic",
+   "outcome": "failed",
+   "partial": true,
+   "phases": [],
+   "phases_timed_out": [],
+   "plan_name": "pier-inspection",
+   "plan_sha256": "bb90af42c40a2a02e1ae4f3411427568e78638a5653fde0c8588bbfe9fa72d37",
+   "real_time_factor": null,
+   "realtime": true,
+   "report": {},
+   "resolved_config_sha256": null,
+   "rows": {
+    "energy_jsonl_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "rows": 0
+   },
+   "run_id": "20261201-163140-5a0dcc-native-preset-pier-inspection",
+   "scenario_sha256": "6fb78582702041524802187abccbdf58ab992eb2a986dde82b7155225d536736",
+   "show_viewport": true,
+   "sim_time_s": null,
+   "started_utc": "2026-12-01T15:31:42.653338+00:00",
+   "ticks_per_sec": 100,
+   "wall_time_s": 102.54378899990115,
+   "world": "PierHarbor"
+  },
+  {
+   "agent_type": "BlueROV2",
+   "binary_sha256": "9575fb022403130844a5758bb72168402cb872e61ddf8146995510a97b064120",
+   "error": "HoloOceanException: Timed out waiting for binary to load",
+   "git": null,
+   "has_report": false,
+   "holoocean_version": "2.3.0",
+   "mapping": "direct",
+   "mode": "automatic",
+   "outcome": "failed",
+   "partial": true,
+   "phases": [],
+   "phases_timed_out": [],
+   "plan_name": "out-and-back",
+   "plan_sha256": "ea522850360d0ee9d5e4f7cd5db7a435657e8f315c9b24b860add3039cc48a99",
+   "real_time_factor": null,
+   "realtime": true,
+   "report": {},
+   "resolved_config_sha256": null,
+   "rows": {
+    "energy_jsonl_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "rows": 0
+   },
+   "run_id": "20261201-163338-59951d-native-preset-out-and-back",
+   "scenario_sha256": "4c0a4fca18dd2ab98602ff49aa482702139e791ef420c21ff3edc5b228dcfcbd",
+   "show_viewport": true,
+   "sim_time_s": null,
+   "started_utc": "2026-12-01T15:33:40.491483+00:00",
+   "ticks_per_sec": 100,
+   "wall_time_s": 102.60071129992139,
+   "world": "SimpleUnderwater"
+  },
+  {
+   "agent_type": "BlueROV2",
+   "binary_sha256": "9575fb022403130844a5758bb72168402cb872e61ddf8146995510a97b064120",
+   "error": null,
+   "git": {
+    "commit": "0c42e12c612b824bac81ecced595fe9a34562e8b",
+    "dirty": true,
+    "tracked_changes": [],
+    "untracked": [
+     "runs/"
+    ]
+   },
+   "has_report": true,
+   "holoocean_version": "2.3.0",
+   "mapping": "direct",
+   "mode": "automatic",
+   "outcome": "completed",
+   "partial": false,
+   "phases": [
+    {
+     "duration_s": 13.549999999999756,
+     "name": "descend",
+     "outcome": "arrived"
+    },
+    {
+     "duration_s": 66.82000000000446,
+     "name": "out",
+     "outcome": "arrived"
+    },
+    {
+     "duration_s": 12.000000000006139,
+     "name": "turn",
+     "outcome": "time"
+    },
+    {
+     "duration_s": 67.01999999998966,
+     "name": "back",
+     "outcome": "arrived"
+    }
+   ],
+   "phases_timed_out": [],
+   "plan_name": "out-and-back",
+   "plan_sha256": "ea522850360d0ee9d5e4f7cd5db7a435657e8f315c9b24b860add3039cc48a99",
+   "real_time_factor": 0.6750084838209424,
+   "realtime": false,
+   "report": {
+    "category_energy_Wh": {
+     "auxiliaries": 0.0,
+     "battery_losses": 0.14891060444911286,
+     "communications": 0.0,
+     "compute": 0.2058787500000196,
+     "converters": -5.296923393731756e-16,
+     "propulsion": 8.997447397195064,
+     "sensors": 0.0
+    },
+    "closure": {
+     "ocv_minus_terminal_minus_losses_Wh": -8.881784197001252e-16,
+     "terminal_minus_categories_Wh": 0.0
+    },
+    "duration_s": 159.39000000000001,
+    "dynamics_dependent_share_percent": 96.20636898026885,
+    "evidence_share_percent": {
+     "A": 0.35506211916800573,
+     "B": 98.05269199994224,
+     "C": 1.592245880889758,
+     "D": -5.663803787688024e-15
+    },
+    "label": "viewport-False",
+    "minimum_voltage_V": 16.322141011419525,
+    "mission_name": "out-and-back",
+    "ocv_grade": "D",
+    "peak_current_A": 27.766016787217655,
+    "soc_loss": 0.03109940110024112,
+    "terminal_energy_Wh": 9.203326147195083,
+    "total_ocv_work_Wh": 9.352236751644195
+   },
+   "resolved_config_sha256": "7a309a8c41cf51a9a08fb0dd6045e86fc05a19ae9d93f25b795c0349776fcc27",
+   "rows": {
+    "battery_states": [
+     "NORMAL"
+    ],
+    "definitions": {
+     "rows_wrench_not_met": "max |requested - applied wrench| > 1e-06 (N, N m)",
+     "stalled_s": "row time with speed < 0.01 m/s and propulsion power > 100.0 W (analysis policy)"
+    },
+    "energy_jsonl_sha256": "09ed12b1b3614ee811d020568acf8327e0c26f8ce568efe9839618cba273d9f2",
+    "max_abs_pitch_deg": 7.268804620252922e-05,
+    "max_abs_roll_deg": 0.0011582289589568973,
+    "min_derating_factor": 1.0,
+    "row_interval_s": 0.10000000000001563,
+    "rows": 1595,
+    "rows_power_limited": 0,
+    "rows_wrench_not_met": 0,
+    "sampled_peak_propulsion_power_W": 449.29745634973875,
+    "sampled_peak_total_power_W": 453.94745634973873,
+    "stalled_s": 0.0
+   },
+   "run_id": "20261201-163553-19e700-native-viewport-False",
+   "scenario_sha256": "4c0a4fca18dd2ab98602ff49aa482702139e791ef420c21ff3edc5b228dcfcbd",
+   "show_viewport": false,
+   "sim_time_s": 159.39000000000001,
+   "started_utc": "2026-12-01T15:35:55.188074+00:00",
+   "ticks_per_sec": 100,
+   "wall_time_s": 259.73394169996027,
+   "world": "SimpleUnderwater"
+  },
+  {
+   "agent_type": "BlueROV2",
+   "binary_sha256": "9575fb022403130844a5758bb72168402cb872e61ddf8146995510a97b064120",
+   "error": null,
+   "git": {
+    "commit": "0c42e12c612b824bac81ecced595fe9a34562e8b",
+    "dirty": true,
+    "tracked_changes": [],
+    "untracked": [
+     "runs/"
+    ]
+   },
+   "has_report": true,
+   "holoocean_version": "2.3.0",
+   "mapping": "direct",
+   "mode": "automatic",
+   "outcome": "completed",
+   "partial": false,
+   "phases": [
+    {
+     "duration_s": 15.809999999999707,
+     "name": "to_survey_depth",
+     "outcome": "arrived"
+    },
+    {
+     "duration_s": 45.009999999996765,
+     "name": "lane_1",
+     "outcome": "arrived"
+    },
+    {
+     "duration_s": 60.000000000028436,
+     "name": "shift_1",
+     "outcome": "timeout"
+    },
+    {
+     "duration_s": 56.759999999958566,
+     "name": "lane_2",
+     "outcome": "arrived"
+    },
+    {
+     "duration_s": 31.189999999971633,
+     "name": "shift_2",
+     "outcome": "arrived"
+    },
+    {
+     "duration_s": 99.99999999990908,
+     "name": "lane_3",
+     "outcome": "timeout"
+    },
+    {
+     "duration_s": 62.78999999994289,
+     "name": "return",
+     "outcome": "arrived"
+    }
+   ],
+   "phases_timed_out": [
+    "shift_1",
+    "lane_3"
+   ],
+   "plan_name": "seabed-survey",
+   "plan_sha256": "7bbd43bd81836f70a88b10d37b8f39348fded65ad5cda89a5f3650b6a31d4e23",
+   "real_time_factor": 0.6597725535698163,
+   "realtime": false,
+   "report": {
+    "category_energy_Wh": {
+     "auxiliaries": 0.0,
+     "battery_losses": 0.9033298692449376,
+     "communications": 0.0,
+     "compute": 0.4799316666662209,
+     "converters": -1.658465957159154e-15,
+     "propulsion": 35.91653865589031,
+     "sensors": 0.0
+    },
+    "closure": {
+     "ocv_minus_terminal_minus_losses_Wh": -2.6645352591003757e-15,
+     "terminal_minus_categories_Wh": 0.0
+    },
+    "duration_s": 371.5599999998071,
+    "dynamics_dependent_share_percent": 96.29150416678183,
+    "evidence_share_percent": {
+     "A": 0.20753015548415338,
+     "B": 97.37066097529978,
+     "C": 2.421808869216075,
+     "D": -4.446313247339214e-15
+    },
+    "label": "seabed-survey-hidden",
+    "minimum_voltage_V": 15.595771551106441,
+    "mission_name": "seabed-survey",
+    "ocv_grade": "D",
+    "peak_current_A": 45.844183053340544,
+    "soc_loss": 0.1261893219321204,
+    "terminal_energy_Wh": 36.396470322556524,
+    "total_ocv_work_Wh": 37.29980019180146
+   },
+   "resolved_config_sha256": "7a309a8c41cf51a9a08fb0dd6045e86fc05a19ae9d93f25b795c0349776fcc27",
+   "rows": {
+    "battery_states": [
+     "NORMAL"
+    ],
+    "definitions": {
+     "rows_wrench_not_met": "max |requested - applied wrench| > 1e-06 (N, N m)",
+     "stalled_s": "row time with speed < 0.01 m/s and propulsion power > 100.0 W (analysis policy)"
+    },
+    "energy_jsonl_sha256": "36f24b8fbd6426dc102cd60ea080e80f87c1702617731286ce14f5c326de4e8a",
+    "max_abs_pitch_deg": 41.364810943603516,
+    "max_abs_roll_deg": 38.0677490234375,
+    "min_derating_factor": 1.0,
+    "row_interval_s": 0.09999999999990905,
+    "rows": 3717,
+    "rows_power_limited": 0,
+    "rows_wrench_not_met": 1243,
+    "sampled_peak_propulsion_power_W": 714.601091211515,
+    "sampled_peak_total_power_W": 719.251091211515,
+    "stalled_s": 73.09999999993352
+   },
+   "run_id": "20261201-164038-9fba01-native-seabed-survey-hidden",
+   "scenario_sha256": "b1121d68514c3eca6bb9bf2ab0139522635a5abe4aea5675667de953e829f5c7",
+   "show_viewport": false,
+   "sim_time_s": 371.5599999998071,
+   "started_utc": "2026-12-01T15:40:40.421668+00:00",
+   "ticks_per_sec": 100,
+   "wall_time_s": 612.6864139999961,
+   "world": "OpenWater"
+  },
+  {
+   "agent_type": "BlueROV2",
+   "binary_sha256": "9575fb022403130844a5758bb72168402cb872e61ddf8146995510a97b064120",
+   "error": null,
+   "git": {
+    "commit": "0c42e12c612b824bac81ecced595fe9a34562e8b",
+    "dirty": true,
+    "tracked_changes": [],
+    "untracked": [
+     "runs/"
+    ]
+   },
+   "has_report": true,
+   "holoocean_version": "2.3.0",
+   "mapping": "direct",
+   "mode": "automatic",
+   "outcome": "completed",
+   "partial": false,
+   "phases": [
+    {
+     "duration_s": 44.31999999999975,
+     "name": "approach",
+     "outcome": "arrived"
+    },
+    {
+     "duration_s": 64.00000000001876,
+     "name": "sweep_upper",
+     "outcome": "arrived"
+    },
+    {
+     "duration_s": 18.04000000000923,
+     "name": "step_down",
+     "outcome": "arrived"
+    },
+    {
+     "duration_s": 63.99999999994411,
+     "name": "sweep_lower",
+     "outcome": "arrived"
+    },
+    {
+     "duration_s": 44.94999999995912,
+     "name": "return",
+     "outcome": "arrived"
+    }
+   ],
+   "phases_timed_out": [],
+   "plan_name": "dam-inspection",
+   "plan_sha256": "61191844f2b13a42aeffe1c5bf9f4a2aade73550320e4166628b96069125c9d6",
+   "real_time_factor": 0.6964448414939897,
+   "realtime": false,
+   "report": {
+    "category_energy_Wh": {
+     "auxiliaries": 0.0,
+     "battery_losses": 0.1491587720343507,
+     "communications": 0.0,
+     "compute": 0.3039420833332473,
+     "converters": -2.964936937941109e-16,
+     "propulsion": 10.68877817240455,
+     "sensors": 0.0
+    },
+    "closure": {
+     "ocv_minus_terminal_minus_losses_Wh": 3.0531133177191805e-16,
+     "terminal_minus_categories_Wh": 0.0
+    },
+    "duration_s": 235.30999999993097,
+    "dynamics_dependent_share_percent": 95.93335330388919,
+    "evidence_share_percent": {
+     "A": 0.43998787407822143,
+     "B": 98.22129024909509,
+     "C": 1.3387218768266904,
+     "D": -2.661074429681685e-15
+    },
+    "label": "dam-inspection-hidden",
+    "minimum_voltage_V": 16.237714387191726,
+    "mission_name": "dam-inspection",
+    "ocv_grade": "D",
+    "peak_current_A": 28.439836112732408,
+    "soc_loss": 0.03709048227859213,
+    "terminal_energy_Wh": 10.992720255737797,
+    "total_ocv_work_Wh": 11.141879027772148
+   },
+   "resolved_config_sha256": "7a309a8c41cf51a9a08fb0dd6045e86fc05a19ae9d93f25b795c0349776fcc27",
+   "rows": {
+    "battery_states": [
+     "NORMAL"
+    ],
+    "definitions": {
+     "rows_wrench_not_met": "max |requested - applied wrench| > 1e-06 (N, N m)",
+     "stalled_s": "row time with speed < 0.01 m/s and propulsion power > 100.0 W (analysis policy)"
+    },
+    "energy_jsonl_sha256": "e1dbeb2c6b8e88d37894d68f80aa1ab606d26d02bcdfef009384c5ecd82ca5c2",
+    "max_abs_pitch_deg": 8.989701746031642e-05,
+    "max_abs_roll_deg": 0.0011689219390973449,
+    "min_derating_factor": 1.0,
+    "row_interval_s": 0.0999999999999801,
+    "rows": 2354,
+    "rows_power_limited": 0,
+    "rows_wrench_not_met": 0,
+    "sampled_peak_propulsion_power_W": 457.0269378029948,
+    "sampled_peak_total_power_W": 461.67693780299476,
+    "stalled_s": 0.0
+   },
+   "run_id": "20261201-165106-f2bc2b-native-dam-inspection-hidden",
+   "scenario_sha256": "e141fd31f5bd3db16e28e196a6101d7b831a9749ab478bf0fd05e36f74902c9e",
+   "show_viewport": false,
+   "sim_time_s": 235.30999999993097,
+   "started_utc": "2026-12-01T15:51:08.298097+00:00",
+   "ticks_per_sec": 100,
+   "wall_time_s": 373.5755207000766,
+   "world": "Dam"
+  },
+  {
+   "agent_type": "BlueROV2",
+   "binary_sha256": "9575fb022403130844a5758bb72168402cb872e61ddf8146995510a97b064120",
+   "error": null,
+   "git": {
+    "commit": "0c42e12c612b824bac81ecced595fe9a34562e8b",
+    "dirty": true,
+    "tracked_changes": [],
+    "untracked": [
+     "runs/"
+    ]
+   },
+   "has_report": true,
+   "holoocean_version": "2.3.0",
+   "mapping": "direct",
+   "mode": "automatic",
+   "outcome": "completed",
+   "partial": false,
+   "phases": [
+    {
+     "duration_s": 75.31000000000162,
+     "name": "to_the_pier",
+     "outcome": "arrived"
+    },
+    {
+     "duration_s": 90.79999999999228,
+     "name": "along_the_pier",
+     "outcome": "arrived"
+    },
+    {
+     "duration_s": 14.999999999986358,
+     "name": "look",
+     "outcome": "time"
+    },
+    {
+     "duration_s": 93.5999999999149,
+     "name": "return",
+     "outcome": "arrived"
+    }
+   ],
+   "phases_timed_out": [],
+   "plan_name": "pier-inspection",
+   "plan_sha256": "bb90af42c40a2a02e1ae4f3411427568e78638a5653fde0c8588bbfe9fa72d37",
+   "real_time_factor": 0.5096328162039809,
+   "realtime": false,
+   "report": {
+    "category_energy_Wh": {
+     "auxiliaries": 0.0,
+     "battery_losses": 0.21386457281959528,
+     "communications": 0.0,
+     "compute": 0.35483374999980993,
+     "converters": -5.726382331279447e-16,
+     "propulsion": 13.911389963457735,
+     "sensors": 0.0
+    },
+    "closure": {
+     "ocv_minus_terminal_minus_losses_Wh": 8.326672684688674e-17,
+     "terminal_minus_categories_Wh": 0.0
+    },
+    "duration_s": 274.70999999989516,
+    "dynamics_dependent_share_percent": 96.07254934102521,
+    "evidence_share_percent": {
+     "A": 0.3952410293950483,
+     "B": 98.12780269387926,
+     "C": 1.4769562767256965,
+     "D": -3.954659818411672e-15
+    },
+    "label": "pier-inspection-hidden",
+    "minimum_voltage_V": 16.191018769444334,
+    "mission_name": "pier-inspection",
+    "ocv_grade": "D",
+    "peak_current_A": 32.48689074362583,
+    "soc_loss": 0.04830046064528071,
+    "terminal_energy_Wh": 14.266223713457544,
+    "total_ocv_work_Wh": 14.48008828627714
+   },
+   "resolved_config_sha256": "7a309a8c41cf51a9a08fb0dd6045e86fc05a19ae9d93f25b795c0349776fcc27",
+   "rows": {
+    "battery_states": [
+     "NORMAL"
+    ],
+    "definitions": {
+     "rows_wrench_not_met": "max |requested - applied wrench| > 1e-06 (N, N m)",
+     "stalled_s": "row time with speed < 0.01 m/s and propulsion power > 100.0 W (analysis policy)"
+    },
+    "energy_jsonl_sha256": "44132b6a604ecef3b968250cd3148ad17522efbfc15eaeabb6fa3e7e28fa464b",
+    "max_abs_pitch_deg": 7.229737093439326e-05,
+    "max_abs_roll_deg": 0.001167731243185699,
+    "min_derating_factor": 1.0,
+    "row_interval_s": 0.09999999999990905,
+    "rows": 2748,
+    "rows_power_limited": 0,
+    "rows_wrench_not_met": 0,
+    "sampled_peak_propulsion_power_W": 521.3570246003592,
+    "sampled_peak_total_power_W": 526.0070246003592,
+    "stalled_s": 0.0
+   },
+   "run_id": "20261201-165732-993410-native-pier-inspection-hidden",
+   "scenario_sha256": "6fb78582702041524802187abccbdf58ab992eb2a986dde82b7155225d536736",
+   "show_viewport": false,
+   "sim_time_s": 274.70999999989516,
+   "started_utc": "2026-12-01T15:57:34.410352+00:00",
+   "ticks_per_sec": 100,
+   "wall_time_s": 594.5631727,
+   "world": "PierHarbor"
+  },
+  {
+   "agent_type": "BlueROV2",
+   "binary_sha256": "9575fb022403130844a5758bb72168402cb872e61ddf8146995510a97b064120",
+   "error": "HoloOceanException: Timed out waiting for binary to load",
+   "git": null,
+   "has_report": false,
+   "holoocean_version": "2.3.0",
+   "mapping": "direct",
+   "mode": "automatic",
+   "outcome": "failed",
+   "partial": true,
+   "phases": [],
+   "phases_timed_out": [],
+   "plan_name": "seabed-survey",
+   "plan_sha256": "7bbd43bd81836f70a88b10d37b8f39348fded65ad5cda89a5f3650b6a31d4e23",
+   "real_time_factor": null,
+   "realtime": true,
+   "report": {},
+   "resolved_config_sha256": null,
+   "rows": {
+    "energy_jsonl_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "rows": 0
+   },
+   "run_id": "20261201-172651-ff64c6-native-seabed-survey-auto",
+   "scenario_sha256": "b1121d68514c3eca6bb9bf2ab0139522635a5abe4aea5675667de953e829f5c7",
+   "show_viewport": true,
+   "sim_time_s": null,
+   "started_utc": "2026-12-01T16:26:53.245608+00:00",
+   "ticks_per_sec": 100,
+   "wall_time_s": 102.74613200000022,
+   "world": "OpenWater"
+  },
+  {
+   "agent_type": "BlueROV2",
+   "binary_sha256": "9575fb022403130844a5758bb72168402cb872e61ddf8146995510a97b064120",
+   "error": "HoloOceanException: Timed out waiting for binary to load",
+   "git": null,
+   "has_report": false,
+   "holoocean_version": "2.3.0",
+   "mapping": "direct",
+   "mode": "automatic",
+   "outcome": "failed",
+   "partial": true,
+   "phases": [],
+   "phases_timed_out": [],
+   "plan_name": "seabed-survey",
+   "plan_sha256": "7bbd43bd81836f70a88b10d37b8f39348fded65ad5cda89a5f3650b6a31d4e23",
+   "real_time_factor": null,
+   "realtime": true,
+   "report": {},
+   "resolved_config_sha256": null,
+   "rows": {
+    "energy_jsonl_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "rows": 0
+   },
+   "run_id": "20261201-174239-893326-native-seabed-survey-auto",
+   "scenario_sha256": "b1121d68514c3eca6bb9bf2ab0139522635a5abe4aea5675667de953e829f5c7",
+   "show_viewport": true,
+   "sim_time_s": null,
+   "started_utc": "2026-12-01T16:42:42.222467+00:00",
+   "ticks_per_sec": 100,
+   "wall_time_s": 102.8090623000171,
+   "world": "OpenWater"
+  },
+  {
+   "agent_type": "BlueROV2",
+   "binary_sha256": "9575fb022403130844a5758bb72168402cb872e61ddf8146995510a97b064120",
+   "error": null,
+   "git": {
+    "commit": "0c42e12c612b824bac81ecced595fe9a34562e8b",
+    "dirty": true,
+    "tracked_changes": [
+     "M  holoenergy/dashboard/api/project_ops.py",
+     "M  holoenergy/dashboard/api/readiness.py",
+     "M  holoenergy/dashboard/api/runs.py",
+     "M  holoenergy/dashboard/api/simulation.py",
+     "M  holoenergy/dashboard/static/app.css",
+     "M  holoenergy/dashboard/static/index.html",
+     "M  holoenergy/dashboard/static/js/main.js",
+     "M  holoenergy/dashboard/static/js/mission.js",
+     "M  holoenergy/dashboard/static/js/presets.js",
+     "M  holoenergy/dashboard/static/js/results.js",
+     "MM holoenergy/dashboard/static/js/shell.js",
+     "M  holoenergy/dashboard/static/js/simulation.js",
+     "M  holoenergy/native/backend.py",
+     "M  tests/test_ui_playwright.py"
+    ],
+    "untracked": [
+     "runs/"
+    ]
+   },
+   "has_report": true,
+   "holoocean_version": "2.3.0",
+   "mapping": "direct",
+   "mode": "automatic",
+   "outcome": "completed",
+   "partial": false,
+   "phases": [
+    {
+     "duration_s": 15.809999999999707,
+     "name": "to_survey_depth",
+     "outcome": "arrived"
+    },
+    {
+     "duration_s": 45.009999999996765,
+     "name": "lane_1",
+     "outcome": "arrived"
+    },
+    {
+     "duration_s": 60.000000000028436,
+     "name": "shift_1",
+     "outcome": "timeout"
+    },
+    {
+     "duration_s": 56.759999999958566,
+     "name": "lane_2",
+     "outcome": "arrived"
+    },
+    {
+     "duration_s": 31.189999999971633,
+     "name": "shift_2",
+     "outcome": "arrived"
+    },
+    {
+     "duration_s": 99.99999999990908,
+     "name": "lane_3",
+     "outcome": "timeout"
+    },
+    {
+     "duration_s": 62.78999999994289,
+     "name": "return",
+     "outcome": "arrived"
+    }
+   ],
+   "phases_timed_out": [
+    "shift_1",
+    "lane_3"
+   ],
+   "plan_name": "seabed-survey",
+   "plan_sha256": "7bbd43bd81836f70a88b10d37b8f39348fded65ad5cda89a5f3650b6a31d4e23",
+   "real_time_factor": 0.5902673794719895,
+   "realtime": true,
+   "report": {
+    "category_energy_Wh": {
+     "auxiliaries": 0.0,
+     "battery_losses": 0.9033298692449376,
+     "communications": 0.0,
+     "compute": 0.4799316666662209,
+     "converters": -1.658465957159154e-15,
+     "propulsion": 35.91653865589031,
+     "sensors": 0.0
+    },
+    "closure": {
+     "ocv_minus_terminal_minus_losses_Wh": -2.6645352591003757e-15,
+     "terminal_minus_categories_Wh": 0.0
+    },
+    "duration_s": 371.5599999998071,
+    "dynamics_dependent_share_percent": 96.29150416678183,
+    "evidence_share_percent": {
+     "A": 0.20753015548415338,
+     "B": 97.37066097529978,
+     "C": 2.421808869216075,
+     "D": -4.446313247339214e-15
+    },
+    "label": "seabed-survey-auto",
+    "minimum_voltage_V": 15.595771551106441,
+    "mission_name": "seabed-survey",
+    "ocv_grade": "D",
+    "peak_current_A": 45.844183053340544,
+    "soc_loss": 0.1261893219321204,
+    "terminal_energy_Wh": 36.396470322556524,
+    "total_ocv_work_Wh": 37.29980019180146
+   },
+   "resolved_config_sha256": "7a309a8c41cf51a9a08fb0dd6045e86fc05a19ae9d93f25b795c0349776fcc27",
+   "rows": {
+    "battery_states": [
+     "NORMAL"
+    ],
+    "definitions": {
+     "rows_wrench_not_met": "max |requested - applied wrench| > 1e-06 (N, N m)",
+     "stalled_s": "row time with speed < 0.01 m/s and propulsion power > 100.0 W (analysis policy)"
+    },
+    "energy_jsonl_sha256": "36f24b8fbd6426dc102cd60ea080e80f87c1702617731286ce14f5c326de4e8a",
+    "max_abs_pitch_deg": 41.364810943603516,
+    "max_abs_roll_deg": 38.0677490234375,
+    "min_derating_factor": 1.0,
+    "row_interval_s": 0.09999999999990905,
+    "rows": 3717,
+    "rows_power_limited": 0,
+    "rows_wrench_not_met": 1243,
+    "sampled_peak_propulsion_power_W": 714.601091211515,
+    "sampled_peak_total_power_W": 719.251091211515,
+    "stalled_s": 73.09999999993352
+   },
+   "run_id": "20261201-180431-be8819-native-seabed-survey-auto",
+   "scenario_sha256": "b1121d68514c3eca6bb9bf2ab0139522635a5abe4aea5675667de953e829f5c7",
+   "show_viewport": true,
+   "sim_time_s": 371.5599999998071,
+   "started_utc": "2026-12-01T17:04:34.676770+00:00",
+   "ticks_per_sec": 100,
+   "wall_time_s": 677.1684550999198,
+   "world": "OpenWater"
+  }
+ ],
+ "schema": "native_app_runs/1",
+ "source": "experiments/results/native_app/reports (copied from the application workspace)"
+}

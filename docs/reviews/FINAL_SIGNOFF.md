@@ -1,5 +1,41 @@
 # Final sign-off
 
+## Manuscript update: native mission execution and the application (2026-12-01, HEAD 4f9f291)
+
+**Verdict unchanged: NOT READY for submission** until the author decisions below and those of
+round 3 are taken. No new physical evidence exists; V3 and V4 remain absent.
+
+What changed:
+- New EXP15 and claims C41-C48 (`docs/paper/CLAIM_EVIDENCE_MATRIX.md`): the application (C41), the
+  native mission-execution layer (C42), eight launcher checks (C43 drag balance within 1.4 %,
+  C44 derating under an imposed 1.5 A limit, C45 HoloOcean drift at 0.63 x the current), nine
+  application runs with reports on four worlds plus six failed starts (C46), two identical repeats
+  (C47) and an obstruction in the seabed-survey scenario (C48).
+- Evidence: `experiments/results/native_app/` (copied reports and provenance, launcher-check
+  outputs, `native_app_runs.{json,md}`), built by `tools/summarise_native_runs.py`;
+  `tests/test_native_app_summary.py` (3 tests) checks that the table is reproduced.
+- Manuscript: abstract, contribution 10, Section 4.6 rewritten (the application now runs only
+  HoloOcean; C33 wording corrected to terminal energy), new Sections 6.5 and 9.8 (Table 6), EXP15 in
+  Section 8 and Table 1b, threats, conclusion, data availability. About +1.3k words (13.1k to
+  14.4k by a plain word count, tables included).
+- Error found and corrected in the text, kept in the matrix for the record: C33 said energy-only
+  runs start in the browser and that 11 browser tests compare terminal and category energy; since
+  0c42e12 the interface starts only HoloOcean runs, the equality test uses the HTTP endpoint and
+  asserts terminal energy only, and the browser suite has 35 tests (all pass at 4f9f291).
+
+What remains (author):
+- Whether the execution layer and application count as contribution 10 or as a software artefact.
+- Length: the paper is longer again; candidate cuts are listed in the update report.
+- EXP15 runs record uncommitted changes and the launcher checks ran with `holoenergy/native/`
+  untracked. A clean rerun from a tagged commit (one instance, no sonar) would remove this caveat.
+- The seabed-survey waypoints meet an obstruction in OpenWater (C48); the preset should be fixed or
+  its run left out of any energy comparison. `docs/ui_quickstart.md` is out of date (C41).
+- Not shown: physical validity, another machine, DESERT in native runs, a physical gamepad,
+  forward-only thrusters, the HoveringAUV natively, a run that reaches the power limit without an
+  imposed test limit.
+
+---
+
 ## Round 3: rails, battery proxy, library, application, decision case 2 (2026-11-25)
 
 **Verdict: READY WITH LIMITATIONS for the software and its documentation; NOT READY for
