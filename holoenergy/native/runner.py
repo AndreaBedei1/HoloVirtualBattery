@@ -11,7 +11,9 @@ failures, including failures while writing the report); stopped and failed runs 
 Communication hook: ``run_job(job, token, hooks=[...])`` accepts objects with optional
 ``on_start(env, job)`` (e.g. ``env.attach(DesertEnergyAdapter(...))`` from
 :mod:`holoenergy.integrations.desert`), ``on_tick(state, sim_time_s)`` and ``on_close()``.
-No hook is started from a job file.
+No hook is started from a job file, except the built-in live view: ``live_view: true`` adds
+HoloOcean's viewport capture to the scenario and a :class:`~.live_view.LiveViewWriter` hook that
+keeps the latest frame in the run folder for the dashboard.
 """
 
 from __future__ import annotations
@@ -27,6 +29,7 @@ from pathlib import Path
 
 from .control import ControlServer, Sender, fit_status
 from .coupling import component_states, control_contract, native_energy_config
+from .live_view import RENDER_QUALITY, LiveViewWriter, with_live_view
 from .outputs import RunWriter, mission_mapping, plain, write_json
 from .plan import validate_plan
 from .scenario import prepare_for_energy
@@ -44,6 +47,12 @@ def prepare(job):
     scenario, notes, keys = prepare_for_energy(
         job["scenario"], job.get("agent_name"), allow_cameras=job.get("allow_cameras", False)
     )
+    if job.get("live_view"):
+        scenario = with_live_view(scenario)
+        notes = notes + [
+            "added ViewportCapture 'LiveView' (live view on the Simulation page; host-side "
+            "capture, not vehicle hardware)"
+        ]
     agent = scenario["agents"][0]
     config, compat = native_energy_config(job["robot"], agent, scenario["ticks_per_sec"])
     allowed = component_states(config)
@@ -140,6 +149,7 @@ def _base_native(job, prepared):
         "control_contract": prepared["contract"],
         "plan": prepared["plan"],
         "show_viewport": bool(job.get("show_viewport")),
+        "live_view": bool(job.get("live_view")),
         "realtime": bool(job.get("realtime")),
         "max_duration_s": job.get("max_duration_s"),
         "max_wall_time_s": job.get("max_wall_time_s"),
@@ -156,6 +166,7 @@ class _Run:
         self.status = self.writer = self.control = self.base = self.env = None
         self.session = self.prepared = self.telemetry = self.report = None
         self.outcome, self.error = "failed", None
+        self.live_view = None
         self.status = Sender(token, job["status_port"]) if job.get("status_port") else None
         self.writer = RunWriter(job["runs_dir"], job["run_id"], job.get("row_every_ticks", 10))
 
@@ -194,6 +205,9 @@ def _start(run, backend):
     process = getattr(run.base, "_world_process", None)
     run.native["instance_uuid"] = instance
     run.native["holodeck_pid"] = getattr(process, "pid", None)
+    if job.get("live_view") and callable(getattr(run.base, "set_render_quality", None)):
+        run.base.set_render_quality(RENDER_QUALITY)  # image only; applied from the next tick
+        run.native["render_quality"] = RENDER_QUALITY
     run.check_stop()
 
 
@@ -285,6 +299,7 @@ def _finish(run, hooks, wall0):
         (run.control, "control_channel"),
         (run.telemetry, "telemetry"),
         (run.status, "status_channel"),
+        (run.live_view, "live_view_frames"),
     ):
         if channel is not None:
             run.native[key] = channel.counters()
@@ -301,8 +316,12 @@ def _final_state(outcome):
 def run_job(job, token, hooks=(), backend=None):
     """Run one native job; returns the provenance mapping written to ``native.json``."""
     wall0, run = time.perf_counter(), None
+    hooks = list(hooks)
     try:
         run = _Run(job, token)
+        if job.get("live_view"):
+            run.live_view = LiveViewWriter(run.writer.run_dir)
+            hooks.append(run.live_view)
         _start(run, backend or HoloOceanBackend())
         _simulate(run, hooks)
     except StoppedDuringStartup:

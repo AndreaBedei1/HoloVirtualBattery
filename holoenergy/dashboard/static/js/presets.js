@@ -45,7 +45,7 @@ function chosenPanel(p) {
           <div><dt>Vehicle</dt><dd>${S.view.robot.name}${sc ? ` (HoloOcean ${sc.agent_type}), starts at x ${num(sc.location[0])}, y ${num(sc.location[1])}, ${num(-sc.location[2])} m deep` : ""}</dd></div>
           <div><dt>Phases</dt><dd>${m.phases.length} · up to ${num(S.view.mission.summary.max_duration_s)} s if every phase uses its full time</dd></div>
           <div><dt>Equipment</dt><dd>${off.length ? `${off.join(", ")} off (no camera or sonar capture)` : "No camera, sonar, light or modem installed"}</dd></div>
-          <div><dt>In HoloOcean</dt><dd>The HoloOcean window opens and follows the vehicle; the live view shows the battery.</dd></div>
+          <div><dt>In HoloOcean</dt><dd>HoloOcean runs in the background and the Simulation page shows the vehicle live, next to the battery and the route.</dd></div>
         </dl>
         ${routeList(pts)}
       </div>

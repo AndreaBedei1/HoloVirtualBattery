@@ -8,21 +8,27 @@ port, label, project id) and calls ``factory(settings).start(job)``; the handle 
 The factory is injectable (tests use a fake); without ``holoenergy.native`` the HoloOcean
 actions report that the runner is missing.
 
-Runs started from the application show the HoloOcean window (``show_viewport``) and are paced
-to the wall clock (``realtime``), so the vehicle is seen moving while the live view shows the
-battery: the physics stays at the scenario's 100 ticks per second (pacing only waits, it never
-changes the step) and no sensor is added. ``viewport=False`` gives the library default of an
-automatic run (hidden window, as fast as possible). Manual piloting always shows the window.
+HoloOcean never opens its own window from the application (``show_viewport`` false). Runs
+started from the application (``viewport=True``, the default) are paced to the wall clock
+(``realtime``) and carry the live view (``live_view``): HoloOcean's viewport is captured with
+the window hidden and :meth:`SimulationManager.frame` serves the latest image to the
+Simulation page, next to the battery and the route. The physics stays at the scenario's 100
+ticks per second (pacing only waits, it never changes the step); the capture is host-side and
+adds no vehicle load. ``viewport=False`` gives the library default of an automatic run (no
+live view, as fast as possible; the benchmark runner uses it). Manual piloting always has the
+live view.
 """
 
 from __future__ import annotations
 
 import json
 import math
+import re
 import threading
 import time
 from pathlib import Path
 
+from ...native.live_view import FRAME_FILE
 from . import missions, scenarios
 from .errors import SAFE_NAME, error, plain, require_text
 from .projects import equipment_states
@@ -33,6 +39,8 @@ FINAL = ("completed", "stopped", "failed")
 NATIVE_MODE = {"auto": "automatic", "manual": "manual"}
 STOP_GRACE_S = 90.0  # longer than the launcher's own 60 s stop timeout
 REPORT_WAIT_S = 30.0
+RUN_ID = re.compile(r"[A-Za-z0-9_-]{1,128}")  # launcher run ids: no dots, no separators
+MAX_FRAME_BYTES = 4_000_000
 
 
 def default_launcher_factory():
@@ -97,8 +105,9 @@ class SimulationManager:
             "telemetry_port": self.telemetry_port,
             "label": run_label,
             "project_id": project["id"],
-            "show_viewport": True if mode == "manual" else viewport,
+            "show_viewport": False,
             "realtime": True if mode == "manual" else viewport,
+            "live_view": True if mode == "manual" else viewport,
         }
         if mode == "auto":
             job["mission"] = plan
@@ -147,6 +156,8 @@ class SimulationManager:
         session["detail"] = detail
         if state in FINAL and session["saved"] is None:
             session["saved"] = index_native_run(self.runs_dir, session, detail)
+            if session["saved"] is not None:
+                remove_frame_files(self.runs_dir, session.get("run_id"))
         return state, detail
 
     def start(self, project, mode, label=None, viewport=True):
@@ -156,9 +167,7 @@ class SimulationManager:
                 400, "Choose the automatic mission or manual piloting.", None, repr(mode)[:40]
             )
         if not isinstance(viewport, bool):
-            raise error(
-                422, "Showing the HoloOcean window is on or off.", None, repr(viewport)[:40]
-            )
+            raise error(422, "Watching HoloOcean live is on or off.", None, repr(viewport)[:40])
         job = self.build_job(project, mode, label, viewport)
         with self.lock:
             if self.session is not None:
@@ -220,6 +229,8 @@ class SimulationManager:
                     "state": state,
                     "available": self.available,
                     "mode": session["mode"],
+                    "live_view": bool(session["job"].get("live_view")),
+                    "project_revision": session.get("project_revision"),
                     "run_id": session["run_id"],
                     "project_id": session["job"]["project_id"],
                     "elapsed_s": round(time.monotonic() - session["started"], 1),
@@ -227,6 +238,27 @@ class SimulationManager:
                     "saved": session["saved"],
                 }
             )
+
+    def frame(self):
+        """``(jpeg bytes, frame id)`` of the latest live-view image of the current session, or
+        ``None`` (no session, no live view, or no image yet). The path comes from the session's
+        own run id, never from the request."""
+        with self.lock:
+            session = self.session
+            run_id = session.get("run_id") if session else None
+            live = bool(session and (session.get("job") or {}).get("live_view"))
+            live = live and session.get("state") not in FINAL  # the page keeps the last image
+        if not live or not isinstance(run_id, str) or not RUN_ID.fullmatch(run_id):
+            return None
+        path = self.runs_dir / run_id / FRAME_FILE
+        try:
+            stamp = path.stat().st_mtime_ns
+            data = path.read_bytes()
+        except OSError:  # not written yet, or being replaced by the runner right now
+            return None
+        if not data.startswith(b"\xff\xd8") or len(data) > MAX_FRAME_BYTES:
+            return None
+        return data, str(stamp)
 
     def command(self, body):
         with self.lock:
@@ -318,6 +350,18 @@ def validate_command(body, session):
     if kind == "stop":
         return {"type": "stop"}
     raise error(400, "Unknown command.", None, repr(kind)[:40])
+
+
+def remove_frame_files(runs_dir, run_id):
+    """Live-view files a runner could not remove (killed, or the file was being read when it
+    closed): a saved run keeps no preview image."""
+    if not isinstance(run_id, str) or not RUN_ID.fullmatch(run_id):
+        return
+    for name in (FRAME_FILE, FRAME_FILE + ".tmp"):
+        try:
+            (Path(runs_dir) / run_id / name).unlink(missing_ok=True)
+        except OSError:
+            pass
 
 
 def without_sonar(document):

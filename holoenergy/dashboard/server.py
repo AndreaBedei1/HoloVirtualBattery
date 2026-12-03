@@ -11,6 +11,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from pathlib import Path
+from urllib.parse import parse_qs
 
 from .store import DashboardStore, compare_reports  # noqa: F401 - public names kept here
 
@@ -22,6 +23,7 @@ STATIC = {
     "/favicon.svg": ("favicon.svg", "image/svg+xml"),
 }
 MODULE = re.compile(r"^/js/([a-z_]+)\.js$")
+FRAME_PATH = "/api/sim/frame"  # live-view image (binary, not JSON)
 MAX_BODY = 4_000_000
 MAX_DRAIN = 16_000_000  # a larger refused body is not read; the connection closes
 CSP = (
@@ -92,6 +94,10 @@ def _make_handler(app, static_root):
                 self.send_header("X-Content-Type-Options", "nosniff")
                 self.send_header("Referrer-Policy", "no-referrer")
                 self.send_header("Content-Security-Policy", CSP)
+                self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+                for name, value in getattr(self, "extra_headers", {}).items():
+                    self.send_header(name, value)
+                self.extra_headers = {}
                 self.end_headers()
                 self.wfile.write(content)
             except ConnectionError:  # broken pipe, reset or aborted by the client
@@ -165,14 +171,39 @@ def _make_handler(app, static_root):
             if not self._host_ok():
                 self.send_error(403)
                 return
-            path = self.path.split("?", 1)[0]
+            path, _, query = self.path.partition("?")
             if self._static(path):
+                return
+            if path == FRAME_PATH:
+                self._frame(query)
                 return
             route = app.get(path)
             if route is None:
                 self.send_error(404)
                 return
             self._call(*route)
+
+        def _frame(self, query):
+            """Latest live-view JPEG; 204 when there is none or it is the one the page has
+            (``?after=<frame id>``). The frame id travels in ``X-Frame-Id``. Only this
+            application's own page may load it: a browser request from another site (an
+            ``<img>`` on any web page) is refused, with ``Cross-Origin-Resource-Policy`` as well.
+            """
+            site = (self.headers.get("Sec-Fetch-Site") or "same-origin").lower()
+            if site not in ("same-origin", "none") or not self._origin_ok():
+                self.send_error(403)
+                return
+            try:
+                found = app.frame()
+            except Exception:  # noqa: BLE001 - the page keeps its last image
+                found = None
+            after = parse_qs(query).get("after", [None])[0]
+            if found is None or found[1] == after:
+                self._send(204, b"", "image/jpeg")
+                return
+            data, frame_id = found
+            self.extra_headers = {"X-Frame-Id": frame_id}
+            self._send(200, data, "image/jpeg")
 
         def _refuse(self, code, length):
             # Read (and discard) a bounded body first: closing with unread data makes the client

@@ -161,7 +161,7 @@ function modePanel(mode) {
 
 function pilotPanel() {
   return html`<section class="panel next-step" id="pilot-next" aria-labelledby="pn-h"><div><h2 id="pn-h">Ready to pilot</h2>
-    <p class="statement">Choose the world and the start position below. On the Simulation page HoloOcean opens its window and your gamepad or keyboard drives the vehicle; the live view shows the battery while you pilot.</p></div>
+    <p class="statement">Choose the world and the start position below. On the Simulation page HoloOcean runs in the background, you watch the vehicle live on the page and your gamepad or keyboard drives it; the battery and the route update while you pilot.</p></div>
     <a class="btn big" href="${href("simulation")}">Continue to Simulation</a></section>`;
 }
 

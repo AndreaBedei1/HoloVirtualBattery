@@ -9,6 +9,7 @@ import { effortBars } from "./schematic.js";
 import { bindCharts, lineChart } from "./charts.js";
 import { bindPilot, pilotPanel, startPilot, stopPilot } from "./pilot.js";
 import { routeMap, routePoints } from "./route.js";
+import { placeVideo, resetVideo, startVideo } from "./video.js";
 
 const STAGE_LABEL = { robot: "Robot", equipment: "Equipment", mission: "Mission", simulation: "Simulation" };
 let poller = null;
@@ -37,16 +38,41 @@ function batteryGauge(d, l) {
       <span class="bat-sub">${drop === null ? "charge" : `${drop <= 0 ? "−" : "+"}${Math.abs(drop).toFixed(2)} % since the start`}${typeof l.energy_used_Wh === "number" ? ` · ${num(l.energy_used_Wh)} Wh used` : ""}</span></div></div>`;
 }
 
+/* Telemetry of the session shown (not of the run before it, while a new one is loading). */
+const sameRun = (nat, session) => !nat?.run_id || !session?.run_id || nat.run_id === session.run_id;
+
+/* Telemetry of an application run is shown on the page of the project that started it, never
+   on another one; with no application run, telemetry comes from a script using the library and
+   is shown as it arrives. */
+const appRun = (state, session) => Boolean(session?.project_id && (ACTIVE.has(session.state)
+  || (state?.native?.run_id && state.native.run_id === session.run_id)));
+/* A runner's telemetry (it carries a run id) waits until the page knows the session. */
+const unknown = (state, session) => session === undefined && Boolean(state?.native?.run_id);
+const ownTelemetry = (state, session) => unknown(state, session) ? false : !appRun(state, session) ? Boolean(state?.latest)
+  : session.project_id === S.view.project.id && (ACTIVE.has(session.state) || (sameRun(state?.native, session) && Boolean(state?.latest)));
+
+/* The vehicle (position and track) belongs on this map only for a run of this project and of
+   the mission as it is now: after the mission changes, the last run's position may be far from
+   the new route and would shrink it to a dot. */
+function vehicleShown(nat, session) {
+  if (!appRun(S.ui.sim.state, session)) return true;  // a script's run: drawn as it reports
+  if (!sameRun(nat, session) || session.project_id !== S.view.project.id) return false;
+  if (ACTIVE.has(session.state)) return true;
+  return session.project_revision == null || session.project_revision === (S.view.project.revision || 0);
+}
+
 function liveMap(nat) {
-  const m = S.view.project.mission, sc = m.scenario;
-  const manual = S.ui.sim.session?.mode === "manual";
+  const m = S.view.project.mission, sc = m.scenario, session = S.ui.sim.session;
+  const manual = session?.mode === "manual";
   const pts = manual ? routePoints(sc?.location, []) : routePoints(sc?.location, m.phases);
-  return routeMap({ points: pts, track: S.ui.sim.track || [], here: nat?.position_m || null, id: "live-route", max: 520, title: manual ? "Where the vehicle is (seen from above)" : "Planned route and track (seen from above)" });
+  const shown = vehicleShown(nat, session);
+  return routeMap({ points: pts, track: shown ? S.ui.sim.track || [] : [], here: shown ? nat?.position_m || null : null, id: "live-route", max: 520, title: manual ? "Where the vehicle is (seen from above)" : "Planned route and track (seen from above)" });
 }
 
 function liveView(state, session) {
-  const l = state.latest || {}, d = state.derived || {}, nat = state.native || null;
-  const hist = state.history || [];
+  const fresh = sameRun(state.native, session);
+  const l = (fresh && state.latest) || {}, d = (fresh && state.derived) || {}, nat = (fresh && state.native) || null;
+  const hist = (fresh && state.history) || [];
   const tile = (label, value) => html`<div class="tile"><dt>${label}</dt><dd class="${value === "unavailable" ? "unavailable" : ""}">${value}</dd></div>`;
   // Only devices the energy model counts (a power value in at least one state), as on the
   // Equipment stage: entries the runner reports for other devices are not listed.
@@ -60,7 +86,7 @@ function liveView(state, session) {
   const manual = session?.mode === "manual" && session?.state === "running";
   const supported = S.view.mission.states || {};
   const socHist = hist.map((h) => (typeof h.soc === "number" ? 100 * h.soc : null));
-  return html`<div class="live-status"><span class="dot ${state.status}" aria-hidden="true"></span>
+  return html`<div class="live-status" id="lv-status"><span class="dot ${state.status}" aria-hidden="true"></span>
       <span><strong>${session?.state === "running" ? (session.mode === "manual" ? "Manual piloting" : "Automatic mission") : "Telemetry"}</strong> · ${state.status}</span>
       <span>Phase: <strong>${phase || "unavailable"}</strong></span>
       <span>Sim time: <strong>${typeof simTime === "number" ? `${num(simTime, 4)} s` : "unavailable"}</strong></span>
@@ -68,23 +94,40 @@ function liveView(state, session) {
       ${nat?.position_m ? html`<span class="muted">Position ${nat.position_m.map((v) => (Math.abs(v) < 0.005 ? 0 : v).toFixed(2)).join(", ")} m</span>` : ""}
       ${nat?.current_m_s ? html`<span class="muted">Current ${nat.current_m_s.map((v) => num(v, 2)).join(", ")} m/s</span>` : ""}
       ${session?.state === "running" ? html`<button type="button" class="btn stop" data-action="stop">${icon("stop")} Stop and save</button>` : ""}</div>
-    <div class="live-hero"><div class="live-side">${batteryGauge(d, l)}
-      <div class="live-eq-box"><h3>Equipment</h3><ul class="live-eq">${Object.keys(comps).length ? Object.entries(comps).map(([name, w]) => html`<li><span class="eq-name">${name}</span>
-        ${manual && supported[name] ? html`<label class="sr-only" for="live-st-${name}">${name} state</label><select id="live-st-${name}" data-live-state="${name}">${supported[name].map((s) => html`<option ${s === states[name] ? "selected" : ""}>${s}</option>`)}</select>` : html`<span class="tag small">${states[name] || "–"}</span>`}
-        <span class="eq-power">${watts(w)}</span></li>`) : html`<li class="muted">No equipment data yet.</li>`}</ul></div>
-    </div>${liveMap(nat)}</div>
-    <dl class="tiles live-tiles">
+    <div class="live-hero"><div class="live-video-slot" id="video-slot"></div>
+      <div class="live-side" id="lv-side">${batteryGauge(d, l)}${liveMap(nat)}</div></div>
+    <div id="lv-rest"><dl class="tiles live-tiles">
       ${tile("SOC", d.soc_percent === null || d.soc_percent === undefined ? "unavailable" : `${num(d.soc_percent)} %`)}
       ${tile("Total power", watts(l.power_total_W))}${tile("Voltage", l.voltage_V === undefined || l.voltage_V === null ? "unavailable" : `${num(l.voltage_V)} V`)}
       ${tile("Current", l.current_A === undefined || l.current_A === null ? "unavailable" : `${num(l.current_A)} A`)}
       ${tile("Propulsion", watts(l.power_propulsion_W))}${tile("Equipment", watts(d.power_equipment_W))}${tile("Communications", watts(l.power_communications_W))}</dl>
-    <div class="live-acts">
-      <figure class="chart-fig"><figcaption><span class="chart-title">Actuators: command vs applied force</span></figcaption>${raw(effortBars(acts))}
+    <div class="live-grid">
+      <div class="live-eq-box"><h3>Equipment</h3><ul class="live-eq">${Object.keys(comps).length ? Object.entries(comps).map(([name, w]) => html`<li><span class="eq-name">${name}</span>
+        ${manual && supported[name] ? html`<label class="sr-only" for="live-st-${name}">${name} state</label><select id="live-st-${name}" data-live-state="${name}">${supported[name].map((s) => html`<option ${s === states[name] ? "selected" : ""}>${s}</option>`)}</select>` : html`<span class="tag small">${states[name] || "–"}</span>`}
+        <span class="eq-power">${watts(w)}</span></li>`) : html`<li class="muted">No equipment data yet.</li>`}</ul></div>
+      <figure class="chart-fig live-acts"><figcaption><span class="chart-title">Actuators: command vs applied force</span></figcaption>${raw(effortBars(acts))}
         <p class="legend-inline"><span class="key-cmd" aria-hidden="true"></span> command <span class="key-app" aria-hidden="true"></span> applied</p></figure>
     </div>
     ${nat?.last_error ? errorBox({ payload: { summary: nat.last_error } }) : ""}
     ${hist.length > 1 ? lineChart({ id: "live-power", title: "Total power (last 2 min)", unit: "W", zero: true, x: hist.map((h) => h.time_s), domain: [hist[0].time_s, hist.at(-1).time_s], height: 160, series: [{ label: "Total", values: hist.map((h) => h.power_total_W) }] }) : ""}
-    ${hist.length > 1 && socHist.some((v) => v !== null) ? lineChart({ id: "live-soc", title: "Battery charge (last 2 min)", unit: "%", x: hist.map((h) => h.time_s), domain: [hist[0].time_s, hist.at(-1).time_s], height: 140, series: [{ label: "Charge", values: socHist }] }) : ""}`;
+    ${hist.length > 1 && socHist.some((v) => v !== null) ? lineChart({ id: "live-soc", title: "Battery charge (last 2 min)", unit: "%", x: hist.map((h) => h.time_s), domain: [hist[0].time_s, hist.at(-1).time_s], height: 140, series: [{ label: "Charge", values: socHist }] }) : ""}</div>`;
+}
+
+/* Redraw of the live view: the status line, the side column and the rest are replaced; the
+   HoloOcean image between them stays in the page (moving it would restart its animations). */
+function patchLive(body, markup) {
+  if (!body.querySelector("#lv-side") || !body.querySelector(".live-video")) {
+    body.innerHTML = markup;
+    placeVideo(body);
+    return;
+  }
+  const fresh = document.createElement("template");
+  fresh.innerHTML = markup;
+  for (const id of ["lv-status", "lv-side", "lv-rest"]) {
+    const from = fresh.content.querySelector(`#${id}`), to = body.querySelector(`#${id}`);
+    if (from && to) to.replaceWith(from);
+  }
+  body.querySelectorAll(":scope > .issue.error").forEach((el) => el.remove());  // contact is back
 }
 
 const missionMode = () => S.view.project.mission.mode || "plan";
@@ -94,9 +137,8 @@ function actionState() {
   const r = S.ui.sim.readiness, session = S.ui.sim.session;
   const busy = Boolean(session && ACTIVE.has(session.state));
   const blocked = !r || !r.ready;
-  const how = S.ui.sim.viewport !== false ? "the HoloOcean window opens and follows the vehicle" : "HoloOcean runs without a window, as fast as it can";
   const hint = !r ? "Checking readiness…" : blocked ? `Blocked by ${r.blocking.length} item${r.blocking.length > 1 ? "s" : ""} below.`
-    : busy ? "A session is running." : S.ref.native_available ? `One HoloOcean run at a time: ${how}; the live view below shows the battery.` : "";
+    : busy ? "A session is running." : "";
   const auto = presetMissing() ? "Choose a ready scenario on the Mission page first." : null;
   return { disabled: blocked || busy, busy, auto, hint: S.ui.sim.checking && r ? `${hint} Re-checking…` : hint };
 }
@@ -122,20 +164,22 @@ export function renderSimulation(main) {
     <header class="page-head"><h1 id="page-h">Simulation</h1><p class="lede">${v.robot.name} · ${m.name} · ${sc ? `${sc.world}, ${sc.agent_type}` : "no HoloOcean scenario"}</p></header>
     <section class="panel" id="sim-actions" aria-label="Start a simulation">
       <div class="primary-actions">${actionButtons(disabled, auto)}</div>
-      <label class="check viewport-opt"><input type="checkbox" id="sim-viewport" ${viewport ? "checked" : ""} ${busy ? "disabled" : ""}> Show the HoloOcean window and run at real-time speed <span class="muted small">(physics stays at 100 steps per second either way; piloting always shows it)</span></label>
+      <label class="check viewport-opt"><input type="checkbox" id="sim-viewport" ${viewport ? "checked" : ""} ${busy ? "disabled" : ""}> Watch HoloOcean live on this page, at real-time speed <span class="muted small">(physics stays at 100 steps per second either way; piloting always shows it)</span></label>
       <p class="hint" id="sim-hint">${auto ? html`${auto} <a href="${href("mission", "mission-mode")}">Open Mission</a>` : hint}</p>
       ${session?.saved?.file ? html`<p class="ready">${icon("check", "ico tiny")} Run saved${session.saved.partial ? " (partial: stopped before the end)" : ""}. <a class="btn small primary" href="${href("results", session.saved.file)}">View results</a></p>` : ""}
       ${session?.saved && !session.saved.file ? html`<p class="issue attention"><span class="issue-icon" aria-hidden="true">${icon("alert")}</span><span>The last run (${session.state}) ended without a saved result: ${session.saved.message}</span></p>` : ""}
       <div id="sim-err"></div>
     </section>
     <section class="panel" id="readiness" aria-labelledby="rd-h"><h2 id="rd-h">Readiness</h2><div id="readiness-body">${r ? readinessView(r) : html`<p class="muted">Checking…</p>`}</div></section>
-    <section class="panel" id="live" aria-labelledby="live-h"><h2 id="live-h">Live view</h2><div id="live-body">${S.ui.sim.state && (S.ui.sim.state.latest || busy) ? liveView(S.ui.sim.state, session) : html`<p class="empty">No simulation is streaming. Start a run above; the HoloOcean runner sends its telemetry to UDP port ${S.ref.telemetry_port || "of this server"}.</p>`}</div></section>
+    <section class="panel" id="live" aria-labelledby="live-h"><h2 id="live-h">Live view</h2><div id="live-body">${ownTelemetry(S.ui.sim.state, session) ? liveView(S.ui.sim.state, session) : html`<p class="empty">No simulation is streaming. Start a run above; the HoloOcean runner sends its telemetry to UDP port ${S.ref.telemetry_port || "of this server"}.</p>`}</div></section>
     ${S.ui.sim.pilotOpen || (session?.mode === "manual" && busy) ? pilotPanel() : missionMode() === "pilot" ? html`<p><button type="button" class="link" data-action="pilot-test">Test the gamepad or keyboard</button></p>` : ""}
   </section>`);
   bindCharts(main);
+  placeVideo(main);
   if ($("#pilot")) startPilot(); else stopPilot();
   refreshReadiness();
   startPolling();
+  startVideo();
 }
 
 /* Readiness is fetched once per project revision (the server caches it by content as well);
@@ -212,7 +256,7 @@ function startPolling() {
       remember(state);
       S.ui.sim.lost = false;
       const before = S.ui.sim.session?.state;
-      if (tick % 2 === 0 || ACTIVE.has(before)) {
+      if (tick === 1 || tick % 2 === 0 || ACTIVE.has(before)) {
         S.ui.sim.session = await api("/api/sim/status");
         const after = S.ui.sim.session?.state;
         if (before !== after && (ACTIVE.has(before) || ACTIVE.has(after)) && S.route.stage === "simulation") {
@@ -225,8 +269,8 @@ function startPolling() {
         }
       }
       const body = $("#live-body");
-      if (body && (state.latest || ACTIVE.has(S.ui.sim.session?.state)) && !body.contains(document.activeElement)) {
-        body.innerHTML = String(liveView(state, S.ui.sim.session));
+      if (body && ownTelemetry(state, S.ui.sim.session) && !body.contains(document.activeElement)) {
+        patchLive(body, String(liveView(state, S.ui.sim.session)));
         bindCharts(body);
       }
     } catch (err) {
@@ -258,4 +302,4 @@ export function bindSimulation(main) {
 }
 
 /* A different project was opened: nothing of the previous one's simulation state applies. */
-export function resetSimulation() { S.ui.sim = {}; }
+export function resetSimulation() { S.ui.sim = {}; resetVideo(); }

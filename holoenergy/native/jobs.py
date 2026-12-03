@@ -28,6 +28,7 @@ JOB_KEYS = {
     "environment", "initial_component_states", "telemetry_port", "publish_hz",
     "show_viewport", "realtime", "max_duration_s", "max_wall_time_s", "label",
     "allow_cameras", "manual_options", "row_every_ticks", "project_id", "binary",
+    "live_view",
 }  # fmt: skip
 MANUAL_OPTION_RANGES = {
     "dead_zone": (0.0, 0.5),
@@ -105,6 +106,7 @@ def options(job):
         "show_viewport": _bool(job, "show_viewport", manual),
         "realtime": _bool(job, "realtime", manual),
         "allow_cameras": _bool(job, "allow_cameras", False),
+        "live_view": _bool(job, "live_view", False),
         "row_every_ticks": _integer(job, "row_every_ticks", 1, 1000, 10),
         "manual_options": manual_options(job.get("manual_options")),
         "max_duration_s": _number(job, "max_duration_s", 1.0, MAX_SESSION_S),

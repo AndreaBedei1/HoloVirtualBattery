@@ -1,4 +1,4 @@
-"""Mission modes (pilot / plan / ready scenario), the ready scenarios, the HoloOcean window for
+"""Mission modes (pilot / plan / ready scenario), the ready scenarios, the live HoloOcean view for
 application runs, HoloOcean's own environment values, and the Simulation stage without the
 offline analysis.
 
@@ -43,7 +43,10 @@ SCENARIO_FILE = {
 
 class FakeHandle:
     def __init__(self):
-        self.run_id, self.sent, self.state = "fake-run", [], "running"
+        # One folder per run, as the real launcher gives (a live-view frame left by one test
+        # must not show up in the next run).
+        FakeHandle.count = getattr(FakeHandle, "count", 0) + 1
+        self.run_id, self.sent, self.state = f"fake-run-{FakeHandle.count}", [], "running"
 
     def status(self):
         return {"state": self.state, "phase": "approach", "sim_time_s": 1.0}
@@ -164,10 +167,12 @@ def test_ready_scenario_passes_the_native_launcher_with_sensors_off(preset_id, t
     assert all(not p["equipment"] for p in mission["phases"][1:])
     manager = simulation.SimulationManager(tmp_path, 9999, launcher_factory=None)
     job = manager.build_job(project, "auto")
-    assert job["show_viewport"] is True and job["realtime"] is True
+    assert job["show_viewport"] is False and job["realtime"] is True and job["live_view"] is True
     checked = NativeLauncher(LauncherSettings(runs_dir=str(tmp_path))).validate(job)
     sensors = {s["sensor_type"] for s in checked["scenario"]["agents"][0]["sensors"]}
-    assert sensors == {"PoseSensor", "VelocitySensor", "DynamicsSensor"}  # no camera, no sonar
+    # No camera, no sonar; the runner adds only the host-side capture of the live view.
+    assert sensors == {"PoseSensor", "VelocitySensor", "DynamicsSensor"}
+    assert any("ViewportCapture 'LiveView'" in note for note in checked["scenario_notes"])
     assert checked["scenario"]["ticks_per_sec"] == 100
     assert checked["scenario"]["world"] == presets.preset(preset_id)["world"]
 
@@ -201,27 +206,27 @@ def test_preset_endpoint_replaces_world_and_phases_and_mode_is_validated(server)
     assert [p["id"] for p in ref["scenario_presets"]] == presets.preset_ids()
 
 
-def test_application_runs_show_the_holoocean_window_unless_turned_off(server):
+def test_application_runs_keep_holoocean_hidden_and_show_it_live_unless_turned_off(server):
     pid = new_project(server)
     call(server, f"/api/projects/{pid}/preset", {"preset": "out-and-back"})
     stop_session(server)
     assert call(server, f"/api/projects/{pid}/simulate", {"mode": "auto"})[0] == 200
     job = FakeLauncher.jobs[-1]
-    assert job["show_viewport"] is True and job["realtime"] is True and job["mode"] == "automatic"
+    assert job["show_viewport"] is False and job["mode"] == "automatic"
+    assert job["realtime"] is True and job["live_view"] is True
     stop_session(server)
     assert (
         call(server, f"/api/projects/{pid}/simulate", {"mode": "auto", "viewport": False})[0] == 200
     )
-    assert (
-        FakeLauncher.jobs[-1]["show_viewport"] is False
-        and FakeLauncher.jobs[-1]["realtime"] is False
-    )
+    job = FakeLauncher.jobs[-1]
+    assert job["show_viewport"] is False and job["realtime"] is False and job["live_view"] is False
     stop_session(server)
     assert (
         call(server, f"/api/projects/{pid}/simulate", {"mode": "manual", "viewport": False})[0]
         == 200
     )
-    assert FakeLauncher.jobs[-1]["show_viewport"] is True  # piloting always shows the window
+    job = FakeLauncher.jobs[-1]
+    assert job["show_viewport"] is False and job["live_view"] is True  # piloting: always live
     stop_session(server)
     assert (
         call(server, f"/api/projects/{pid}/simulate", {"mode": "auto", "viewport": "yes"})[0] == 422
@@ -335,7 +340,7 @@ def test_planned_route_letters_points_a_b_c(browser, server):
     page.close()
 
 
-def test_ready_scenario_is_applied_and_run_it_starts_with_the_window(browser, server):
+def test_ready_scenario_is_applied_and_run_it_starts_with_the_live_view(browser, server):
     stop_session(server)
     pid = new_project(server)
     fields = {"world": "SimpleUnderwater", "agent_type": "BlueROV2", "location": [0, 0, -5]}
@@ -364,7 +369,7 @@ def test_ready_scenario_is_applied_and_run_it_starts_with_the_window(browser, se
     page.wait_for_selector("#live [data-action=stop]", timeout=20_000)
     assert len(FakeLauncher.jobs) == count + 1
     job = FakeLauncher.jobs[-1]
-    assert job["mode"] == "automatic" and job["show_viewport"] is True
+    assert job["mode"] == "automatic" and job["show_viewport"] is False and job["live_view"]
     assert job["scenario"]["world"] == "Dam"
     assert page.locator("#sim-viewport").is_checked()
     stop_session(server)

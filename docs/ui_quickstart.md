@@ -80,8 +80,14 @@ Simulation stage will run.
 ## 4. Simulation
 
 One run button; its label follows the Mission mode (*Start piloting in HoloOcean*, *Run the
-ready scenario in HoloOcean* or *Run my mission in HoloOcean*). It starts HoloOcean and the
-HoloOcean window is shown (it can be switched off for automatic runs). Only one run at a time.
+ready scenario in HoloOcean* or *Run my mission in HoloOcean*). HoloOcean runs in the
+background (no window opens) and the live view shows the vehicle as HoloOcean sees it, next to
+the battery and the route: "Loading HoloOcean…" while the world opens, then the image updated
+several times a second. The option *Watch HoloOcean live on this page* (on by default; always
+on for piloting) can be switched off for automatic runs: no image, as fast as possible. With the
+image on, HoloOcean renders every step at low quality: on the development machine the out-and-back
+scenario ran at 0.28x real time and the dam inspection at 0.24x (without the image about 0.6x);
+the physics and the energy are identical (same Wh to the last digit). Only one run at a time.
 
 Loading a HoloOcean world can take minutes; the runner waits up to 600 s before giving up. The
 **Readiness** list shows what blocks a run (each with a link to the stage that fixes it) and what

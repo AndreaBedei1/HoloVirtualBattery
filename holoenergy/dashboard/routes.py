@@ -190,6 +190,10 @@ class App:
             }
         raise error(400, "Unknown export.", None, repr(kind))
 
+    def frame(self):
+        """Latest live-view image of the running session (see ``SimulationManager.frame``)."""
+        return self.manager.frame()
+
     def delete_run(self, name):
         """Remove a saved run from the workspace's runs folder (not one being simulated)."""
         status = self.manager.status()
