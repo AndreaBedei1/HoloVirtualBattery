@@ -781,28 +781,41 @@ def _free_port():
         return s.getsockname()[1]
 
 
-def _fake_engine(port):
-    """A TCP server that answers holo_desert's HEALTH command like an engine."""
-    import socket
-    import threading
+class _FakeEngine:
+    """A TCP server that answers holo_desert's HEALTH command like an engine. ``close`` stops
+    it on every platform (on Linux closing a listening socket does not wake ``accept``)."""
 
-    srv = socket.socket()
-    srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    srv.bind(("127.0.0.1", port))
-    srv.listen()
+    def __init__(self, port):
+        import socket
+        import threading
 
-    def serve():
-        while True:
+        self.srv = socket.socket()
+        self.srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        self.srv.bind(("127.0.0.1", port))
+        self.srv.listen()
+        self.srv.settimeout(0.1)
+        self.stop = threading.Event()
+        self.thread = threading.Thread(target=self._serve, daemon=True)
+        self.thread.start()
+
+    def _serve(self):
+        import socket
+
+        while not self.stop.is_set():
             try:
-                conn, _ = srv.accept()
+                conn, _ = self.srv.accept()
+            except (TimeoutError, socket.timeout):
+                continue
             except OSError:
                 return
             with conn:
                 conn.recv(64)
                 conn.sendall(b'{"event": "health", "release": "test"}' + b"\n")
 
-    threading.Thread(target=serve, daemon=True).start()
-    return srv
+    def close(self):
+        self.stop.set()
+        self.thread.join(timeout=5)
+        self.srv.close()
 
 
 def test_desert_readiness_follows_the_engine_and_the_piloting_choice(server, monkeypatch):
@@ -824,7 +837,7 @@ def test_desert_readiness_follows_the_engine_and_the_piloting_choice(server, mon
         return any("DESERT engine" in b["summary"] for b in out["blocking"])
 
     assert desert_blocked()
-    engine = _fake_engine(port)
+    engine = _FakeEngine(port)
     try:
         assert not desert_blocked()  # same project, engine now answering
     finally:

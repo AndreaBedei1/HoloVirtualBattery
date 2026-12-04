@@ -99,7 +99,11 @@ def chart_series(rows):
             "power_total_W": column(get("power_total_W")),
             "power_propulsion_W": column(get("power_propulsion_W")),
             "power_equipment_W": column(
-                lambda r: _sum(r, ("power_sensors_W", "power_compute_W", "power_auxiliary_W"))
+                lambda r: (
+                    _sum(r, ("power_sensors_W", "power_compute_W", "power_auxiliary_W"))
+                    if "power_sensors_W" in r
+                    else r.get("power_equipment_W")
+                )
             ),
             "power_communications_W": column(get("power_communications_W")),
             "energy_Wh": column(get("energy_used_Wh")),
@@ -149,10 +153,18 @@ def device_names(report):
         card = library.get(catalogue_key(entry))
         names[entry["name"]] = full_name(card) if card else entry["name"]
     counts = Counter(names.values())
-    return {
+    shown = {
         key: f"{label} ({key})" if counts[label] > 1 and label != key else label
         for key, label in names.items()
     }
+    # The modem's messages charged from DESERT events (``comms.<medium>``): the same modem.
+    desert = report.get("communications") if isinstance(report.get("communications"), dict) else {}
+    modem = shown.get(desert.get("modem"))
+    for key in report.get("device_energy_Wh") or {}:
+        if key.startswith(("comms.", "communications.")):
+            medium = key.split(".", 1)[1]
+            shown[key] = f"{modem or f'{medium} modem'}, DESERT"
+    return shown
 
 
 def breakdowns(report):
@@ -405,8 +417,9 @@ def communications_view(report, rows):
         report.get("communications") if isinstance(report.get("communications"), dict) else None
     )
     states = report.get("device_state_energy_Wh") or {}
+    names = device_names(report)
     by_state = [
-        (f"{d} · {s}", e)
+        (f"{names.get(d, d)} · {s}", e)
         for d in devices
         for s, e in sorted((states.get(d) or {}).items())
         if is_number(e) and e > 0
@@ -415,6 +428,7 @@ def communications_view(report, rows):
         {
             "source": "desert" if desert else "scheduled",
             "modem": (desert or {}).get("modem"),
+            "modem_name": names.get((desert or {}).get("modem")),
             "medium": (desert or {}).get("medium"),
             "tiles": [
                 {
@@ -515,7 +529,27 @@ def route_view(report, rows):
     )
 
 
+def _with_load_powers(rows, comm_devices):
+    """Native rows carry each device's power in ``component_power_W`` (communication devices,
+    the DESERT ``comms.<medium>`` included, next to the others) instead of the per-category
+    fields of offline rows: the charts get the equipment and communication power from it."""
+    comm = set(comm_devices)
+    out = []
+    for row in rows:
+        devices = row.get("component_power_W")
+        if "power_sensors_W" in row or not isinstance(devices, dict):
+            out.append(row)
+            continue
+        powers = [(k, v) for k, v in devices.items() if is_number(v)]
+        extra = {"power_equipment_W": sum(v for k, v in powers if k not in comm)}
+        if not is_number(row.get("power_communications_W")):
+            extra["power_communications_W"] = sum(v for k, v in powers if k in comm)
+        out.append({**row, **extra})
+    return out
+
+
 def result_view(report, rows):
+    rows = _with_load_powers(rows, _comm_devices(report))
     series = chart_series(rows)
     times = [t for t in series.get("time_s", []) if t is not None]
     return plain(

@@ -53,7 +53,7 @@ function commsPanel(view) {
   if (!c) return "";
   const n = c.network;
   return html`<section class="panel" aria-labelledby="cm-h"><h2 id="cm-h">Communications</h2>
-    <p class="small muted">${c.source === "desert" ? `Simulated with DESERT (${c.medium} modem ${c.modem}): energy from the messages sent and received, listening in between.` : "No messages simulated: the modem used the state each phase gave it."}</p>
+    <p class="small muted">${c.source === "desert" ? `Simulated with DESERT (${c.modem_name || c.modem}, ${c.medium} link): energy from the messages sent and received, listening in between.` : "No messages simulated: the modem used the state each phase gave it."}</p>
     ${tiles({ tiles: c.tiles })}
     ${barChart({ id: "br-comm", title: "Communication energy by device and state", data: c.by_state, empty: "No communication energy recorded." })}
     ${n ? html`<p class="small muted">${n.messages_sent ?? 0} messages sent · ${n.transmissions ?? 0} transmissions · ${n.deliveries ?? 0} delivered.${n.events_export ? " The DESERT event log is saved with the run (desert_events.zip)." : ""}</p>` : ""}

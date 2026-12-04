@@ -122,7 +122,7 @@ def test_four_ready_scenarios_in_the_requested_worlds_with_sources():
         assert SCENARIO_FILE[item["world"]] in item["sources"]["start"]
         # Each scenario was flown natively: the verification names the run and its outcome.
         assert item["verified"] is True
-        assert re.match(r"(Instrumented native|Native) run 2026\d{4}-\d{6}", item["verification"])
+        assert re.search(r"native runs? .*2026\d{4}-\d{6}", item["verification"])  # run ids
         assert "no contact" in item["verification"] and "clearance" in item["verification"]
         assert "all phases ended on arrival" in item["verification"]
         text = json.dumps(item)

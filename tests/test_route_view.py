@@ -254,3 +254,35 @@ def test_saved_run_route_is_readable_true_to_scale_and_depth_points_down(
     assert len(ticks) >= 2 and ticks[0][1] < ticks[-1][1]
     assert errors == []
     page.close()
+
+
+def test_native_rows_give_equipment_and_communication_power_to_the_charts():
+    """Native rows carry each device's power in component_power_W (no per-category fields):
+    the Results charts and the communication peak are computed from it."""
+    report = {"category_energy_Wh": {"propulsion": 1.0, "compute": 0.1, "communications": 0.01},
+              "terminal_energy_Wh": 1.11, "duration_s": 2.0,
+              "device_energy_Wh": {"computer": 0.1, "modem": 0.005, "comms.acoustic": 0.005},
+              "robot": {"components": [{"name": "modem", "category": "communications"}]}}  # fmt: skip
+    rows = [
+        {"time_s": 0.0, "power_total_W": 10.8, "power_propulsion_W": 6.0, "power_payload_W": 4.8,
+         "component_power_W": {"computer": 4.0, "modem": 0.8, "comms.acoustic": 0.0}},
+        {"time_s": 1.0, "power_total_W": 39.0, "power_propulsion_W": 6.0, "power_payload_W": 4.0,
+         "component_power_W": {"computer": 4.0, "modem": 0.0, "comms.acoustic": 29.0}},
+    ]  # fmt: skip
+    view = result_view(report, rows)
+    assert view["series"]["power_equipment_W"] == [4.0, 4.0]
+    assert view["series"]["power_communications_W"] == [0.8, 29.0]
+    peak = next(t for t in view["communications"]["tiles"] if t["key"] == "comm_peak")
+    assert peak["value"] == pytest.approx(29.0)
+
+
+def test_the_desert_share_of_the_modem_is_named_after_the_modem():
+    from holoenergy.dashboard.api.results import device_names
+
+    report = {"communications": {"modem": "modem", "medium": "acoustic"},
+              "device_energy_Wh": {"modem": 0.005, "comms.acoustic": 0.04},
+              "robot": {"profile": "package:vehicles/bluerov2_heavy_holoocean.yaml", "components": [
+                  {"name": "modem", "category": "communications", "device": "x",
+                   "profile": "package:communications/evologics_s2cm_18_34_1000m.yaml"}]}}  # fmt: skip
+    names = device_names(report)
+    assert names["comms.acoustic"] == f"{names['modem']}, DESERT"

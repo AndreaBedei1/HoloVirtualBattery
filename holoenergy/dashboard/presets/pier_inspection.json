@@ -13,7 +13,7 @@
     "waypoints": "HoloOcean documentation maps of the PierHarbor world (client/docs/packages/Ocean/PierHarbor): pier_landmarks_2.png lists the pier heads 9 at (450.8, -630) and 10 at (531.8, -630); pier_coordinates.png shows the piers running from y = -630 towards the shore near y = -800 and a ship moored on the east side of pier 9; pier_depth.png gives a harbour depth of about 15 m. The leg first ran at x = 515: instrumented native run 20261203-125752 (tools/verify_scenarios.py: HoloOcean CollisionSensor and RangeFinder rays) measured the nearest structure 16.5 to 17 m away along the whole leg, too far to inspect the pier. The leg now runs at x = 524, about 8 m west of the pier 10 line, y -632 to -657, z = -8 (about 7 m above the harbour floor measured in that run)."
   },
   "verified": true,
-  "verification": "Instrumented native run 20261204-003536 (tools/verify_scenarios.py, window hidden: HoloOcean CollisionSensor read every tick; clearance = RangeFinder distance minus the vehicle half-extent 0.262 m): all phases ended on arrival, no contact, minimum clearance 6.75 m to the pier structure along the leg, 304.5 s simulated, 14.72 Wh at the battery terminals.",
+  "verification": "Instrumented native runs (tools/verify_scenarios.py, window hidden: HoloOcean CollisionSensor read every tick; clearance = RangeFinder distance minus the vehicle half-extent 0.262 m). Three final native runs from commit 6532f5b (clean tree) 20261204-205624, -211140 and -212716 gave identical results: all phases ended on arrival, no contact, minimum clearance 6.75 m to the pier structure along the leg, 304.5 s simulated, 14.72 Wh at the battery terminals.",
   "mission": {
     "name": "pier-inspection",
     "phases": [

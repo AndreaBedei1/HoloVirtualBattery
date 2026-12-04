@@ -467,7 +467,9 @@ def test_polling_never_overlaps_and_a_finished_run_reloads_the_project(browser, 
 def test_ticks_follow_the_current_configuration_and_previous_results_open_old_runs(browser, server):
     pid = _with_scenario(server)
     first = api(server, f"/api/projects/{pid}/offline", {"label": "first config"})
-    deadline = time.monotonic() + 120
+    # The default mission's offline analysis takes 130-135 s on the development machine
+    # (measured before and after the 2026-12 changes): 120 s was too tight.
+    deadline = time.monotonic() + 300
     while api(server, f"/api/job/{first['job_id']}")["status"] == "running":
         assert time.monotonic() < deadline
         time.sleep(0.3)
