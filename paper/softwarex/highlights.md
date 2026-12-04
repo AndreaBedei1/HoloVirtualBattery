@@ -1,0 +1,5 @@
+- Electrical mission energy of configurable underwater robots simulated in HoloOcean
+- Device powers are linked to evidence records with relation-capped grades
+- Battery and current limits scale the thrust that the simulator applies
+- Network-simulator events set modem energy on the same battery as the thrusters
+- Four closed-loop scenarios form a provenance-stamped mission-energy benchmark
