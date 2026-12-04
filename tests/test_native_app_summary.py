@@ -45,9 +45,29 @@ def rebuilt(tool, tmp_path_factory):
 
 
 def test_build_reproduces_the_committed_table(rebuilt):
-    for name in ("native_app_runs.json", "native_app_runs.md"):
-        committed = (RESULTS / name).read_text(encoding="utf-8")
-        assert (rebuilt / name).read_text(encoding="utf-8") == committed, name
+    # Numbers equal up to float rounding: Python 3.12 adds floats with compensated summation,
+    # so a sum that is 0.0 on 3.10/3.11 can be -5.6e-17 on 3.12 (and the other way round).
+    built = json.loads((rebuilt / "native_app_runs.json").read_text(encoding="utf-8"))
+    committed = json.loads((RESULTS / "native_app_runs.json").read_text(encoding="utf-8"))
+    _assert_close(built, committed)
+    md = (RESULTS / "native_app_runs.md").read_text(encoding="utf-8")
+    assert (rebuilt / "native_app_runs.md").read_text(encoding="utf-8") == md
+
+
+def _assert_close(a, b, where="$"):
+    """Nested JSON equality; numbers within 1e-12 absolute or 1e-9 relative."""
+    if isinstance(a, dict) and isinstance(b, dict):
+        assert a.keys() == b.keys(), where
+        for k in a:
+            _assert_close(a[k], b[k], f"{where}.{k}")
+    elif isinstance(a, list) and isinstance(b, list):
+        assert len(a) == len(b), where
+        for i, (x, y) in enumerate(zip(a, b, strict=True)):
+            _assert_close(x, y, f"{where}[{i}]")
+    elif isinstance(a, float) or isinstance(b, float):
+        assert a == pytest.approx(b, rel=1e-9, abs=1e-12), where
+    else:
+        assert a == b, where
 
 
 def test_table_keeps_failures_completions_and_the_seabed_repeat(rebuilt):

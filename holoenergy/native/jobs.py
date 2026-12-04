@@ -28,7 +28,7 @@ JOB_KEYS = {
     "environment", "initial_component_states", "telemetry_port", "publish_hz",
     "show_viewport", "realtime", "max_duration_s", "max_wall_time_s", "label",
     "allow_cameras", "manual_options", "row_every_ticks", "project_id", "binary",
-    "live_view",
+    "live_view", "communications",
 }  # fmt: skip
 MANUAL_OPTION_RANGES = {
     "dead_zone": (0.0, 0.5),
@@ -175,6 +175,28 @@ def _plan(job, allowed, opts):
     return validate_plan(plan, allowed)
 
 
+def _communications(job, plan, agent, scenario):
+    """Validated DESERT communication block (``None`` when activity is off or no phase sends:
+    DESERT is then not contacted and the modem keeps its scheduled states)."""
+    from .comms import MAX_PHYSICS_HZ, CommsError, check_route_depths, validate_comms
+
+    start = list(agent.get("location") or [0.0, 0.0, 0.0])
+    names = [p["name"] for p in plan["phases"]]
+    try:
+        comms = validate_comms(job.get("communications"), job["robot"], names, start)
+        if comms is None or not comms["active_phases"]:
+            return None
+        if int(scenario["ticks_per_sec"]) > MAX_PHYSICS_HZ:
+            raise CommsError(
+                f"DESERT steps at most {MAX_PHYSICS_HZ} times per second; the scenario runs "
+                f"{scenario['ticks_per_sec']} ticks per second"
+            )
+        check_route_depths(comms, plan, start)
+    except CommsError as exc:
+        raise JobError(str(exc)) from exc
+    return comms
+
+
 def _caps(plan, opts):
     bound = max_plan_duration_s(plan)
     limit = opts["max_duration_s"] or min(bound, MAX_SESSION_S)
@@ -221,12 +243,15 @@ def _prepare(job, settings, run_id):
     initial = validate_states(
         job.get("initial_component_states"), "initial_component_states", allowed
     )
+    comms = _communications(job, plan, agent, scenario)
     limit, wall = _caps(plan, opts)
     draft = {**job, **opts, "scenario": scenario, "agent_name": agent_name, "plan": plan}
+    draft["communications"] = comms
     prepared = prepare(draft)
     out = {k: v for k, v in job.items() if k not in ("scenario_build", "overrides", "mission")}
     out.update(opts)
     out.update(
+        communications=comms,
         run_id=run_id,
         runs_dir=str(Path(settings.runs_dir).resolve()),
         scenario=scenario,

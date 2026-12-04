@@ -61,7 +61,7 @@ function lineTable(id, title, unit, x, series) {
 /* Line chart. ``x``: times (null = gap), ``series``: [{label, values}], ``domain``: [t0, t1].
    A series that is zero throughout is not drawn (it would hide the axis) and is named below the
    chart instead; series 1 (the total) is drawn last, on top. */
-export function lineChart({ id, title, unit, x, series, domain, height = 200, zero = false }) {
+export function lineChart({ id, title, unit, x, series, domain, height = 200, zero = false, invert = false }) {
   const isZero = (s) => s.values.some((v) => typeof v === "number") && s.values.every((v) => typeof v !== "number" || v === 0);
   const flat = series.length > 1 ? series.filter(isZero) : [];
   const drawn = series.map((s, k) => ({ ...s, k })).filter((s) => !flat.includes(series[s.k]));
@@ -75,7 +75,8 @@ export function lineChart({ id, title, unit, x, series, domain, height = 200, ze
   const yn = nice(lo, hi), xn = nice(domain[0], domain[1], W < 520 ? 4 : 6);
   const xd = [domain[0], domain[1] > domain[0] ? domain[1] : domain[0] + 1];
   const sx = (t) => M.l + ((t - xd[0]) / (xd[1] - xd[0])) * pw;
-  const sy = (v) => M.t + ph - ((v - yn.lo) / (yn.hi - yn.lo)) * ph;
+  // invert: larger values lower down (depth: the surface at the top, deeper below)
+  const sy = (v) => M.t + (invert ? 0 : ph) + (invert ? 1 : -1) * ((v - yn.lo) / (yn.hi - yn.lo)) * ph;
   let svg = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-labelledby="${id}-t ${id}-d" tabindex="0" data-chart="${id}">`;
   svg += `<desc id="${id}-d">${esc(`${title} in ${unit} over time; ${series.length} series. Use the table view for every value.`)}</desc>`;
   for (const t of yn.ticks) {

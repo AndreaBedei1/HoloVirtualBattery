@@ -135,18 +135,35 @@ function phaseRow(p, i, n, reach) {
   </li>`;
 }
 
-function commsPanel() {
+/* Shown only when the robot has a modem. Off: the modem uses the state each phase gives it
+   (OFF, SLEEP, LISTEN…). On: DESERT simulates the messages and the modem's energy follows
+   what it really transmits and receives, listening in between. */
+const MEDIUM_LABEL = { acoustic: "acoustic", optical: "optical", em: "radio (EM)" };
+function commsPanel(mode) {
   const modems = S.view.mission.modems || [];
   if (!modems.length) return "";
   const c = S.view.project.mission.communications || { enabled: false };
-  return html`<section class="panel" id="communications" aria-labelledby="com-h"><h2 id="com-h">Communications (DESERT)</h2>
-    <label class="check"><input type="checkbox" id="com-on" ${c.enabled ? "checked" : ""}> Simulate the modem's network traffic with DESERT</label>
+  const phases = S.view.project.mission.phases || [];
+  const chosen = modems.find((m) => m.name === c.modem) || modems[0];
+  const dest = c.destination_m || [0, 0, 0];
+  const active = new Set(c.active_phases || phases.map((p) => p.name));
+  const when = mode === "manual"
+    ? html`<label class="check span-2"><input type="checkbox" name="during_piloting" ${c.during_piloting !== false ? "checked" : ""}> Send messages while I pilot</label>`
+    : html`<fieldset class="span-2 com-phases"><legend>Send messages during</legend>${phases.map((p) => html`<label class="check"><input type="checkbox" name="phase" value="${p.name}" ${active.has(p.name) ? "checked" : ""}> ${p.name}</label>`)}</fieldset>`;
+  return html`<section class="panel" id="communications" aria-labelledby="com-h"><h2 id="com-h">Communications</h2>
+    <label class="check"><input type="checkbox" id="com-on" ${c.enabled ? "checked" : ""}> Send messages during the run (simulated with DESERT)</label>
+    <p class="hint">${c.enabled ? "The modem's energy follows the messages it really sends and receives, and listening in between." : "Off: the modem uses the state each phase gives it (for example OFF, SLEEP or LISTEN)."}</p>
     ${c.enabled ? html`<form id="com-form" class="grid-2">
-      <div class="field"><label for="com-modem">Modem</label><select id="com-modem" name="modem">${modems.map((m) => html`<option ${m === c.modem ? "selected" : ""}>${m}</option>`)}</select></div>
-      <div class="field"><label for="com-port">DESERT port</label><input id="com-port" name="port" type="number" min="1024" max="65535" value="${c.port ?? 5571}"></div>
-      <div class="field"><label for="com-period">Message period (s)</label><input id="com-period" name="period_s" type="number" step="any" min="0" value="${c.period_s ?? ""}" placeholder="not set"></div>
-      <div class="field"><label for="com-size">Message size (bytes)</label><input id="com-size" name="payload_bytes" type="number" min="1" value="${c.payload_bytes ?? ""}" placeholder="not set"></div>
-      <p class="hint span-2">Observe-only: modem energy follows the TX/RX events DESERT reports; the engine is not managed by HoloEnergy and acoustic source level is never converted to power.</p>
+      <div class="field"><label for="com-modem">Modem</label><select id="com-modem" name="modem">${modems.map((m) => html`<option value="${m.name}" ${m.name === chosen.name ? "selected" : ""}>${m.name} (${MEDIUM_LABEL[m.medium] || m.medium})</option>`)}</select></div>
+      <div class="field"><label for="com-size">Message size (bytes)</label><input id="com-size" name="message_bytes" type="number" min="1" max="2048" step="1" value="${c.message_bytes ?? 32}"></div>
+      <div class="field"><label for="com-interval">Time between messages (s)</label><input id="com-interval" name="interval_s" type="number" min="0.5" max="3600" step="any" value="${c.interval_s ?? 3}"></div>
+      <fieldset class="xyz span-2 com-dest"><legend>Destination position (m, fixed)</legend>
+        ${["x", "y", "z"].map((a, j) => html`<div class="field small"><label for="com-d${a}">${a}</label><input id="com-d${a}" name="d${j}" type="number" step="any" value="${dest[j]}"></div>`)}</fieldset>
+      ${when}
+      <details class="span-2 com-adv"><summary>Advanced network settings</summary><div class="grid-2">
+        <div class="field"><label for="com-mac">Medium access (MAC)</label><select id="com-mac" name="mac">${(chosen.macs || ["csma_aloha"]).map((x) => html`<option ${x === c.mac ? "selected" : ""}>${x}</option>`)}</select></div>
+        <label class="check"><input type="checkbox" name="ack" ${c.ack ? "checked" : ""}> Ask for acknowledgements</label>
+        <div class="field"><label for="com-port">DESERT engine port</label><input id="com-port" name="port" type="number" min="1024" max="65535" value="${c.port ?? 5571}"></div></div></details>
       <div class="span-2"><button type="submit" class="btn">Apply</button></div></form>` : ""}</section>`;
 }
 
@@ -189,9 +206,9 @@ export function renderMission(main) {
   S.ui.mission = S.ui.mission || { scMode: "create", openEq: {} };
   const m = S.view.project.mission, sum = S.view.mission.summary, mode = modeOf(m);
   const body = {
-    pilot: () => html`${pilotPanel()}<div class="two-col">${scenarioPanel()}${environmentPanel()}</div>`,
-    plan: () => html`<div class="two-col">${scenarioPanel()}${environmentPanel()}</div>${phasesPanel(m)}${commsPanel()}`,
-    preset: () => html`${presetPanels()}${environmentPanel()}`,
+    pilot: () => html`${pilotPanel()}<div class="two-col">${scenarioPanel()}${environmentPanel()}</div>${commsPanel("manual")}`,
+    plan: () => html`<div class="two-col">${scenarioPanel()}${environmentPanel()}</div>${phasesPanel(m)}${commsPanel("plan")}`,
+    preset: () => html`${presetPanels()}${environmentPanel()}${commsPanel("preset")}`,
   }[mode];
   main.innerHTML = String(html`<section class="page" aria-labelledby="page-h">
     <header class="page-head"><h1 id="page-h">Mission</h1><p class="lede">${LEDE[mode](sum)}</p></header>
@@ -331,8 +348,14 @@ export function bindMission(main) {
     if (f.id === "scenario-pose") await savePose(f);
     if (f.id === "com-form") {
       const m = clone(S.view.project.mission);
-      m.communications = { enabled: true, ...Object.fromEntries(fd) };
-      for (const k of ["period_s", "payload_bytes"]) if (m.communications[k] === "") delete m.communications[k];
+      const manual = modeOf(m) === "pilot";
+      m.communications = {
+        ...(m.communications || {}), enabled: true, modem: fd.get("modem"),
+        message_bytes: fd.get("message_bytes"), interval_s: fd.get("interval_s"),
+        destination_m: [0, 1, 2].map((j) => fd.get(`d${j}`)), mac: fd.get("mac"),
+        ack: fd.get("ack") === "on", port: fd.get("port"),
+        ...(manual ? { during_piloting: fd.get("during_piloting") === "on" } : { active_phases: fd.getAll("phase") }),
+      };
       await save(m);
     }
   });

@@ -5,6 +5,7 @@
 import { $, api, confirmDialog, download, errorBox, html, icon, num, toast } from "./core.js";
 import { S, attempt, href, loadProject } from "./state.js";
 import { barChart, bindCharts, lineChart } from "./charts.js";
+import { routeMap } from "./route.js";
 
 const SOURCE_LABEL = { native: "Run in HoloOcean", offline: "Offline analysis" };
 
@@ -18,12 +19,45 @@ function charts(view) {
   return html`<div class="chart-stack">
     ${lineChart({ id: "ch-power", title: "Power", unit: "W", x, domain, zero: true, series: [
       { label: "Total", values: s.power_total_W || [] }, { label: "Propulsion", values: s.power_propulsion_W || [] },
-      { label: "Equipment", values: s.power_equipment_W || [] }, { label: "Communications", values: s.power_communications_W || [] }] })}
+      { label: "Equipment", values: s.power_equipment_W || [] },
+      ...(view.communications ? [{ label: "Communications", values: s.power_communications_W || [] }] : [])] })}
     ${lineChart({ id: "ch-energy", title: "Cumulative energy", unit: "Wh", x, domain, zero: true, series: [{ label: "Energy", values: s.energy_Wh || [] }] })}
     ${lineChart({ id: "ch-soc", title: "State of charge", unit: "%", x, domain, height: 170, series: [{ label: "SOC", values: s.soc_percent || [] }] })}
     ${lineChart({ id: "ch-volt", title: "Battery voltage", unit: "V", x, domain, height: 170, series: [{ label: "Voltage", values: s.voltage_V || [] }] })}
     ${s.gaps ? html`<p class="hint">${s.gaps} gap${s.gaps > 1 ? "s" : ""} in the recorded samples: lines are broken there, not interpolated.</p>` : ""}
   </div>`;
+}
+
+/* Native runs: the planned route (start and the phase targets) with the recorded track seen
+   from above, and the depth over time on the time axis of the other charts. */
+function routePanel(view) {
+  const r = view.route;
+  if (!r || !r.track?.length) return "";
+  const s = view.series, x = s.time_s || [], domain = [view.time_axis.min, view.time_axis.max];
+  const points = (r.planned || []).map((p, i) => ({ x: p[0], y: p[1], z: p[2], phase: i ? "" : null }));
+  // Only a phase that ended on its time limit before reaching its target is worth a warning;
+  // a stop by the user or the end of piloting is a normal end.
+  const off = (r.phases || []).filter((p) => p.outcome === "timeout");
+  return html`<section class="panel" aria-labelledby="rt-h"><h2 id="rt-h">Route</h2>
+    <div class="route-results">${routeMap({ points, track: r.track, end: r.end, id: "res-route", max: 560, title: "Planned route and track (seen from above)" })}
+      ${lineChart({ id: "ch-depth", title: "Depth", unit: "m", x, domain, height: 170, invert: true, series: [{ label: "Depth", values: s.depth_m || [] }] })}</div>
+    <p class="small muted">Dashed: planned route (A is the start). Solid: the track HoloOcean reported. Square: where the run ended.${r.breaks ? ` The track is broken in ${r.breaks} place${r.breaks > 1 ? "s" : ""} where the position jumped.` : ""}</p>
+    ${off.length ? html`<p class="issue attention"><span class="issue-icon" aria-hidden="true">${icon("alert")}</span><span>${off.length === 1 ? `Phase ${off[0].name} ended on its time limit before reaching its target` : `Phases ${off.map((p) => p.name).join(", ")} ended on their time limit before reaching their targets`}${off.some((p) => p.end_error_m != null) ? ` (${off.filter((p) => p.end_error_m != null).map((p) => `${p.name} ${num(p.end_error_m)} m away`).join(", ")})` : ""}.</span></p>` : ""}
+  </section>`;
+}
+
+/* Runs of a robot with a modem: what communicating cost. With DESERT the modem's energy comes
+   from the messages it really sent and received; the network details stay in the downloads. */
+function commsPanel(view) {
+  const c = view.communications;
+  if (!c) return "";
+  const n = c.network;
+  return html`<section class="panel" aria-labelledby="cm-h"><h2 id="cm-h">Communications</h2>
+    <p class="small muted">${c.source === "desert" ? `Simulated with DESERT (${c.medium} modem ${c.modem}): energy from the messages sent and received, listening in between.` : "No messages simulated: the modem used the state each phase gave it."}</p>
+    ${tiles({ tiles: c.tiles })}
+    ${barChart({ id: "br-comm", title: "Communication energy by device and state", data: c.by_state, empty: "No communication energy recorded." })}
+    ${n ? html`<p class="small muted">${n.messages_sent ?? 0} messages sent · ${n.transmissions ?? 0} transmissions · ${n.deliveries ?? 0} delivered.${n.events_export ? " The DESERT event log is saved with the run (desert_events.zip)." : ""}</p>` : ""}
+  </section>`;
 }
 
 function breakdowns(view) {
@@ -107,7 +141,9 @@ export async function renderResults(main) {
     ${(S.view.current_runs || []).includes(file) ? "" : html`<p class="issue attention"><span class="issue-icon" aria-hidden="true">${icon("alert")}</span><span>Previous result: this run used an earlier configuration of the project.</span></p>`}
     <p class="run-meta"><span class="tag ${p.source === "native" ? "" : "offline"}">${SOURCE_LABEL[p.source] || p.label}</span>${p.completed ? "" : html` <span class="tag warn">${p.partial_note}</span>`} <span class="muted small">${file}</span></p>
     ${tiles(view)}
+    ${routePanel(view)}
     <section class="panel" aria-labelledby="ts-h"><h2 id="ts-h">Over time</h2>${charts(view)}</section>
+    ${commsPanel(view)}
     <section class="panel" aria-labelledby="bd-h"><h2 id="bd-h">Where the energy goes</h2>${breakdowns(view)}</section>
     ${comparePanel(file, family.runs)}
     <div class="actions downloads"><button type="button" class="btn" data-dl="report">Report JSON</button><button type="button" class="btn" data-dl="robot">Robot YAML</button><button type="button" class="btn" data-dl="mission">Mission YAML</button>

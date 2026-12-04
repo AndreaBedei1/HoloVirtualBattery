@@ -24,6 +24,46 @@ def _block(summary, fix, technical, stage, anchor=None):
     }
 
 
+def _communications(project):
+    """``(blocking, port)``: invalid communication settings, and the DESERT port the run needs
+    (``None`` when nothing is sent). The engine itself is probed live by
+    :func:`engine_blocking`, never cached with the rest of the readiness."""
+    from .errors import ApiError
+    from .simulation import communications_job
+
+    mode = "manual" if project["mission"].get("mode") == "pilot" else "auto"
+    try:
+        block = communications_job(project, mode)
+    except ApiError as exc:
+        p = exc.payload
+        issue = _block(
+            p["summary"], p.get("fix") or "", p["technical"], "mission", "communications"
+        )
+        return [issue], None
+    if block is None or not block["active_phases"]:
+        return [], None  # nothing is sent: DESERT is not contacted (see _comms_attention)
+    return [], block["port"]
+
+
+def engine_blocking(port):
+    """Blocking issue when no DESERT engine answers on ``port`` (checked at every request)."""
+    from .simulation import desert_engine
+
+    engine = desert_engine(port)
+    if engine["ok"]:
+        return []
+    return [
+        _block(
+            f"No DESERT engine is running on port {port}.",
+            "Start HoloEnergy's DESERT engine (see the Quick start) and reload the page, or turn "
+            "communication activity off in Mission → Communications.",
+            engine["detail"],
+            "mission",
+            "communications",
+        )
+    ]
+
+
 def readiness(project, manager):
     from ...preflight import preflight
 
@@ -68,6 +108,8 @@ def readiness(project, manager):
                     "phases",
                 )
             )
+    comms_blocking, desert_port = _communications(project)
+    blocking.extend(comms_blocking)
     try:
         comms = (mission.get("communications") or {}).get("enabled")
         check = preflight(
@@ -80,9 +122,30 @@ def readiness(project, manager):
     attention = [
         plain_issue(issue) for issue in check["issues"] if issue.get("category") == "action"
     ]
+    from .presets import preset_outdated
+
+    comms = mission.get("communications") or {}
+    if comms.get("enabled") and mission.get("mode") != "pilot" and not comms.get("active_phases"):
+        attention.append(
+            {
+                "message": "Messages are turned on but no phase sends them (phases renamed or "
+                "none chosen): the modem keeps its own states and DESERT is not used. Choose "
+                "the phases in Mission → Communications.",
+                "stage": "mission",
+            }
+        )
+    if preset_outdated(project):
+        attention.append(
+            {
+                "message": "The ready scenario of this mission was updated after you set it "
+                "up: open Mission and use the updated scenario (new start or route).",
+                "stage": "mission",
+            }
+        )
     return plain(
         {
             "ready": not blocking,
+            "desert_port": desert_port,
             "blocking": blocking,
             "attention": attention,
             "limits": [],

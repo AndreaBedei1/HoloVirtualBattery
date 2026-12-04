@@ -445,6 +445,70 @@ def send_position(server, run_id, position, n=8):
             time.sleep(0.12)
 
 
+def track_moves(page):
+    """Pieces of the drawn track: the number of 'M' commands of its path."""
+    d = page.get_attribute("#live-route .rt-track", "d") or ""
+    return d.count("M"), d
+
+
+def send_samples(server, run_id, samples):
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        for t, (x, y) in samples:
+            sample = {
+                "schema_version": 1,
+                "event": "sample",
+                "energy": {"time_s": t, "soc": 0.9, "power_total_W": 40.0, "run_id": run_id},
+                "native": {"run_id": run_id, "phase": "out", "sim_time_s": t,
+                           "position_m": [x, y, -7.0]},
+            }  # fmt: skip
+            sock.sendto(json.dumps(sample).encode(), ("127.0.0.1", server.telemetry_port))
+            time.sleep(0.12)
+
+
+def test_new_run_track_never_starts_at_the_previous_runs_last_position(
+    browser,  # noqa: F811 - pytest fixture
+    server,
+):
+    """Regression: the long initial line. While a new run loads, the telemetry store still
+    holds the previous run's last sample; it must not become the first point of the track."""
+    stop_session(server)
+    pid = new_project(server)
+    call(server, f"/api/projects/{pid}/preset", {"preset": "out-and-back"})
+    page, errors = open_page(browser, server, pid, "simulation")
+    page.wait_for_selector("[data-action=run]:not([disabled])")
+    page.click("[data-action=run]")
+    page.wait_for_selector("#live [data-action=stop]")
+    first = call(server, "/api/sim/status")[1]["run_id"]
+    send_samples(server, first, [(0.25 * k, (20.0 + 0.2 * k, 0.0)) for k in range(16)])
+    page.wait_for_selector("#live-route .rt-track", state="attached")
+    stop_session(server)
+    page.wait_for_selector("[data-action=run]:not([disabled])")
+    page.click("[data-action=run]")  # same project, same route: a second run
+    page.wait_for_selector("#live [data-action=stop]")
+    page.wait_for_timeout(1500)  # several polls with only the first run's sample in the store
+    native = page.evaluate("fetch('/api/state').then(r => r.json()).then(s => s.native)")
+    assert native["run_id"] == first  # the store still holds the first run's last sample
+    assert page.locator("#live-route .rt-track").count() == 0
+    second = call(server, "/api/sim/status")[1]["run_id"]
+    send_samples(server, second, [(0.25 * k, (0.1 * k, 0.0)) for k in range(16)])
+    page.wait_for_selector("#live-route .rt-track", state="attached")
+    pieces, d = track_moves(page)
+    assert pieces == 1, d
+    xs = [float(p.split()[0]) for p in d.replace("M", "L").split("L") if p.strip()]
+    start_px = float(page.get_attribute("#live-route .rt-pt.start circle", "cx"))
+    assert max(abs(x - start_px) for x in xs) < 40, (d, start_px)  # 1 m of track, no 20 m line
+    # A jump no vehicle can make (60 m in 0.5 s: a respawn) starts a new piece of track.
+    send_samples(server, second, [(4.0 + 0.25 * k, (60.0 + 0.1 * k, 0.0)) for k in range(8)])
+    for _ in range(150):  # the page polls twice a second; under load it may take longer
+        if track_moves(page)[0] == 2:
+            break
+        page.wait_for_timeout(100)
+    assert track_moves(page)[0] == 2
+    assert errors == []
+    stop_session(server)
+    page.close()
+
+
 def test_route_map_drops_the_vehicle_of_another_run_or_an_older_mission(
     browser,  # noqa: F811 - pytest fixture
     server,

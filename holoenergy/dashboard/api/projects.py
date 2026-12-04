@@ -17,7 +17,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import equipment, robots
+from . import robots
 from .errors import error, plain, require_text
 from .missions import clean_mission, default_mission
 
@@ -262,11 +262,15 @@ def equipment_states(project):
 
 
 def modem_names(project):
-    names = []
-    for entry in equipment.entries(project["robot"]["document"]):
-        if entry.get("category") == "communications":
-            names.append(entry.get("name"))
-    return names
+    """``{installed modem name: medium}`` of the project's robot (DESERT-capable media only:
+    a modem whose medium is unknown cannot be simulated in DESERT and is not offered)."""
+    from ...native.comms import CommsError, modem_media
+
+    try:
+        media = modem_media(project["robot"]["document"])
+    except CommsError:
+        return {}
+    return {name: medium for name, medium in media.items() if medium}
 
 
 def refit_mission(project, mission):

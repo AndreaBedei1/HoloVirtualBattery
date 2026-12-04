@@ -3,23 +3,23 @@
   "id": "dam-inspection",
   "order": 1,
   "title": "Dam inspection",
-  "summary": "Approach the concrete block in front of the dam, sweep 20 m along it facing the dam at two depths, then come back.",
+  "summary": "Approach the concrete block in front of the dam, sweep 15 m along it facing the dam at two depths, keeping clear of the side wall, then come back.",
   "world": "Dam",
   "start": {"location": [31.5, 91.5, -37.0], "rotation": [0.0, 0.0, -135.0]},
   "world_bounds": {"env_min": [-332.0, -332.0, -300.0], "env_max": [332.0, 332.0, 100.0]},
   "sources": {
     "start": "Agent auv0 location and rotation of HoloOcean's own Dam-Hovering.json scenario (file Dam-Hovering.json of the Ocean package, identical in the HoloEnergy patched package and the installed package).",
     "world_bounds": "Dam env_min / env_max of the Ocean package config.json.",
-    "waypoints": "HoloOcean documentation maps of the Dam world (client/docs/packages/Ocean/Dam: dam_landmarks.png lists the outlets on the block face at x = 22.6 to 23.2, y = -125.5 to 66.2, z = -55; dam_water_level.png shows the reservoir water for x below about 80 at these y; dam_depth.png shows the block top near z = -48 and the sloped dam face from about x = 60). The legs stay at x = 45 (about 20 m from the face), y 71.5 to 91.5, z -37 and -40, at least 8 m above the block top read from the map."
+    "waypoints": "HoloOcean documentation maps of the Dam world (client/docs/packages/Ocean/Dam: dam_landmarks.png lists the outlets on the block face at x = 22.6 to 23.2, y = -125.5 to 66.2, z = -55; dam_water_level.png shows the reservoir water for x below about 80 at these y; dam_depth.png shows the block top near z = -48 and the sloped dam face from about x = 60). The legs stay at x = 45 (about 20 m from the face), y 76.5 to 91.5, z -37 and -40, at least 8 m above the block top read from the map. Instrumented native run 20261203-122233 (tools/verify_scenarios.py: HoloOcean CollisionSensor and RangeFinder rays) found a vertical wall at y = 69.6 m along x = 45: the earlier sweep end y = 71.5 left 1.9 m, and the controller's 1 m overshoot brought the vehicle to 0.94 m of it (0.68 m from the hull). The sweeps now end at y = 76.5 (6.9 m from the wall at the waypoint)."
   },
   "verified": true,
-  "verification": "Native run 20261201-165106-f2bc2b (window hidden): all phases ended on arrival (the return within the 0.5 m arrival tolerance), absolute roll and pitch stayed below 0.01 degrees, no stalled time; 235.3 s simulated, 10.99 Wh at the battery terminals.",
+  "verification": "Instrumented native run 20261203-204439 (tools/verify_scenarios.py, window hidden: HoloOcean CollisionSensor read every tick; clearance = RangeFinder distance minus the vehicle half-extent 0.262 m): all phases ended on arrival, no contact, minimum clearance 6.0 m to the side wall, 197.3 s simulated, 6.66 Wh at the battery terminals.",
   "mission": {
     "name": "dam-inspection",
     "phases": [
       {"name": "approach", "objective": {"type": "waypoint", "x_m": 45.0, "y_m": 91.5, "z_m": -37.0, "speed_m_s": 0.5, "heading_deg": 0}, "transition": {"type": "arrival", "timeout_s": 90, "tolerance_m": 0.5}},
-      {"name": "sweep_upper", "objective": {"type": "waypoint", "x_m": 45.0, "y_m": 71.5, "z_m": -37.0, "speed_m_s": 0.4, "heading_deg": 0}, "transition": {"type": "arrival", "timeout_s": 120, "tolerance_m": 0.5}},
-      {"name": "step_down", "objective": {"type": "waypoint", "x_m": 45.0, "y_m": 71.5, "z_m": -40.0, "speed_m_s": 0.2, "heading_deg": 0}, "transition": {"type": "arrival", "timeout_s": 60, "tolerance_m": 0.5}},
+      {"name": "sweep_upper", "objective": {"type": "waypoint", "x_m": 45.0, "y_m": 76.5, "z_m": -37.0, "speed_m_s": 0.4, "heading_deg": 0}, "transition": {"type": "arrival", "timeout_s": 120, "tolerance_m": 0.5}},
+      {"name": "step_down", "objective": {"type": "waypoint", "x_m": 45.0, "y_m": 76.5, "z_m": -40.0, "speed_m_s": 0.2, "heading_deg": 0}, "transition": {"type": "arrival", "timeout_s": 60, "tolerance_m": 0.5}},
       {"name": "sweep_lower", "objective": {"type": "waypoint", "x_m": 45.0, "y_m": 91.5, "z_m": -40.0, "speed_m_s": 0.4, "heading_deg": 0}, "transition": {"type": "arrival", "timeout_s": 120, "tolerance_m": 0.5}},
       {"name": "return", "objective": {"type": "return", "speed_m_s": 0.5, "heading_deg": 180}, "transition": {"type": "arrival", "timeout_s": 120, "tolerance_m": 0.5}}
     ]

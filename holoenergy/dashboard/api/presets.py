@@ -187,5 +187,31 @@ def preset_mission(project, preset_id):
     }
 
 
+def _route_key(mission):
+    scenario = mission.get("scenario") or {}
+    return (
+        scenario.get("world"),
+        [round(float(v), 6) for v in scenario.get("location") or []],
+        [round(float(v), 6) for v in scenario.get("rotation") or []],
+        [
+            (p.get("name"), json.dumps(p.get("objective"), sort_keys=True),
+             json.dumps(p.get("transition"), sort_keys=True))
+            for p in mission.get("phases") or []
+        ],
+    )  # fmt: skip
+
+
+def preset_outdated(project):
+    """True when the project runs a ready scenario whose definition changed after it was
+    applied (start, world or phases differ from the current preset file)."""
+    mission = project.get("mission") or {}
+    if mission.get("mode") != "preset" or mission.get("preset") not in preset_ids():
+        return False
+    from .projects import refit_mission  # cleaned exactly as an applied preset is stored
+
+    fresh = refit_mission(project, preset_mission(project, mission["preset"]))
+    return _route_key(mission) != _route_key(fresh)
+
+
 def preset_ids():
     return [p["id"] for p in _load_all()]

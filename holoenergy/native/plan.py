@@ -161,6 +161,7 @@ class MissionExecutor:
             if objective.get("yaw_deg") is None:
                 objective["yaw_deg"] = math.degrees(previous.yaw_start + previous.yaw_delta)
         self.generator = objective_reference(objective, obs, self.start, self.shaping)
+        target = getattr(self.generator, "target", None)
         self.log.append(
             {
                 "name": phase["name"],
@@ -168,6 +169,12 @@ class MissionExecutor:
                 "start_s": self.time_s,
                 "end_s": None,
                 "outcome": None,
+                # Resolved world-frame target of the phase (relative moves resolved from the
+                # pose at entry) and the measured positions at entry and at the end.
+                "target_m": None if target is None else [float(v) for v in target],
+                "entry_position_m": [float(v) for v in obs.position],
+                "end_position_m": None,
+                "end_error_m": None,
             }
         )
         return TickCommand(
@@ -194,8 +201,16 @@ class MissionExecutor:
             return "arrived"
         return "timeout" if elapsed >= rule["timeout_s"] - 1e-9 else None
 
-    def _close(self, outcome):
-        self.log[-1].update(end_s=self.time_s, outcome=outcome)
+    def _close(self, outcome, obs=None):
+        entry = self.log[-1]
+        entry.update(end_s=self.time_s, outcome=outcome)
+        if obs is None:
+            return
+        entry["end_position_m"] = [float(v) for v in obs.position]
+        if entry["target_m"] is not None:
+            entry["end_error_m"] = float(
+                np.linalg.norm(obs.position - np.asarray(entry["target_m"]))
+            )
 
     def step(self, obs):
         """Command for the next tick given the latest observation (advances time by dt)."""
@@ -206,7 +221,7 @@ class MissionExecutor:
             outcome = self._finished(obs)
             command = None
             if outcome is not None:
-                self._close(outcome)
+                self._close(outcome, obs)
                 if self.index + 1 >= len(self.plan["phases"]):
                     phase = self.plan["phases"][self.index]
                     return TickCommand(
@@ -222,9 +237,9 @@ class MissionExecutor:
         self.time_s += self.dt
         return command
 
-    def stop(self, outcome="stopped_by_user"):
+    def stop(self, outcome="stopped_by_user", obs=None):
         if self.log and self.log[-1]["outcome"] is None:
-            self._close(outcome)
+            self._close(outcome, obs)
 
     @property
     def current_phase(self):

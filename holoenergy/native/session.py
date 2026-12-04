@@ -224,6 +224,11 @@ class NativeSession:
         )
 
     def _step(self, tick, wrench):
+        for hook in self.hooks:
+            # Before the energy step: e.g. DESERT advanced over this tick so that the PHY
+            # events of the tick are known when the step charges them.
+            if callable(getattr(hook, "before_step", None)):
+                hook.before_step(tick.phase, self.env.time_s)
         started = time.perf_counter()
         state = self.env.step(wrench)
         self.step_wall_s += time.perf_counter() - started
@@ -310,7 +315,7 @@ class NativeSession:
             if outcome is not None:
                 if self.mapper is not None:
                     self.mapper.stop()
-                self.executor.stop(outcome)
+                self.executor.stop(outcome, self.obs)
                 return outcome
             previous = self._tick(previous)
             if previous is None:

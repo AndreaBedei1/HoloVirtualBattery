@@ -29,8 +29,10 @@ GAINS = {
     "attitude_P_Nm_per_rad": 5.0,
     "angular_D_Nms_per_rad": 2.0,
     "anti_windup": "conditional integration: the integral only unwinds while the applied "
-    "wrench differs from the requested one (saturation, power limit); HoloEnergy addition, "
-    "not in the campaign controller",
+    "wrench differs from the requested one (saturation, power limit), and it is held while "
+    "the reference moves, so it cancels steady disturbances (buoyancy, current) and not the "
+    "drag of the commanded motion, which otherwise carried the vehicle 1.4 m past the end "
+    "of a 0.5 m/s lane in HoloOcean; HoloEnergy additions, not in the campaign controller",
     "origin": "examples/native_current_energy_study.GAINS (as used by "
     "experiments/run_native_campaign.WrenchController); user-selected demonstration gains, "
     "not calibrated",
@@ -137,7 +139,8 @@ class WrenchController:
     def __call__(self, obs, ref):
         g = self.gains
         error = np.asarray(ref.position, float) - obs.position
-        self._integrate(error)
+        if not np.any(np.asarray(ref.velocity, float)):  # integrate only at rest (anti_windup)
+            self._integrate(error)
         world_force = (
             g["position_P_N_per_m"] * error
             + g["velocity_D_Ns_per_m"] * (np.asarray(ref.velocity, float) - obs.velocity)

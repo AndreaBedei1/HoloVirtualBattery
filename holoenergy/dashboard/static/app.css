@@ -544,6 +544,7 @@ table.data thead th { position: sticky; top: 0; background: var(--bg); font-weig
 .rt-scale line { stroke: var(--ink-2); stroke-width: 2; }
 .rt-axes text { fill: var(--muted); }
 .rt-here circle { fill: var(--s2); stroke: var(--panel); stroke-width: 2; }
+.rt-end rect { fill: var(--s2); stroke: var(--panel); stroke-width: 2; }
 .rt-here .rt-pulse { fill: var(--s2); opacity: 0.25; stroke: none; transform-box: fill-box; transform-origin: center; animation: he-pulse 1.6s ease-out infinite; }
 .route-empty { margin: 0; }
 .route-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; font-size: 0.93rem; }

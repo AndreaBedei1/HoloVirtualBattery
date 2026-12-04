@@ -74,8 +74,39 @@ Simulation stage will run.
 - **Ready scenario**: one of four, with world and route set for you (it replaces the project's
   world, start pose and phases): Dam inspection, Seabed survey, Pier inspection and
   Out-and-back transect (the lightest world). **Edit as my own plan** turns it into your
-  waypoints. Their coordinates come from documentation maps and are marked *to be verified in a
-  native run*.
+  waypoints. A scenario verified in native HoloOcean runs (collision sensor and range rays, see
+  `tools/verify_scenarios.py`) is marked *verified in HoloOcean*. If a ready scenario is updated
+  after you set it up, Mission and Simulation say so and **Use the updated scenario** applies the
+  new start and route (nothing is changed without that click).
+
+### Communications (only with a modem installed)
+
+Without a modem on the robot this section does not exist and DESERT is never contacted. With an
+acoustic, optical or radio (EM) modem the section offers:
+
+- **Send messages during the run** (off by default). Off: the modem consumes the state each
+  phase gives it (OFF, SLEEP, LISTEN…), like any other device.
+- On: modem, message size (bytes), time between messages, the fixed destination position and
+  the phases during which messages are sent (for piloting: *Send messages while I pilot*).
+  *Advanced network settings* hold the MAC protocol available for that medium, acknowledgements
+  and the DESERT engine port (default 5571, HoloEnergy's engine; holo_desert's default 5555 is
+  refused).
+
+With messages on, the run is coupled to DESERT (holo_desert `NetworkSession`): DESERT advances
+one HoloOcean step at a time with the vehicle position HoloOcean measures, and the modem's energy
+comes from the transmissions and receptions DESERT reports plus listening in between, using the
+installed modem's electrical profile, on the same battery as everything else. The modem's
+per-phase states are then not used (no double counting). Optical links are limited to 0–20 m
+depth (DESERT's optical noise table). HoloEnergy never starts or stops the engine: start it once
+with Docker (the image is built by HoloWithDesertCommunications' `holo-desert engine up`):
+
+```bash
+docker run -d --init --name holoenergy-desert-5571 --label owner=holoenergy -p 127.0.0.1:5571:5555 holo-desert-engine:4.0.0-v2
+```
+
+If no engine answers on the port, Readiness blocks the run and says so; if the engine stops
+during a run, the run fails with that error and keeps its partial result. No fixed-power
+substitute is ever used in its place.
 
 ## 4. Simulation
 
@@ -101,9 +132,15 @@ at once.
 
 ## 5. Results
 
-Summary tiles (energy, remaining charge, average and peak power, minimum voltage, duration),
-power, cumulative energy, charge and voltage over time, and the energy by subsystem, device,
-actuator and phase. A missing value reads *unavailable*, never 0.
+Summary tiles (energy, remaining charge, average and peak power, minimum voltage, duration);
+for HoloOcean runs the **Route** panel (planned route and the recorded track seen from above,
+same scale on both axes, start A and the end marked, plus the depth over time); power,
+cumulative energy, charge and voltage over time; and the energy by subsystem, device, actuator
+and phase. A robot with a modem adds **Communications**: communication energy, average and peak
+communication power, share of the mission energy and the energy per modem state (the DESERT
+event log is saved with the run as `desert_events.zip`). A missing value reads *unavailable*,
+never 0. The track is drawn only from the run's own samples and is broken, never joined, where
+the position jumps farther than the vehicle could have moved (a reset or respawn).
 
 - **Run** picker and **Previous results** switch between the project's runs.
 - **Compare with another run** (same project or its variants) reports the differences.

@@ -8,6 +8,7 @@ report keeps the computed value). Missing values stay ``None`` and are shown as 
 
 from __future__ import annotations
 
+import math
 from collections import Counter
 
 from . import wording
@@ -104,6 +105,7 @@ def chart_series(rows):
             "energy_Wh": column(get("energy_used_Wh")),
             "soc_percent": column(get("soc", 100.0)),
             "voltage_V": column(get("voltage_V")),
+            "depth_m": column(get("depth_m")),
             "points": len([r for r in picked if r is not None]),
             "gaps": len(segments) - 1,
         }
@@ -169,7 +171,16 @@ def breakdowns(report):
     names = device_names(report)
     return {
         "subsystem": _bars(
-            [(label, categories.get(key)) for key, label in SUBSYSTEMS], "Wh", total
+            [
+                (label, categories.get(key))
+                for key, label in SUBSYSTEMS
+                # no empty Communications row without a modem, but never a hidden energy
+                if key != "communications"
+                or _comm_devices(report)
+                or (is_number(categories.get(key)) and categories[key] > 0)
+            ],
+            "Wh",
+            total,
         ),
         "device": _bars([(names.get(d, d), devices.get(d)) for d in loads], "Wh", total),
         "actuator": _bars([(d, devices.get(d)) for d in actuators], "Wh", total),
@@ -293,6 +304,217 @@ def battery_view(report):
     return out
 
 
+# Track rule shared with the live map (static/js/route.js extendTrack): a sample the vehicle
+# cannot have reached at this speed since the previous one (a reset, a teleport) breaks the track.
+TRACK_MAX_SPEED_M_S = 3.0
+TRACK_JUMP_SLACK_M = 1.0
+MAX_TRACK_POINTS = 1500
+
+
+def _position(row):
+    p = row.get("position_m")
+    if not isinstance(p, (list, tuple)) or len(p) < 3:
+        return None
+    return [float(v) for v in p[:3]] if all(is_number(v) for v in p[:3]) else None
+
+
+def track_points(rows):
+    """``[[x, y, z] | None]`` of the recorded positions; ``None`` breaks the line where the
+    vehicle would have moved faster than physically possible (or time went back)."""
+    out, last, last_t = [], None, None
+    picked = [(r.get("time_s"), _position(r)) for r in rows]
+    picked = [(t, p) for t, p in picked if p is not None and is_number(t)]
+    stride = max(1, len(picked) // MAX_TRACK_POINTS)
+    for i, (t, p) in enumerate(picked):
+        jump = last is not None and (
+            t < last_t or _dist(p, last) > TRACK_JUMP_SLACK_M + TRACK_MAX_SPEED_M_S * (t - last_t)
+        )
+        if jump:
+            if out and out[-1] is not last:
+                out.append(last)  # the piece before the break ends where the vehicle was
+            out.append(None)
+        if jump or last is None or i % stride == 0 or i == len(picked) - 1:
+            out.append(p)
+        last, last_t = p, t
+    return out
+
+
+def _dist(a, b):
+    return sum((x - y) ** 2 for x, y in zip(a, b, strict=True)) ** 0.5
+
+
+def _planned_from_plan(plan, start, skip=0, point=None):
+    """Planned points of the plan's objectives resolved from ``start`` (the spawn pose); with
+    ``skip`` the first phases are left out and resolution continues from ``point``."""
+    point = list(point if point is not None else start)
+    points = [] if skip else [list(start)]
+    for phase in ((plan or {}).get("phases") or [])[skip:]:
+        obj = phase.get("objective") or {}
+        kind = obj.get("type")
+        # The saved plan is the runner's: application waypoints are "goto" with a "target".
+        if kind in ("goto", "waypoint") and isinstance(obj.get("target"), list):
+            point = [float(v) for v in obj["target"]]
+        elif kind == "depth":
+            depth = obj.get("depth_m")
+            if depth is None and is_number(obj.get("depth_change_m")):
+                depth = -point[2] + obj["depth_change_m"]
+            if not is_number(depth):
+                continue
+            point = [point[0], point[1], -max(0.0, depth)]
+        elif kind == "transit" and is_number(obj.get("distance_m")):
+            a = math.radians(obj.get("heading_deg") or 0.0)
+            point = [
+                point[0] + obj["distance_m"] * math.cos(a),
+                point[1] + obj["distance_m"] * math.sin(a),
+                point[2],
+            ]
+        elif kind == "return":
+            point = list(start)
+        else:
+            continue
+        points.append(point)
+    return points
+
+
+def _comm_devices(report):
+    """Names under which the run charged communication devices: the DESERT adapter's
+    ``comms.<medium>`` devices, the communication adapter's ``communications.<medium>`` ones,
+    or the installed modems charged by their scheduled state."""
+    devices = report.get("device_energy_Wh") or {}
+    names = [d for d in devices if d.startswith(("comms.", "communications."))]
+    robot = report.get("robot") if isinstance(report.get("robot"), dict) else {}
+    for entry in robot.get("components") or []:
+        if isinstance(entry, dict) and entry.get("category") == "communications":
+            if entry.get("name") in devices and entry["name"] not in names:
+                names.append(entry["name"])
+    return names
+
+
+def communications_view(report, rows):
+    """Communication energy of a run with a modem (``None`` without one): total energy, power
+    (average and peak), share of the mission energy, energy per device and state."""
+    devices = _comm_devices(report)
+    if not devices:
+        return None
+    total = (report.get("category_energy_Wh") or {}).get("communications")
+    mission = report.get("terminal_energy_Wh")
+    duration = report.get("duration_s")
+    powers = [r.get("power_communications_W") for r in rows]
+    powers = [p for p in powers if is_number(p)]
+    desert = (
+        report.get("communications") if isinstance(report.get("communications"), dict) else None
+    )
+    states = report.get("device_state_energy_Wh") or {}
+    by_state = [
+        (f"{d} · {s}", e)
+        for d in devices
+        for s, e in sorted((states.get(d) or {}).items())
+        if is_number(e) and e > 0
+    ]
+    return plain(
+        {
+            "source": "desert" if desert else "scheduled",
+            "modem": (desert or {}).get("modem"),
+            "medium": (desert or {}).get("medium"),
+            "tiles": [
+                {
+                    "key": "comm_energy",
+                    "label": "Communication energy",
+                    **quantity(clean(total), "Wh"),
+                },
+                {
+                    "key": "comm_average",
+                    "label": "Average communication power",
+                    **quantity(
+                        total * 3600 / duration
+                        if is_number(total) and is_number(duration) and duration > 0
+                        else None,
+                        "W",
+                    ),
+                },
+                {
+                    "key": "comm_peak",
+                    "label": "Peak communication power",
+                    **quantity(max(powers) if powers else None, "W"),
+                },
+                {
+                    "key": "comm_share",
+                    "label": "Share of mission energy",
+                    **_percent(
+                        total / mission
+                        if is_number(total) and is_number(mission) and mission > 0
+                        else None
+                    ),
+                },
+            ],
+            "by_state": _bars(by_state, "Wh", mission),
+            "network": {
+                "messages_sent": (desert or {}).get("messages_sent"),
+                "deliveries": ((desert or {}).get("network") or {}).get("delivered"),
+                "transmissions": (((desert or {}).get("phy") or {}).get("event_counts") or {}).get(
+                    "phy_tx_start"
+                ),
+                "events_export": bool((desert or {}).get("events_export")),
+            }
+            if desert
+            else None,
+        }
+    )
+
+
+def _is_native(report):
+    from .runs import source_of
+
+    return source_of(report) == "native"
+
+
+def route_view(report, rows):
+    """Planned route (start and phase targets) and recorded track of a native run."""
+    track = track_points(rows)
+    first = next((p for p in track if p is not None), None)
+    route = report.get("route") if isinstance(report.get("route"), dict) else None
+    if route and route.get("phases") is not None:
+        start = route.get("start_m") or first
+        entered = [p for p in route["phases"] if isinstance(p, dict)]
+        planned = [list(start)] if start else []
+        for target in (p.get("target_m") for p in entered):
+            if target and (not planned or _dist(target, planned[-1]) > 1e-3):
+                planned.append([float(v) for v in target])
+        # A stopped or failed run entered only some phases: the rest of the plan is still
+        # drawn, resolved from the last planned point.
+        if start and len(entered) < len((report.get("native_plan") or {}).get("phases") or []):
+            rest = _planned_from_plan(
+                report.get("native_plan"), start, skip=len(entered), point=planned[-1]
+            )
+            planned += [p for p in rest if _dist(p, planned[-1]) > 1e-3]
+        phases = [
+            {
+                "name": p.get("name"),
+                "outcome": p.get("outcome"),
+                "end_error_m": clean(p.get("end_error_m")),
+            }
+            for p in route["phases"]
+            if isinstance(p, dict)
+        ]
+        basis = "phase targets recorded by the runner"
+    else:
+        planned = _planned_from_plan(report.get("native_plan"), first) if first else []
+        phases = []
+        basis = "plan resolved from the first recorded position"
+    walked = [p for p in track if p is not None]
+    return plain(
+        {
+            "planned": planned,
+            "track": track,
+            "start": walked[0] if walked else None,
+            "end": walked[-1] if walked else None,
+            "breaks": track.count(None),
+            "phases": phases,
+            "basis": basis,
+        }
+    )
+
+
 def result_view(report, rows):
     series = chart_series(rows)
     times = [t for t in series.get("time_s", []) if t is not None]
@@ -304,6 +526,8 @@ def result_view(report, rows):
             "series": series,
             "time_axis": {"min": times[0] if times else 0.0, "max": times[-1] if times else 0.0},
             "breakdowns": breakdowns(report),
+            "route": route_view(report, rows) if _is_native(report) else None,
+            "communications": communications_view(report, rows),
             "evidence": evidence_view(report),
             "battery": battery_view(report),
             "warnings": [wording.plain(w) for w in report.get("warnings") or []],

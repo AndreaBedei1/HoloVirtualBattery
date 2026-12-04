@@ -223,6 +223,22 @@ def test_integrator_does_not_wind_up_while_power_limited():
     assert abs(session.controller.integral[0]) < 1.0  # 5.25 m*s without anti-windup
 
 
+def test_a_survey_lane_does_not_overshoot_its_end():
+    # Regression: the integral wound up on the drag of a 0.5 m/s lane and carried the
+    # vehicle past the waypoint (0.53 m on this plant, 1.4 m in HoloOcean's OpenWater).
+    lane = {
+        "name": "lane",
+        "objective": {"type": "goto", "target": [15, 0, -5], "speed_m_s": 0.5},
+        "transition": {"type": "arrival", "tolerance_m": 0.5, "timeout_s": 100},
+    }
+    env, fake, session = make(HEAVY, validate_plan({"phases": [lane]}))
+    xs, step = [], fake.step
+    fake.step = lambda action: (xs.append(float(fake.p[0])), step(action))[1]
+    assert session.run(fake.reset()) == "completed"
+    assert session.executor.log[0]["outcome"] == "arrived"
+    assert max(xs) < 15.05
+
+
 def test_native_telemetry_block_matches_the_energy_row():
     sink = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     sink.bind(("127.0.0.1", 0))

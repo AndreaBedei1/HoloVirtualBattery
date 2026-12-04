@@ -249,7 +249,9 @@ def test_catalogue_add_multiple_instances_with_independent_states(server):
     view = ok(server, view, "equipment.add", kind="modem", key="evologics-s2cm-18-34-max")
     modem = next(r for r in view["equipment"]["installed"] if r["modem"])
     assert set(modem["supported_states"]) == {"TX", "RX", "LISTEN", "SLEEP", "OFF"}
-    assert view["mission"]["modems"] == [modem["name"]]
+    assert view["mission"]["modems"] == [
+        {"name": modem["name"], "medium": "acoustic", "macs": ["csma_aloha", "aloha"]}
+    ]
     assert preflight(view["project"]["robot"]["document"])["ok"]
 
 
@@ -769,6 +771,69 @@ def test_readiness_is_computed_once_per_project_content(server, monkeypatch):
     ok(server, view, "mission.update", mission=mission)
     changed = post(server, f"/api/projects/{pid}/readiness", {})[1]
     assert len(calls) == 2 and changed["cached"] != first["cached"]
+
+
+def _free_port():
+    import socket
+
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def _fake_engine(port):
+    """A TCP server that answers holo_desert's HEALTH command like an engine."""
+    import socket
+    import threading
+
+    srv = socket.socket()
+    srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    srv.bind(("127.0.0.1", port))
+    srv.listen()
+
+    def serve():
+        while True:
+            try:
+                conn, _ = srv.accept()
+            except OSError:
+                return
+            with conn:
+                conn.recv(64)
+                conn.sendall(b'{"event": "health", "release": "test"}' + b"\n")
+
+    threading.Thread(target=serve, daemon=True).start()
+    return srv
+
+
+def test_desert_readiness_follows_the_engine_and_the_piloting_choice(server, monkeypatch):
+    """The engine check is live (an engine started after the first check unblocks the run
+    without any project change), and piloting without messages needs no engine."""
+    from holoenergy.dashboard import routes
+
+    monkeypatch.setattr(routes, "ENGINE_PROBE_TTL_S", 0.0)
+    port = _free_port()
+    view = scenario(server, new_project(server, name=f"desert-{port}"))
+    view = ok(server, view, "equipment.add", kind="modem", key="evologics-s2cm-18-34-1000m")
+    comms = {"enabled": True, "modem": "modem", "port": port, "destination_m": [30, 0, -5]}
+    view = ok(server, view, "mission.update", mission={**view["project"]["mission"],
+                                                       "communications": comms})  # fmt: skip
+    pid = view["project"]["id"]
+
+    def desert_blocked():
+        out = post(server, f"/api/projects/{pid}/readiness", {})[1]
+        return any("DESERT engine" in b["summary"] for b in out["blocking"])
+
+    assert desert_blocked()
+    engine = _fake_engine(port)
+    try:
+        assert not desert_blocked()  # same project, engine now answering
+    finally:
+        engine.close()
+    assert desert_blocked()  # and the other way round
+    pilot = {**view["project"]["mission"], "mode": "pilot",
+             "communications": {**comms, "during_piloting": False}}  # fmt: skip
+    ok(server, view, "mission.update", mission=pilot)
+    assert not desert_blocked()  # piloting without messages: DESERT is not contacted
 
 
 def test_parallel_ops_on_one_project_all_persist_and_delete_is_final(server):

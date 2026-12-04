@@ -84,6 +84,8 @@ class SimulationManager:
             )
 
     def build_job(self, project, mode, label=None, viewport=True):
+        """Native job of the project (``communications`` only when activity is on and the
+        robot still has the chosen modem: settings of a removed modem never reach a run)."""
         mission = project["mission"]
         scenario = mission.get("scenario")
         if not scenario:
@@ -109,6 +111,9 @@ class SimulationManager:
             "realtime": True if mode == "manual" else viewport,
             "live_view": True if mode == "manual" else viewport,
         }
+        comms = communications_job(project, mode)
+        if comms is not None:
+            job["communications"] = comms
         if mode == "auto":
             job["mission"] = plan
         else:
@@ -350,6 +355,68 @@ def validate_command(body, session):
     if kind == "stop":
         return {"type": "stop"}
     raise error(400, "Unknown command.", None, repr(kind)[:40])
+
+
+def communications_job(project, mode):
+    """The job's ``communications`` block, or ``None`` (activity off, or no modem installed).
+
+    Validated again here against the robot as it is now (a removed modem, a medium that
+    changed): an invalid block is refused with the reason, never silently dropped."""
+    from ...native.comms import CommsError, validate_comms
+    from .projects import modem_names as installed
+
+    comms = project["mission"].get("communications") or {}
+    robot = project["robot"]["document"]
+    if not comms.get("enabled") or comms.get("modem") not in installed(project):
+        return None
+    if mode == "manual":
+        phases = ["manual"]
+        active = ["manual"] if comms.get("during_piloting", True) else []
+    else:
+        phases = [p["name"] for p in project["mission"]["phases"]]
+        active = [p for p in comms.get("active_phases") or [] if p in phases]
+    block = {
+        "enabled": True,
+        "modem": comms["modem"],
+        "port": comms.get("port"),
+        "destination_m": comms.get("destination_m"),
+        "message_bytes": comms.get("message_bytes"),
+        "interval_s": comms.get("interval_s"),
+        "active_phases": active,
+        "mac": comms.get("mac"),
+        "ack": bool(comms.get("ack")),
+    }
+    block = {k: v for k, v in block.items() if v is not None}
+    start = ((project["mission"].get("scenario") or {}).get("location")) or None
+    try:
+        validate_comms(block, robot, phases, start)
+    except CommsError as exc:
+        raise error(
+            422, f"Communications: {exc}", "Change it in Mission → Communications."
+        ) from exc
+    return block
+
+
+def desert_engine(port, host="127.0.0.1", timeout_s=1.5):
+    """``{"ok": bool, "detail": str}``: whether a DESERT engine answers HEALTH on ``port``.
+
+    Read-only probe (holo_desert's own health command); nothing is started or stopped."""
+    import socket
+
+    try:
+        with socket.create_connection((host, int(port)), timeout=timeout_s) as conn:
+            conn.settimeout(timeout_s)
+            conn.sendall(b"HEALTH\n")
+            reply = conn.recv(4096).decode("utf-8", "replace").strip()
+    except OSError as exc:
+        return {"ok": False, "detail": f"no DESERT engine answers on {host}:{port} ({exc})"}
+    try:
+        data = json.loads(reply.splitlines()[0])
+    except (ValueError, IndexError):
+        return {"ok": False, "detail": f"{host}:{port} answers but is not a DESERT engine"}
+    if data.get("event") != "health":
+        return {"ok": False, "detail": f"{host}:{port} answers but is not a DESERT engine"}
+    return {"ok": True, "detail": f"DESERT {data.get('release', '')} on {host}:{port}".strip()}
 
 
 def remove_frame_files(runs_dir, run_id):

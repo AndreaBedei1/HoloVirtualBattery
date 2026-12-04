@@ -11,6 +11,7 @@ validation (no process).
 import json
 import math
 import os
+import re
 import socket
 import time
 import urllib.error
@@ -121,7 +122,8 @@ def test_four_ready_scenarios_in_the_requested_worlds_with_sources():
         assert SCENARIO_FILE[item["world"]] in item["sources"]["start"]
         # Each scenario was flown natively: the verification names the run and its outcome.
         assert item["verified"] is True
-        assert item["verification"].startswith("Native run 2026")
+        assert re.match(r"(Instrumented native|Native) run 2026\d{4}-\d{6}", item["verification"])
+        assert "no contact" in item["verification"] and "clearance" in item["verification"]
         assert "all phases ended on arrival" in item["verification"]
         text = json.dumps(item)
         assert "2.3" not in text  # no simulator version in what the Mission stage shows
@@ -340,6 +342,48 @@ def test_planned_route_letters_points_a_b_c(browser, server):
     page.close()
 
 
+def test_communications_appear_only_with_a_modem_persist_and_go_with_it(browser, server):
+    pid = new_project(server)
+    page, errors = open_page(browser, server, pid, "mission")
+    page.wait_for_selector("#phases")
+    assert page.locator("#communications").count() == 0  # no modem: no section, no DESERT
+    op = {"op": "equipment.add", "args": {"kind": "modem", "key": "evologics-s2cm-18-34-1000m"}}
+    assert call(server, f"/api/projects/{pid}/op", op)[0] == 200
+    page.reload()
+    page.wait_for_selector("#communications")
+    assert page.locator("#com-form").count() == 0  # optional: off until the user turns it on
+    page.check("#com-on")
+    saved(page)
+    page.wait_for_selector("#com-form")
+    page.fill("#com-size", "64")
+    page.fill("#com-interval", "5")
+    page.fill("#com-dx", "12")
+    page.uncheck("#com-form input[name=phase][value=inspection]")
+    page.click("#com-form button[type=submit]")
+    saved(page)
+    page.reload()
+    page.wait_for_selector("#com-form")
+    assert page.input_value("#com-size") == "64" and page.input_value("#com-dx") == "12"
+    comms = mission_of(server, pid)["communications"]
+    assert comms["enabled"] and comms["message_bytes"] == 64 and comms["interval_s"] == 5
+    assert comms["destination_m"][0] == 12 and "inspection" not in comms["active_phases"]
+    project = call(server, f"/api/projects/{pid}")[1]["project"]
+    job = simulation.communications_job(project, "auto")
+    assert job["modem"] == comms["modem"] and job["destination_m"] == comms["destination_m"]
+    assert job["active_phases"] == ["descend", "transit", "return"]
+    # Removing the last modem hides the section and leaves nothing for the runner.
+    op = {"op": "equipment.remove", "args": {"name": comms["modem"]}}
+    assert call(server, f"/api/projects/{pid}/op", op)[0] == 200
+    page.reload()
+    page.wait_for_selector("#phases")
+    assert page.locator("#communications").count() == 0
+    assert mission_of(server, pid)["communications"] == {"enabled": False}
+    project = call(server, f"/api/projects/{pid}")[1]["project"]
+    assert simulation.communications_job(project, "auto") is None
+    assert errors == []
+    page.close()
+
+
 def test_ready_scenario_is_applied_and_run_it_starts_with_the_live_view(browser, server):
     stop_session(server)
     pid = new_project(server)
@@ -357,7 +401,7 @@ def test_ready_scenario_is_applied_and_run_it_starts_with_the_live_view(browser,
     page.wait_for_selector("#preset-chosen")
     mission = mission_of(server, pid)
     assert mission["scenario"]["world"] == "Dam" and mission["preset"] == "dam-inspection"
-    assert "to be verified in a native run" in page.inner_text("#preset-chosen")
+    assert "verified in HoloOcean" in page.inner_text("#preset-chosen")  # instrumented native run
     # The Mission page sets the mission only; the run starts on the Simulation page.
     assert page.locator("[data-action=preset-run]").count() == 0
     count = len(FakeLauncher.jobs)
@@ -426,6 +470,8 @@ def test_live_view_shows_battery_and_the_track_holoocean_reports(browser, server
     page.wait_for_selector("[data-action=run]:not([disabled])")
     page.click("[data-action=run]")
     page.wait_for_selector("#live [data-action=stop]")
+    # The runner tags its native samples with the run id; the page draws only this run's.
+    run_id = call(server, "/api/sim/status")[1]["run_id"]
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
         for k in range(30):  # 3.6 s: several 0.5 s polls see distinct positions
             sample = {
@@ -440,6 +486,7 @@ def test_live_view_shows_battery_and_the_track_holoocean_reports(browser, server
                     "episode": 0,
                 },
                 "native": {
+                    "run_id": run_id,
                     "phase": "out",
                     "sim_time_s": 0.5 * k,
                     "position_m": [0.5 * k, 0.0, -7.0],

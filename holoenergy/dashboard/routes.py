@@ -10,6 +10,7 @@ import hashlib
 import json
 import re
 import threading
+import time
 from pathlib import Path
 
 from . import api
@@ -27,6 +28,8 @@ from .api import (
 )
 from .api.errors import error
 from .store import compare_reports
+
+ENGINE_PROBE_TTL_S = 5.0  # a DESERT engine probe is reused this long
 
 PROJECT = re.compile(r"^/api/projects/(p-[0-9a-f]{12})(?:/([a-z-]+))?$")
 RUN = re.compile(r"^/api/(result|runs)/([^/]+)$")
@@ -51,6 +54,7 @@ class App:
         self._reference = None
         self._readiness = {}
         self._readiness_lock = threading.Lock()
+        self._engine_probe = {}  # DESERT port -> (monotonic time, blocking issues)
 
     # -------------------------------------------------------------- helpers
     def reference(self):
@@ -107,7 +111,20 @@ class App:
                 if len(self._readiness) >= 32:
                     self._readiness.pop(next(iter(self._readiness)))
                 self._readiness[key] = cached
-        return {**cached, "session": self.manager.status(), "cached": key[:12]}
+        out = {**cached, "session": self.manager.status(), "cached": key[:12]}
+        if cached.get("desert_port"):
+            # The DESERT engine can be started or stopped without any project change: it is
+            # probed at each request (remembered for a few seconds), never cached with the rest.
+            port, now = cached["desert_port"], time.monotonic()
+            with self._readiness_lock:
+                probe = self._engine_probe.get(port)
+            if probe is None or now - probe[0] > ENGINE_PROBE_TTL_S:
+                probe = (now, readiness.engine_blocking(port))
+                with self._readiness_lock:
+                    self._engine_probe[port] = probe
+            if probe[1]:
+                out = {**out, "ready": False, "blocking": [*cached["blocking"], *probe[1]]}
+        return out
 
     def op(self, project_id, body):
         with self.projects.lock_for(project_id):

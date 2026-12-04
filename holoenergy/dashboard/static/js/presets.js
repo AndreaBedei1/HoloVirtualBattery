@@ -36,7 +36,9 @@ function chosenPanel(p) {
   const pts = routePoints(sc?.location, m.phases);
   const off = Object.keys(m.phases[0]?.equipment || {}).filter((k) => m.phases[0].equipment[k] === "OFF");
   return html`<section class="panel preset-chosen" id="preset-chosen" aria-labelledby="pch-h">
-    <div class="panel-head"><h2 id="pch-h">${p.title} in ${p.world}</h2><span class="tag warn" title="${p.verification || ""}">to be verified in a native run</span></div>
+    <div class="panel-head"><h2 id="pch-h">${p.title} in ${p.world}</h2>${p.verified ? html`<span class="tag" title="${p.verification || ""}">verified in HoloOcean</span>` : html`<span class="tag warn" title="${p.verification || ""}">to be verified in a native run</span>`}</div>
+    ${S.view.mission.preset_outdated ? html`<p class="issue attention" id="preset-outdated"><span class="issue-icon" aria-hidden="true">${icon("alert")}</span><span>This ready scenario was updated after you set it up: this mission still has the old start or route.
+      <button type="button" class="btn small" data-action="use-preset" data-preset="${p.id}">Use the updated scenario</button></span></p>` : ""}
     <div class="pch-grid">
       <div>${routeMap({ points: pts, id: "preset-route", title: "Route seen from above" })}</div>
       <div>
@@ -71,6 +73,7 @@ async function usePreset(id) {
   const m = S.view.project.mission, p = presetList().find((x) => x.id === id);
   if (!p) return;
   // The current phases are the user's own (not a ready scenario's) and a world was set: ask.
+  if (m.preset === id && !S.view.mission.preset_outdated) return;
   if (!m.preset && m.scenario && !(await confirmDialog(`Use “${p.title}”`, "This replaces the world, the start position and the phases of this mission with the ready scenario. Your current phases are not kept.", "Use it"))) return;
   const box = $("#presets-err");
   await attempt(async () => {

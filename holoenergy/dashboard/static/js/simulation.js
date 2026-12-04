@@ -8,7 +8,7 @@ import { S, attempt, href } from "./state.js";
 import { effortBars } from "./schematic.js";
 import { bindCharts, lineChart } from "./charts.js";
 import { bindPilot, pilotPanel, startPilot, stopPilot } from "./pilot.js";
-import { routeMap, routePoints } from "./route.js";
+import { extendTrack, routeMap, routePoints } from "./route.js";
 import { placeVideo, resetVideo, startVideo } from "./video.js";
 
 const STAGE_LABEL = { robot: "Robot", equipment: "Equipment", mission: "Mission", simulation: "Simulation" };
@@ -80,6 +80,15 @@ function liveView(state, session) {
   const keep = ([k]) => !counted.size || counted.has(k);
   const comps = Object.fromEntries(Object.entries(nat?.components ? Object.fromEntries(Object.entries(nat.components).map(([k, c]) => [k, c.power_W])) : (l.component_power_W || {})).filter(keep));
   const states = nat?.components ? Object.fromEntries(Object.entries(nat.components).map(([k, c]) => [k, c.state])) : (l.component_states || {});
+  // In a phase that sends messages the modem is charged from DESERT's events (its scheduled
+  // state is OFF meanwhile): it is listed with the communication power the run reports.
+  const hasModem = (S.view.mission.modems || []).length > 0;
+  const cfg = S.view.project.mission.communications || {};
+  const sending = session?.mode === "manual" ? cfg.during_piloting !== false : (cfg.active_phases || []).includes(nat?.phase);
+  if (hasModem && cfg.enabled && cfg.modem && sending && typeof l.power_communications_W === "number") {
+    comps[cfg.modem] = l.power_communications_W;
+    states[cfg.modem] = "DESERT";
+  }
   const acts = nat?.actuators ? Object.fromEntries(Object.entries(nat.actuators).map(([k, a]) => [k, { command: a.command_N, force_N: a.applied_N, action_units: "force_N" }])) : l.actuators;
   const phase = nat?.phase ? `${nat.phase}${nat.phases_total ? ` (${(nat.phase_index ?? 0) + 1} of ${nat.phases_total})` : ""}` : d.phase;
   const simTime = typeof nat?.sim_time_s === "number" ? nat.sim_time_s : l.time_s;
@@ -100,7 +109,7 @@ function liveView(state, session) {
       ${tile("SOC", d.soc_percent === null || d.soc_percent === undefined ? "unavailable" : `${num(d.soc_percent)} %`)}
       ${tile("Total power", watts(l.power_total_W))}${tile("Voltage", l.voltage_V === undefined || l.voltage_V === null ? "unavailable" : `${num(l.voltage_V)} V`)}
       ${tile("Current", l.current_A === undefined || l.current_A === null ? "unavailable" : `${num(l.current_A)} A`)}
-      ${tile("Propulsion", watts(l.power_propulsion_W))}${tile("Equipment", watts(d.power_equipment_W))}${tile("Communications", watts(l.power_communications_W))}</dl>
+      ${tile("Propulsion", watts(l.power_propulsion_W))}${tile("Equipment", watts(d.power_equipment_W))}${hasModem ? tile("Communications", watts(l.power_communications_W)) : ""}</dl>
     <div class="live-grid">
       <div class="live-eq-box"><h3>Equipment</h3><ul class="live-eq">${Object.keys(comps).length ? Object.entries(comps).map(([name, w]) => html`<li><span class="eq-name">${name}</span>
         ${manual && supported[name] ? html`<label class="sr-only" for="live-st-${name}">${name} state</label><select id="live-st-${name}" data-live-state="${name}">${supported[name].map((s) => html`<option ${s === states[name] ? "selected" : ""}>${s}</option>`)}</select>` : html`<span class="tag small">${states[name] || "–"}</span>`}
@@ -208,17 +217,19 @@ async function startRun(mode) {
   }, (err) => { const el = $("#sim-err"); if (el) el.innerHTML = String(errorBox(err)); });
 }
 
-/* Positions HoloOcean reports, kept for the route map (thinned to 0.05 m steps). */
+/* Positions HoloOcean reports for the running session, kept for the route map (thinned to
+   0.05 m steps). Only samples carrying this session's run id are kept: until the new runner's
+   first sample, the telemetry store still holds the previous run's last one, which used to add a
+   long line from the old run's end to the new start. A jump the vehicle cannot have travelled
+   (a reset or a teleport) starts a new piece of track instead of joining the two places. */
 function remember(state) {
-  const pos = state.native?.position_m, soc = state.latest?.soc;
-  if (!ACTIVE.has(S.ui.sim.session?.state)) return;
-  if (S.ui.sim.session?.run_id && S.ui.sim.trackRun !== S.ui.sim.session.run_id) { S.ui.sim.track = []; S.ui.sim.soc0 = null; S.ui.sim.trackRun = S.ui.sim.session.run_id; }
+  const session = S.ui.sim.session, nat = state.native;
+  if (!ACTIVE.has(session?.state)) return;
+  if (session?.run_id && S.ui.sim.trackRun !== session.run_id) { S.ui.sim.track = []; S.ui.sim.soc0 = null; S.ui.sim.trackRun = session.run_id; }
+  if (!session?.run_id || nat?.run_id !== session.run_id) return;
+  const soc = state.latest?.soc;
   if (typeof soc === "number" && typeof S.ui.sim.soc0 !== "number") S.ui.sim.soc0 = 100 * soc;
-  if (!Array.isArray(pos) || pos.length < 2) return;
-  const track = S.ui.sim.track || (S.ui.sim.track = []);
-  const last = track.at(-1);
-  if (!last || Math.hypot(pos[0] - last[0], pos[1] - last[1]) >= 0.05) track.push([pos[0], pos[1], pos[2] ?? 0]);
-  if (track.length > 4000) track.splice(0, track.length - 4000);
+  S.ui.sim.track = extendTrack(S.ui.sim.track || [], nat.position_m, nat.sim_time_s);
 }
 
 function refreshReadiness() {

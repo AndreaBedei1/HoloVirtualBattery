@@ -265,28 +265,117 @@ def clean_environment(value):
     return out
 
 
-def clean_communications(value, modems):
-    value = value if isinstance(value, dict) else {}
-    if not value.get("enabled") or not modems:
-        return {"enabled": False}
-    modem = value.get("modem") if value.get("modem") in modems else modems[0]
-    port = int(require_number(value.get("port", 5571), "DESERT port", minimum=1024, maximum=65535))
-    period = require_number(
-        value.get("period_s"), "Message period (s)", positive=True, maximum=3600, allow_none=True
-    )
-    size = require_number(
-        value.get("payload_bytes"),
-        "Message size (bytes)",
-        positive=True,
-        maximum=65536,
-        allow_none=True,
-    )
-    out = {"enabled": True, "modem": modem, "host": "127.0.0.1", "port": port}
-    if period is not None:
-        out["period_s"] = period
-    if size is not None:
-        out["payload_bytes"] = int(size)
+def default_destination(start, medium):
+    """Destination ``DEFAULT_RANGE_M[medium]`` metres along +x from the mission start."""
+    from ...native.comms import DEFAULT_RANGE_M
+
+    x, y, z = (float(v) for v in (start or (0.0, 0.0, -5.0)))
+    return [round(x + DEFAULT_RANGE_M.get(medium, 30.0), 3), round(y, 3), round(z, 3)]
+
+
+def _legacy_communications(value, forbidden_ports, interval_range, max_bytes):
+    """Settings saved before DESERT ran in the application (``period_s``, ``payload_bytes``):
+    their values are kept under the new names, and activity stays off until it is turned on
+    again, since it now needs a DESERT engine and charges the modem from its events."""
+    if "period_s" not in value and "payload_bytes" not in value:
+        return value
+    out = {k: v for k, v in value.items() if k not in ("period_s", "payload_bytes")}
+    out["enabled"] = False
+    period, size = value.get("period_s"), value.get("payload_bytes")
+    if isinstance(period, (int, float)) and not isinstance(period, bool):
+        out.setdefault("interval_s", min(max(float(period), interval_range[0]), interval_range[1]))
+    if isinstance(size, (int, float)) and not isinstance(size, bool):
+        out.setdefault("message_bytes", int(min(max(size, 1), max_bytes)))
+    if out.get("port") in forbidden_ports:
+        out.pop("port")  # the old default engine port: HoloEnergy's own engine instead
     return out
+
+
+def _comm_numbers(value, start, medium):
+    """Port, destination, message size and interval of the communication settings, checked."""
+    from ...native.comms import (
+        DEFAULT_DESERT_PORT,
+        DEFAULT_INTERVAL_S,
+        DEFAULT_MESSAGE_BYTES,
+        FORBIDDEN_PORTS,
+        INTERVAL_RANGE_S,
+        MAX_MESSAGE_BYTES,
+    )
+
+    port = int(
+        require_number(
+            value.get("port", DEFAULT_DESERT_PORT), "DESERT port", minimum=1024, maximum=65535
+        )
+    )
+    if port in FORBIDDEN_PORTS:
+        raise error(422, f"Port {port} is holo_desert's default engine.", "Use HoloEnergy's own.")
+    destination = value.get("destination_m")
+    if not (isinstance(destination, list) and len(destination) == 3):
+        destination = default_destination(start, medium)
+    destination = [
+        require_number(v, f"Destination {axis} (m)", minimum=-1e6, maximum=1e6)
+        for axis, v in zip("xyz", destination, strict=True)
+    ]
+    if destination[2] > 0:
+        raise error(422, "The destination must be under water (z at or below 0 m).")
+    size = int(
+        require_number(
+            value.get("message_bytes", DEFAULT_MESSAGE_BYTES),
+            "Message size (bytes)",
+            minimum=1,
+            maximum=MAX_MESSAGE_BYTES,
+        )
+    )
+    interval = require_number(
+        value.get("interval_s", DEFAULT_INTERVAL_S),
+        "Time between messages (s)",
+        minimum=INTERVAL_RANGE_S[0],
+        maximum=INTERVAL_RANGE_S[1],
+    )
+    return port, destination, size, interval
+
+
+def clean_communications(value, modems, start=None, phase_names=()):
+    """Communication settings of a mission.
+
+    ``modems``: ``{installed modem name: medium}``. Without a modem nothing is kept (stale
+    settings never reach a run). With one, the settings are kept also while activity is off,
+    so turning it on again restores them; ``enabled`` alone decides whether DESERT runs."""
+    from ...native.comms import FORBIDDEN_PORTS, INTERVAL_RANGE_S, MACS, MAX_MESSAGE_BYTES
+
+    value = value if isinstance(value, dict) else {}
+    if not modems:
+        return {"enabled": False}
+    value = _legacy_communications(value, FORBIDDEN_PORTS, INTERVAL_RANGE_S, MAX_MESSAGE_BYTES)
+    names = list(modems)
+    enabled = bool(value.get("enabled"))
+    modem = value.get("modem") if value.get("modem") in modems else names[0]
+    if value.get("modem") and value.get("modem") not in modems:
+        # The chosen modem was removed: activity stops instead of moving silently to another
+        # modem (another medium, other range); its destination is not kept either.
+        enabled = False
+        value = {k: v for k, v in value.items() if k != "destination_m"}
+    medium = modems[modem]
+    port, destination, size, interval = _comm_numbers(value, start, medium)
+    active = value.get("active_phases")
+    active = (
+        [p for p in active if p in phase_names] if isinstance(active, list) else list(phase_names)
+    )
+    mac = value.get("mac") if value.get("mac") in MACS[medium] else MACS[medium][0]
+    return {
+        "enabled": enabled,
+        "modem": modem,
+        "medium": medium,
+        "host": "127.0.0.1",
+        "port": port,
+        "destination_m": destination,
+        "message_bytes": size,
+        "interval_s": interval,
+        "active_phases": active,
+        "during_piloting": value.get("during_piloting", True) is not False,
+        "mac": mac,
+        "ack": value.get("ack") is True,
+    }
 
 
 def clean_mission(value, equipment_states, modems):
@@ -310,14 +399,16 @@ def clean_mission(value, equipment_states, modems):
     chosen = value.get("preset") if mode == "preset" else None
     if chosen is not None and chosen not in preset_ids():
         raise error(422, f"Unknown ready scenario {chosen!r}.", "Choose one of the listed ones.")
+    scenario = clean_scenario(value.get("scenario"))
+    start = (scenario or {}).get("location")
     return {
         "schema_version": 1,
         "name": require_text(value.get("name") or "mission", "Mission name", max_length=60),
         "mode": mode,
         "preset": chosen,
-        "scenario": clean_scenario(value.get("scenario")),
+        "scenario": scenario,
         "environment": clean_environment(value.get("environment")),
-        "communications": clean_communications(value.get("communications"), modems),
+        "communications": clean_communications(value.get("communications"), modems, start, names),
         "phases": cleaned,
     }
 

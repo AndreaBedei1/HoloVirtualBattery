@@ -63,6 +63,16 @@ def test_integral_is_clipped_and_reset():
     assert not c.integral.any()
 
 
+def test_integral_is_held_while_the_reference_moves():
+    c = WrenchController(DT)
+    moving = Reference(np.array((5.0, 0.0, -5.0)), np.array((0.5, 0.0, 0.0)), 0.0, 0.0)
+    for _ in range(500):  # 5 s lagging a moving reference: drag, not a steady disturbance
+        c(obs(), moving)
+    assert not c.integral.any()
+    c(obs(), ref((5.0, 0.0, -5.0)))  # reference at rest: the integral acts again
+    assert c.integral[0] == pytest.approx(5.0 * DT)
+
+
 # ------------------------------------------------------------------------ reference shaping
 def test_trapezoid_profile_reaches_distance_and_rests():
     total = 2 * 2.5 + (2.0 - 0.1 * 2.5**2) / 0.25

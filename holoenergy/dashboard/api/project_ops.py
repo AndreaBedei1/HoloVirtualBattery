@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import copy
 
+from ...native.comms import MACS
 from . import (
     actuator_edits,
     actuators,
@@ -21,6 +22,7 @@ from . import (
 )
 from .errors import CONFIG_ERRORS, error, plain, require_text
 from .missions import environment_labels, mission_summary, objective_catalog
+from .presets import preset_outdated
 from .projects import equipment_states, modem_names, refit_mission
 from .wording import plain_robot_note
 
@@ -308,7 +310,11 @@ def project_view(project, runs=()):
             "mission": {
                 "summary": summary,
                 "environment_labels": environment_labels(),
-                "modems": modem_names(project),
+                "preset_outdated": preset_outdated(project),
+                "modems": [
+                    {"name": name, "medium": medium, "macs": list(MACS[medium])}
+                    for name, medium in modem_names(project).items()
+                ],
                 "states": {r["name"]: r["supported_states"] for r in installed},
                 "compatibility": [
                     plain_robot_note(n)

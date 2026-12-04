@@ -90,6 +90,7 @@ Job (all keys; unknown keys are refused):
 | `telemetry_port`, `publish_hz` | dashboard telemetry UDP port (default rate 10 Hz) |
 | `show_viewport`, `realtime` | booleans; default `true` for manual, `false` for automatic. Manual is always realtime (`realtime: false` is refused). The web application never opens the window (`show_viewport: false`) and sends `realtime: true` with `live_view: true` (Simulation option "Watch HoloOcean live on this page", on by default and always on for piloting; off gives the library default for automatic runs, used by the benchmark runner); pacing only waits, the physics stays at 100 ticks/s |
 | `live_view` | boolean, default `false`. Adds one `ViewportCapture` sensor named `LiveView` (host-side capture, 0 W, not vehicle hardware) at 640x360 and 20 Hz with the viewport set to the same size, sets HoloOcean's render quality to 0, and runs the `LiveViewWriter` hook: the latest frame is kept as `live_view.jpg` in the run folder (at most 12 files per second, removed when the run closes) and served by the dashboard at `GET /api/sim/frame`. `native.json` records `live_view`, `render_quality` and `live_view_frames` (frames written and skipped) |
+| `communications` | optional mapping (`holoenergy.native.comms.validate_comms`): `modem` (an installed communications component), `port` (DESERT engine on 127.0.0.1, not 5555), `destination_m` [x, y, z], `message_bytes` (1–2048), `interval_s` (0.5–3600), `active_phases` (plan phase names; `manual` for piloting), `mac` (acoustic: `csma_aloha`, `aloha`; optical/EM: `csma_aloha`), `ack`. The modem stays in the component model with every other device: in the phases that send it is scheduled `OFF` (0 W) and charged through `DesertEnergyAdapter` instead, in the other phases it keeps the state the plan gives it (OFF, SLEEP, LISTEN...), so it is never charged twice. The runner connects to the engine with `holo_desert.NetworkSession(manage_engine=False)` (physics_hz = ticks_per_sec), steps DESERT once before every energy step, sends the PoseSensor pose after every step and charges the modem through `DesertEnergyAdapter` (TX/RX from PHY events, LISTEN otherwise). An unreachable or failing engine fails the run. `native.json` records `communications` (messages, DESERT steps, events, clock drift, network metrics, `desert_events.zip`) and the report copies it |
 | `max_duration_s` | simulated-time cap of the job, 1 s to 4 h. Manual: session limit (default 1800 s). Automatic: default = the plan's bound (sum of durations, timeouts, manual limits); reaching it ends the run `stopped_at_limit` |
 | `max_wall_time_s` | wall-clock cap (default 3 x `max_duration_s` + 600 s) |
 | `manual_options` | `{dead_zone [0, 0.5], max_fraction [0.01, 1], rate_per_s [0.01, 100], watchdog_s [0.05, 2]}` |
@@ -199,7 +200,12 @@ campaign). Manual piloting: the watchdog runs on wall time, the rate limit on si
 inspection (Dam), Seabed survey (OpenWater), Pier inspection (PierHarbor), Out-and-back transect
 (SimpleUnderwater). Each start pose is the `auv0` pose of the package's own `<World>-Hovering.json`;
 waypoints are read from the HoloOcean world documentation maps (`client/docs/packages/Ocean/*`);
-each file records its sources and `verified: false` ("to be verified in a native run").
+each file records its sources and its native verification (`verified`, `verification`): an
+instrumented run of `tools/verify_scenarios.py` with HoloOcean's CollisionSensor (contact, every
+tick) and RangeFinder rays (clearance = distance minus the vehicle half-extent, 0.262 m), window
+hidden, sensors added for the check only. Clearance margins chosen for the waypoints: at least
+3 m from terrain and 5 m from structures at the planned points, since the vehicle passes a
+0.5 m/s waypoint by about 0.5 m.
 Applying one sets the world, start pose and phases, disables DESERT communications and switches
 cameras, sonars, lights and modems OFF in the first phase (computing and navigation keep their
 states). No sensor is added to the scenario. `tests/test_ui_mission_modes.py` checks every preset
@@ -267,7 +273,10 @@ axis commands. The HoveringAUV path is covered offline (compatibility, direct ma
 * Controller gains are the campaign's demonstration policy; with them the vehicle lags a
   0.25 m/s reference by ~0.3-0.4 m and overshoots holds by up to ~0.5 m; the integral settles
   slowly (0.64 N spread of Fx over the last 20 s of a 60 s hold). Arrival therefore also
-  requires speed < 0.1 m/s.
+  requires speed < 0.1 m/s. The integral is held while the reference moves (2026-12-03): it
+  had wound up on the drag of 0.5 m/s legs and carried the vehicle 1.4 m past their end; with
+  the hold the vehicle passes a 0.5 m/s waypoint by about 0.5 m and comes back, so a phase
+  can end with an error close to its 0.5 m tolerance.
 * HoloOcean has no public water-density setting; density stays descriptive.
 * Multi-agent scenarios, TorpedoAUV, SurfaceVessel and control schemes other than 0 are refused.
 * Cameras (RGBCamera, DepthCamera, ViewportCapture, CameraSensor, SemanticSegmentationCamera)

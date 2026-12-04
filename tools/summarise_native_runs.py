@@ -90,7 +90,9 @@ def redact(text, prefixes=None):
     for path, placeholder in prefixes if prefixes is not None else _local_prefixes():
         parts = [re.escape(p.strip("\\/")) for p in Path(path).parts if p.strip("\\/")]
         if parts:
-            pattern = r"[\\/]+".join(parts) + r"(?![\w.-])"
+            # a POSIX absolute path: its root separator belongs to the replaced prefix
+            root = r"[\\/]+" if str(path)[:1] in ("/", "\\") else ""
+            pattern = root + r"[\\/]+".join(parts) + r"(?![\w.-])"
             text = re.sub(pattern, lambda _m, p=placeholder: p, text, flags=re.IGNORECASE)
     return text
 

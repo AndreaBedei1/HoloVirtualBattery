@@ -13,7 +13,7 @@
     "waypoints": "HoloOcean documentation map of the SimpleUnderwater world (client/docs/packages/Ocean/SimpleUnderwater/simple_coordinates.png): along y = 0 the water spans about x = -55 to 57. The transect ends at x = 25, about 30 m from the east shore, at z = -7."
   },
   "verified": true,
-  "verification": "Native run 20261201-163553-19e700 (window hidden): all phases ended on arrival (the return within the 0.5 m arrival tolerance), absolute roll and pitch stayed below 0.01 degrees, no stalled time; 159.4 s simulated, 9.20 Wh at the battery terminals.",
+  "verification": "Instrumented native run 20261204-010407 (tools/verify_scenarios.py, window hidden: HoloOcean CollisionSensor read every tick; clearance = RangeFinder distance minus the vehicle half-extent 0.262 m): all phases ended on arrival, no contact, at least 21 m above the seabed and 4.7 m below the surface, 155.9 s simulated, 7.14 Wh at the battery terminals.",
   "mission": {
     "name": "out-and-back",
     "phases": [

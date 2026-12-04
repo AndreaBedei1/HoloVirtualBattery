@@ -698,8 +698,7 @@ def test_power_chart_total_on_top_every_line_labelled_and_text_12px(
     browser, server, run_project, width
 ):
     """C7, C8: the total is painted last, every drawn line has a dot and an end label in its
-    colour, an all-zero series is named under the chart instead of hiding the axis, the
-    charts fill their card and their text is at least 12 CSS px at every width."""
+    colour, the charts fill their card and their text is at least 12 CSS px at every width."""
     page, errors = open_page(browser, server, run_project, "results", width=width)
     page.wait_for_selector("#ch-power svg.chart")
     lines = page.eval_on_selector_all("#ch-power path.line", "ps => ps.map(p => p.classList[1])")
@@ -714,8 +713,10 @@ def test_power_chart_total_on_top_every_line_labelled_and_text_12px(
     assert len(lines) == len(legend) == len(labels) == len(dots) == 3
     assert sorted(dots) == sorted(lines)
     assert all(any(t.startswith(name.strip()) for t in labels) for name in legend)
+    # No modem installed: no communication series, note or panel at all.
     assert not any(t.startswith("Communications") for t in labels)
-    assert "Communications: 0 W" in page.inner_text("#ch-power .chart-note")
+    assert "Communications" not in page.inner_text("#ch-power")
+    assert page.locator("#cm-h").count() == 0
     charts = page.evaluate(CHART_JS)
     assert len(charts) == 4
     for chart in charts:

@@ -27,6 +27,7 @@ import traceback
 from datetime import datetime, timezone
 from pathlib import Path
 
+from .comms import DesertHook, scheduled_plan
 from .control import ControlServer, Sender, fit_status
 from .coupling import component_states, control_contract, native_energy_config
 from .live_view import RENDER_QUALITY, LiveViewWriter, with_live_view
@@ -36,6 +37,18 @@ from .scenario import prepare_for_energy
 from .session import NativeSession, NativeTelemetry
 
 TOKEN_ENV = "HOLOENERGY_NATIVE_TOKEN"
+# Per phase in the report's ``route``: where the plan sent the vehicle and where it was.
+ROUTE_LOG_KEYS = (
+    "name",
+    "objective",
+    "outcome",
+    "start_s",
+    "end_s",
+    "target_m",
+    "entry_position_m",
+    "end_position_m",
+    "end_error_m",
+)
 
 
 class StoppedDuringStartup(Exception):
@@ -54,9 +67,21 @@ def prepare(job):
             "capture, not vehicle hardware)"
         ]
     agent = scenario["agents"][0]
-    config, compat = native_energy_config(job["robot"], agent, scenario["ticks_per_sec"])
+    robot, plan_doc = job["robot"], job["plan"]
+    comms = job.get("communications")
+    if comms:
+        # One charge at a time: OFF (0 W) in the active phases, where DESERT's events are
+        # charged; the plan's own modem states everywhere else.
+        initial = (job.get("initial_component_states") or {}).get(comms["modem"])
+        plan_doc = scheduled_plan(plan_doc, comms, initial or comms["profile"].get("initial_state"))
+        notes = notes + [
+            f"modem {comms['modem']} charged from DESERT PHY events ({comms['medium']}, port "
+            f"{comms['port']}) in phases {comms['active_phases']}; its own scheduled state "
+            "elsewhere"
+        ]
+    config, compat = native_energy_config(robot, agent, scenario["ticks_per_sec"])
     allowed = component_states(config)
-    plan = validate_plan(job["plan"], allowed)
+    plan = validate_plan(plan_doc, allowed)
     return {
         "scenario": scenario,
         "scenario_notes": notes,
@@ -128,6 +153,16 @@ def build_report(env, job, prepared, session, outcome, native):
         robot=job["robot"],
         mission=mission_mapping(prepared["plan"], session.executor.log),
         native_plan=prepared["plan"],
+        route={
+            # The measured pose at the first step: the point "return" goes back to.
+            "start_m": (
+                [float(v) for v in session.executor.start[0]]
+                if session.executor.start is not None
+                else list(prepared["agent"].get("location") or [])
+            ),
+            "scenario_start_m": list(prepared["agent"].get("location") or []),
+            "phases": [{k: item.get(k) for k in ROUTE_LOG_KEYS} for item in session.executor.log],
+        },
         outcome=outcome,
         partial=outcome != "completed",
         native={k: native.get(k) for k in ("world", "agent_type", "mapping", "binary_sha256")},
@@ -150,6 +185,7 @@ def _base_native(job, prepared):
         "plan": prepared["plan"],
         "show_viewport": bool(job.get("show_viewport")),
         "live_view": bool(job.get("live_view")),
+        "communications_enabled": bool(job.get("communications")),
         "realtime": bool(job.get("realtime")),
         "max_duration_s": job.get("max_duration_s"),
         "max_wall_time_s": job.get("max_wall_time_s"),
@@ -167,6 +203,7 @@ class _Run:
         self.session = self.prepared = self.telemetry = self.report = None
         self.outcome, self.error = "failed", None
         self.live_view = None
+        self.comms = None
         self.status = Sender(token, job["status_port"]) if job.get("status_port") else None
         self.writer = RunWriter(job["runs_dir"], job["run_id"], job.get("row_every_ticks", 10))
 
@@ -274,7 +311,7 @@ def _finish(run, hooks, wall0):
                 run.native.setdefault("hook_errors", []).append(repr(exc))
     _close_backend(run)
     if run.session is not None and run.outcome == "failed":
-        run.session.executor.stop("failed")
+        run.session.executor.stop("failed", run.session.obs)
     run.native.update(
         outcome=run.outcome,
         partial=run.outcome != "completed",
@@ -300,9 +337,14 @@ def _finish(run, hooks, wall0):
         (run.telemetry, "telemetry"),
         (run.status, "status_channel"),
         (run.live_view, "live_view_frames"),
+        (run.comms, "communications"),
     ):
         if channel is not None:
             run.native[key] = channel.counters()
+    if run.comms is not None and run.error and not run.native["communications"].get("error"):
+        run.native["communications"]["error"] = run.error  # why the coupled run ended
+    if run.comms is not None and run.report is not None:
+        run.report["communications"] = plain(run.native["communications"])
     if run.writer is not None:
         run.writer.finish(run.report, run.native)
 
@@ -313,8 +355,10 @@ def _final_state(outcome):
     return "stopped" if outcome.startswith("stopped") else "failed"
 
 
-def run_job(job, token, hooks=(), backend=None):
-    """Run one native job; returns the provenance mapping written to ``native.json``."""
+def run_job(job, token, hooks=(), backend=None, comms_factory=None):
+    """Run one native job; returns the provenance mapping written to ``native.json``.
+
+    ``comms_factory(scenario_mapping)``: replaces ``holo_desert.NetworkSession`` (tests)."""
     wall0, run = time.perf_counter(), None
     hooks = list(hooks)
     try:
@@ -323,6 +367,16 @@ def run_job(job, token, hooks=(), backend=None):
             run.live_view = LiveViewWriter(run.writer.run_dir)
             hooks.append(run.live_view)
         _start(run, backend or HoloOceanBackend())
+        if job.get("communications"):
+            run.comms = DesertHook(
+                job["communications"],
+                run_dir=run.writer.run_dir,
+                start_m=run.prepared["agent"].get("location") or [0.0, 0.0, 0.0],
+                ticks_per_sec=run.prepared["scenario"]["ticks_per_sec"],
+                pose_key=run.prepared["sensor_keys"]["PoseSensor"],
+                session_factory=comms_factory,
+            )
+            hooks.append(run.comms)
         _simulate(run, hooks)
     except StoppedDuringStartup:
         run.outcome = "stopped_by_user"
